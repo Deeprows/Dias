@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- Rounded App Icon Background in Orange Commerce Gradient -->
+  <rect width="512" height="512" rx="112" fill="url(#orange_bg)" />
+  
+  <!-- Subtle geometric radial aura -->
+  <circle cx="256" cy="256" r="190" fill="url(#bg_glow)" opacity="0.4" />
+
+  <!-- Africa Continent Silhouette with Shopping Bag Overlay -->
+  <!-- Africa map simplified path -->
+  <path d="M215 130 
+           C245 125 290 130 315 155 
+           C335 175 355 200 335 230 
+           C320 255 305 260 298 280 
+           C290 300 285 330 256 365 
+           C240 345 225 310 215 290 
+           C195 275 175 260 170 230 
+           C165 200 185 170 200 150 Z" 
+        fill="#FFFFFF" opacity="0.95" />
+
+  <!-- Commerce Shopping Bag Overlay in Gold/Dark Orange -->
+  <path d="M216 200 H296 V310 C296 322 286 332 274 332 H238 C226 332 216 322 216 310 Z" fill="#D97706" />
+  <path d="M236 200 V176 C236 163 246 153 256 153 C266 153 276 163 276 176 V200" stroke="#FBBF24" stroke-width="12" stroke-linecap="round" fill="none" />
+  
+  <!-- Commerce Tag / Star -->
+  <circle cx="256" cy="266" r="18" fill="#FFFFFF" />
+  <polygon points="256,252 260,262 271,262 262,268 265,278 256,272 247,278 250,268 241,262 252,262" fill="#EA580C" />
+
+  <defs>
+    <linearGradient id="orange_bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF6600" />
+      <stop offset="100%" stop-color="#C2410C" />
+    </linearGradient>
+    <radialGradient id="bg_glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="100%" stop-color="#FF6600" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+</svg>

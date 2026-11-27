@@ -1,0 +1,75 @@
+name: Diaspora Mall - Android Flutter Build & GitHub Release
+
+on:
+  push:
+    branches: [ main, master ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    name: Build Android APK & App Bundle
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java Development Kit (JDK 17)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Set up Flutter Environment
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.x'
+          channel: 'stable'
+          cache: true
+
+      - name: Verify Flutter Installation
+        run: flutter doctor -v
+
+      - name: Install Dependencies
+        working-directory: ./android_flutter
+        run: flutter pub get
+
+      - name: Build Android Release APK
+        working-directory: ./android_flutter
+        run: flutter build apk --release --split-per-abi
+
+      - name: Build Android App Bundle (AAB for Google Play Store)
+        working-directory: ./android_flutter
+        run: flutter build appbundle --release
+
+      - name: Upload Universal & Split APKs as Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: diaspora-mall-android-apks
+          path: ./android_flutter/build/app/outputs/flutter-apk/*.apk
+          retention-days: 30
+
+      - name: Upload Android App Bundle (AAB) as Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: diaspora-mall-playstore-aab
+          path: ./android_flutter/build/app/outputs/bundle/release/*.aab
+          retention-days: 30
+
+      - name: Create GitHub Release (On Version Tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ./android_flutter/build/app/outputs/flutter-apk/app-release.apk
+            ./android_flutter/build/app/outputs/bundle/release/app-release.aab
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

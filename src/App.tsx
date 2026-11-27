@@ -1,0 +1,1046 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { Header } from './components/Header';
+import { CategoryGrid } from './components/CategoryGrid';
+import { ProductCard } from './components/ProductCard';
+import { ProductDetailScreen } from './components/ProductDetailScreen';
+import { BottomNav } from './components/BottomNav';
+import { LocationModal } from './components/LocationModal';
+import { PostAdModal } from './components/PostAdModal';
+import { AuthModal } from './components/AuthModal';
+import { CompleteRegistrationModal } from './components/CompleteRegistrationModal';
+import { AdminPanelModal } from './components/AdminPanelModal';
+import { MessagesScreen } from './components/MessagesScreen';
+import { PriceRangeFilter } from './components/PriceRangeFilter';
+import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
+
+import { 
+  SUPPORTED_COUNTRIES, 
+  CATEGORIES, 
+  MOCK_PRODUCTS 
+} from './data/mockData';
+import { Product, CountryHub } from './types';
+import { 
+  LayoutGrid, 
+  List, 
+  Signal, 
+  Wifi, 
+  Battery, 
+  Bookmark, 
+  CheckCircle2, 
+  RotateCw, 
+  SlidersHorizontal,
+  ShieldCheck,
+  Bell,
+  MessageCircle,
+  TrendingDown,
+  X,
+  MapPin,
+  Clock,
+  Globe
+} from 'lucide-react';
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<'home' | 'saved' | 'sell' | 'messages' | 'profile'>('home');
+  const [activeCountry, setActiveCountry] = useState<CountryHub>(SUPPORTED_COUNTRIES[0]);
+  const [activeCity, setActiveCity] = useState<string>('All Nigeria');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
+  const [isListView, setIsListView] = useState<boolean>(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+
+  // Language state with auto-detection
+  const [currentLanguage, setCurrentLanguage] = useState<LanguageCode>('en');
+
+  useEffect(() => {
+    const detected = detectBrowserLanguage();
+    setCurrentLanguage(detected);
+  }, []);
+
+  const t = useMemo(() => getTranslations(currentLanguage), [currentLanguage]);
+
+  // Price Range Slider Filter state
+  const [minPrice, setMinPrice] = useState<number>(0);
+  const [maxPrice, setMaxPrice] = useState<number>(70000000);
+  const [isPriceFilterOpen, setIsPriceFilterOpen] = useState<boolean>(false);
+
+  // Pull to refresh state
+  const [pullDistance, setPullDistance] = useState(0);
+  const [isPulling, setIsPulling] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshToast, setRefreshToast] = useState<string | null>(null);
+  const [startY, setStartY] = useState(0);
+
+  // User saved ads & products list
+  const [products, setProducts] = useState<Product[]>(MOCK_PRODUCTS);
+  const [savedProductIds, setSavedProductIds] = useState<string[]>(['jiji-car-01']);
+
+  // Admin role & panel state
+  const [isAdmin, setIsAdmin] = useState<boolean>(true);
+  const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
+
+  // Account Review & Verification State
+  const [accountStatus, setAccountStatus] = useState<'approved' | 'pending_review'>('approved');
+
+  // Simulated Push Notification System state
+  const [pushNotification, setPushNotification] = useState<{
+    id: string;
+    title: string;
+    body: string;
+    type: 'price_drop' | 'message';
+    productId: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPushNotification({
+        id: 'notif-' + Date.now(),
+        title: '📉 Price Drop Alert!',
+        body: 'Mercedes-Benz G-Class price dropped by ₦2,000,000 in your Saved Ads!',
+        type: 'price_drop',
+        productId: 'jiji-car-01',
+      });
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Profile Upgrade state
+  const [profileData, setProfileData] = useState({
+    name: 'Diaspora Trader',
+    phone: '+234 803 456 7890',
+    isPhoneVerified: true,
+    idType: 'National Identity Card (NIN)',
+    idNumber: 'NIN-89482910248',
+    isIdVerified: true,
+    address: '14 Admiralty Way, Lekki Phase 1, Lagos (Hidden to public)',
+    profileImage: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+    gpsCoords: '6.4474° N, 3.4723° E (Hub Verified)',
+  });
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [profileSuccessMessage, setProfileSuccessMessage] = useState<string | null>(null);
+
+  // Modals
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
+  const [isPostAdOpen, setIsPostAdOpen] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isCompleteRegOpen, setIsCompleteRegOpen] = useState(false);
+  const [completeRegEmail, setCompleteRegEmail] = useState('');
+
+  // Android Clock Simulation
+  const [currentTime, setCurrentTime] = useState('3:29');
+
+  const triggerRefresh = () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    setPullDistance(56);
+
+    setTimeout(() => {
+      const freshItem: Product = {
+        id: 'fresh-car-' + Date.now(),
+        title: 'Toyota Corolla 2020 LE Silver (Just Added)',
+        slug: 'toyota-corolla-2020-le-silver',
+        description: 'Direct Foreign Used 2020 Toyota Corolla LE. Keyless entry, reverse camera, chilling AC, sound engine and transmission. 100% customs duty certified in Ikeja.',
+        price: 11500000,
+        priceFormatted: '₦ 11,500,000',
+        isNegotiable: true,
+        marketPriceRange: '₦ 12.0 M ~ 13.5 M',
+        sellerTenure: '4+ YEARS ON JIJI',
+        conditionBadge: 'Foreign Used',
+        badgeType: 'crown',
+        postedTime: 'Just now',
+        categoryId: 'vehicles',
+        categoryName: 'Vehicles',
+        subcategory: 'Cars',
+        condition: 'Like New',
+        stock: 1,
+        images: [
+          'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=800&auto=format&fit=crop&q=80',
+          'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800&auto=format&fit=crop&q=80',
+        ],
+        seller: {
+          id: 'seller-ikeja-fresh',
+          storeName: 'Ikeja Certified Wheels',
+          logo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120',
+          description: 'Tested and verified vehicles in Ikeja Lagos.',
+          rating: 4.95,
+          reviewCount: 112,
+          completedOrders: 78,
+          location: { country: 'Nigeria', countryCode: 'NG', city: 'Lagos', flag: '🇳🇬' },
+          memberSince: 'April 2020',
+          isIdentityVerified: true,
+          isSellerVerified: true,
+          responseTime: '< 5 mins',
+          phoneContact: '0802 918 3340',
+        },
+        location: { country: 'Nigeria', countryCode: 'NG', city: 'Lagos, Ikeja', flag: '🇳🇬' },
+        isInspected: true,
+        inspectionType: 'physical_hub',
+        deliveryOptions: { hubPickupAvailable: true, localDelivery: true, internationalShipping: false, estimatedDays: 'Same day', shippingFeeUSD: 0 },
+        isTrending: true,
+        isFeatured: true,
+        viewsCount: 12,
+        likesCount: 1,
+        status: 'approved',
+        createdAt: new Date().toISOString(),
+      };
+
+      setProducts((prev) => {
+        const exists = prev.some(p => p.id === freshItem.id);
+        return exists ? prev : [freshItem, ...prev];
+      });
+
+      setIsRefreshing(false);
+      setPullDistance(0);
+      setRefreshToast('✓ Database refreshed: Fresh listings updated!');
+      setTimeout(() => setRefreshToast(null), 3000);
+    }, 1200);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (isRefreshing) return;
+    const container = document.getElementById('ads-scroll-area');
+    if (!container || container.scrollTop <= 5) {
+      setStartY(e.touches[0].clientY);
+      setIsPulling(true);
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!isPulling || isRefreshing) return;
+    const delta = e.touches[0].clientY - startY;
+    if (delta > 0) {
+      const distance = Math.min(80, delta * 0.45);
+      setPullDistance(distance);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (!isPulling) return;
+    setIsPulling(false);
+    if (pullDistance >= 48) {
+      triggerRefresh();
+    } else {
+      setPullDistance(0);
+    }
+  };
+
+  useEffect(() => {
+    const updateTime = () => {
+      const d = new Date();
+      setCurrentTime(d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: false }));
+    };
+    updateTime();
+    const timer = setInterval(updateTime, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const filteredProducts = useMemo(() => {
+    return products.filter((item) => {
+      if (item.status && item.status !== 'approved') return false;
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchesTitle = item.title.toLowerCase().includes(q);
+        const matchesDesc = item.description.toLowerCase().includes(q);
+        const matchesCat = item.categoryName.toLowerCase().includes(q);
+        if (!matchesTitle && !matchesDesc && !matchesCat) return false;
+      }
+
+      if (selectedCategoryId && selectedCategoryId !== 'trending' && selectedCategoryId !== 'post-ad') {
+        if (item.categoryId !== selectedCategoryId) return false;
+      }
+
+      if (item.price < minPrice || item.price > maxPrice) {
+        return false;
+      }
+
+      return true;
+    });
+  }, [products, searchQuery, selectedCategoryId, minPrice, maxPrice]);
+
+  const toggleBookmark = (id: string) => {
+    setSavedProductIds((prev) => 
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleAddProduct = (newProd: Partial<Product>) => {
+    if (accountStatus !== 'approved') {
+      alert('Your account is currently under review by admin moderation. Once approved, you can post products.');
+      return;
+    }
+    setProducts((prev) => [newProd as Product, ...prev]);
+    setPushNotification({
+      id: 'admin-notif-' + Date.now(),
+      title: '📋 New Ad Pending Review',
+      body: `"${newProd.title}" was submitted by ${newProd.seller?.storeName} and is awaiting admin approval.`,
+      type: 'message',
+      productId: newProd.id || '1',
+    });
+  };
+
+  const handleApproveProduct = (productId: string) => {
+    setProducts(prev => prev.map(p => p.id === productId ? { ...p, status: 'approved' } : p));
+  };
+
+  const handleRejectProduct = (productId: string) => {
+    setProducts(prev => prev.filter(p => p.id !== productId));
+  };
+
+  const savedProducts = useMemo(() => {
+    return products.filter((p) => savedProductIds.includes(p.id));
+  }, [products, savedProductIds]);
+
+  const pendingCount = products.filter(p => p.status === 'pending').length;
+  const isRtl = currentLanguage === 'ar';
+
+  return (
+    <div className="min-h-screen bg-slate-900 flex justify-center selection:bg-[#FF6600] selection:text-white">
+      <div 
+        dir={isRtl ? 'rtl' : 'ltr'}
+        className="w-full max-w-[430px] bg-[#FAF8F5] min-h-screen flex flex-col shadow-2xl relative border-x border-slate-800"
+      >
+        <div className="bg-[#FF6600] text-white px-4 pt-1.5 pb-1 flex items-center justify-between text-[11px] font-semibold tracking-tight select-none">
+          <div className="flex items-center gap-1.5">
+            <span>{currentTime}</span>
+            <span className="text-[10px] opacity-80">P</span>
+            <span className="text-[10px] opacity-80">✈</span>
+          </div>
+
+          <div className="flex items-center gap-2 text-[10px]">
+            <span className="opacity-90">16.0 KB/s</span>
+            <Wifi className="w-3.5 h-3.5" />
+            <Signal className="w-3.5 h-3.5" />
+            <div className="flex items-center gap-0.5">
+              <span>35</span>
+              <Battery className="w-3.5 h-3.5" />
+            </div>
+          </div>
+        </div>
+
+        {/* Account Status Review Banner */}
+        {accountStatus === 'pending_review' && (
+          <div className="bg-amber-500 text-slate-950 px-4 py-2 text-xs font-bold flex items-center justify-between shadow-inner">
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 animate-spin shrink-0" />
+              <span>Account Under Review (Selling restricted until approved)</span>
+            </div>
+            <button 
+              onClick={() => setAccountStatus('approved')} 
+              className="text-[10px] bg-slate-950 text-white px-2 py-0.5 rounded hover:bg-slate-800 cursor-pointer"
+              title="Simulate Admin Approval"
+            >
+              Simulate Approval
+            </button>
+          </div>
+        )}
+
+        {pushNotification && (
+          <div className="absolute top-12 left-3 right-3 z-50 animate-in fade-in slide-in-from-top-4 duration-300">
+            <div className="bg-slate-900 text-white p-3.5 rounded-2xl shadow-2xl border border-orange-500/40 flex items-start gap-3 backdrop-blur-md">
+              <div className="w-9 h-9 rounded-full bg-[#FF6600]/20 text-[#FF6600] flex items-center justify-center shrink-0 border border-[#FF6600]/30">
+                {pushNotification.type === 'price_drop' ? <TrendingDown className="w-5 h-5" /> : <MessageCircle className="w-5 h-5" />}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-white tracking-tight">{pushNotification.title}</h4>
+                  <span className="text-[9px] text-orange-400 font-semibold bg-orange-950/80 px-1.5 py-0.5 rounded-xs">PUSH NOTIFICATION</span>
+                </div>
+                <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">{pushNotification.body}</p>
+                <div className="mt-2 flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      const target = products.find(p => p.id === pushNotification.productId) || products[0];
+                      setSelectedProduct(target);
+                      setPushNotification(null);
+                    }}
+                    className="px-3 py-1 bg-[#FF6600] hover:bg-[#E05A00] text-white text-[11px] font-bold rounded-lg cursor-pointer transition-colors"
+                  >
+                    View Ad
+                  </button>
+                  <button
+                    onClick={() => setPushNotification(null)}
+                    className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold rounded-lg cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+              <button
+                onClick={() => setPushNotification(null)}
+                className="text-slate-400 hover:text-white p-1 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {selectedProduct ? (
+          <ProductDetailScreen
+            product={selectedProduct}
+            onBack={() => setSelectedProduct(null)}
+            isBookmarked={savedProductIds.includes(selectedProduct.id)}
+            onToggleBookmark={toggleBookmark}
+            allProducts={products}
+            onSelectProduct={(p) => setSelectedProduct(p)}
+            t={t}
+            currentLanguage={currentLanguage}
+          />
+        ) : (
+          <div 
+            id="ads-scroll-area"
+            className="flex-1 pb-20 relative select-none"
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+          >
+            {refreshToast && (
+              <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-xl flex items-center gap-2 border border-slate-700 animate-in fade-in slide-in-from-top-3">
+                <CheckCircle2 className="w-4 h-4 text-[#FF6600]" />
+                <span>{refreshToast}</span>
+              </div>
+            )}
+
+            <Header
+              activeCountry={activeCountry}
+              activeCity={activeCity}
+              onOpenLocationModal={() => setIsLocationModalOpen(true)}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              onOpenPostAd={() => {
+                if (accountStatus !== 'approved') {
+                  alert('Account under review. Selling privileges will unlock once approved by admin.');
+                } else {
+                  setIsPostAdOpen(true);
+                }
+              }}
+              onSelectNiche={() => setSelectedCategoryId('trending')}
+              onHowToSell={() => {
+                if (accountStatus !== 'approved') {
+                  alert('Account under review. Selling privileges will unlock once approved by admin.');
+                } else {
+                  setIsPostAdOpen(true);
+                }
+              }}
+              onApplyJob={() => setSelectedCategoryId('services')}
+              onHowToBuy={() => alert('Search items, chat on WhatsApp or call seller directly, and inspect items at Hubs before paying!')}
+              currentLanguage={currentLanguage}
+              onLanguageChange={setCurrentLanguage}
+              searchPlaceholder={t.searchPlaceholder}
+            />
+
+            <div 
+              className="flex flex-col items-center justify-center overflow-hidden transition-all ease-out"
+              style={{
+                height: isRefreshing ? '58px' : `${pullDistance}px`,
+                opacity: pullDistance > 10 || isRefreshing ? 1 : 0,
+                transitionDuration: isPulling ? '0ms' : '220ms',
+              }}
+            >
+              <div className="w-10 h-10 rounded-full bg-white shadow-lg border border-slate-200/90 flex items-center justify-center text-[#FF6600]">
+                <RotateCw 
+                  className={`w-5 h-5 transition-transform ${isRefreshing ? 'animate-spin' : ''}`}
+                  style={{
+                    transform: isRefreshing ? 'none' : `rotate(${pullDistance * 4}deg)`
+                  }}
+                />
+              </div>
+              <span className="text-[10px] font-bold text-slate-500 mt-1">
+                {isRefreshing ? t.updating : pullDistance >= 48 ? t.releaseToRefresh : t.pullToRefresh}
+              </span>
+            </div>
+
+            {activeTab === 'home' && (
+              <>
+                <CategoryGrid
+                  categories={CATEGORIES}
+                  selectedCategoryId={selectedCategoryId}
+                  onSelectCategory={(id) => setSelectedCategoryId(id)}
+                  onOpenPostAd={() => {
+                    if (accountStatus !== 'approved') {
+                      alert('Account under review. Selling privileges will unlock once approved by admin.');
+                    } else {
+                      setIsPostAdOpen(true);
+                    }
+                  }}
+                />
+
+                <div className="px-3.5 py-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
+                      {selectedCategoryId ? 'Category Ads' : t.trendingAds}
+                    </h2>
+                    {isRefreshing && (
+                      <span className="text-[10px] font-bold text-[#FF6600] animate-pulse">
+                        {t.updating}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => setIsPriceFilterOpen(!isPriceFilterOpen)}
+                      className={`flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg border shadow-2xs transition-all cursor-pointer active:scale-95 ${
+                        minPrice > 0 || maxPrice < 70000000
+                          ? 'bg-[#FF6600] text-white border-[#FF6600]'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span>
+                        {minPrice > 0 || maxPrice < 70000000
+                          ? `₦${(minPrice / 1000000).toFixed(0)}M-₦${(maxPrice / 1000000).toFixed(0)}M`
+                          : 'Price'}
+                      </span>
+                    </button>
+
+                    <button
+                      onClick={triggerRefresh}
+                      disabled={isRefreshing}
+                      className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-[#FF6600] bg-orange-50 hover:bg-orange-100 rounded-lg border border-orange-200 shadow-2xs transition-all cursor-pointer active:scale-95"
+                    >
+                      <RotateCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                      <span>{t.refresh}</span>
+                    </button>
+
+                    <button
+                      onClick={() => setIsListView(!isListView)}
+                      className="p-1.5 text-slate-700 hover:text-slate-900 rounded-lg bg-white border border-slate-200 shadow-2xs cursor-pointer"
+                    >
+                      {isListView ? <LayoutGrid className="w-4 h-4" /> : <List className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {isPriceFilterOpen && (
+                  <div className="px-3 pb-3">
+                    <PriceRangeFilter
+                      currentMin={minPrice}
+                      currentMax={maxPrice}
+                      minLimit={0}
+                      maxLimit={70000000}
+                      currencySymbol="₦"
+                      matchingCount={filteredProducts.length}
+                      onApplyRange={(min, max) => {
+                        setMinPrice(min);
+                        setMaxPrice(max);
+                      }}
+                      onReset={() => {
+                        setMinPrice(0);
+                        setMaxPrice(70000000);
+                      }}
+                      onClose={() => setIsPriceFilterOpen(false)}
+                    />
+                  </div>
+                )}
+
+                <div className="px-3">
+                  {filteredProducts.length === 0 ? (
+                    <div className="py-12 text-center text-slate-500">
+                      <p className="text-sm font-semibold">{t.noAdsFound}</p>
+                      <button
+                        onClick={() => {
+                          setSelectedCategoryId('');
+                          setSearchQuery('');
+                          setMinPrice(0);
+                          setMaxPrice(70000000);
+                        }}
+                        className="mt-3 px-4 py-2 bg-[#FF6600] text-white text-xs font-bold rounded-lg cursor-pointer"
+                      >
+                        {t.showAllAds}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className={`grid ${isListView ? 'grid-cols-1' : 'grid-cols-2'} gap-2.5`}>
+                      {filteredProducts.map((product) => (
+                        <ProductCard
+                          key={product.id}
+                          product={product}
+                          onSelectProduct={(p) => setSelectedProduct(p)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
+            {activeTab === 'saved' && (
+              <div className="p-4">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-200 mb-3">
+                  <h2 className="text-base font-bold text-slate-900">{t.savedAds} ({savedProducts.length})</h2>
+                  {savedProducts.length > 0 && (
+                    <button
+                      onClick={() => setSavedProductIds([])}
+                      className="text-xs text-red-600 font-semibold hover:underline cursor-pointer"
+                    >
+                      Clear all
+                    </button>
+                  )}
+                </div>
+
+                {savedProducts.length === 0 ? (
+                  <div className="py-16 text-center text-slate-400">
+                    <Bookmark className="w-12 h-12 mx-auto mb-2 text-slate-300" />
+                    <p className="text-sm font-semibold text-slate-700">No saved ads yet</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {savedProducts.map((product) => (
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        onSelectProduct={(p) => setSelectedProduct(p)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'sell' && (
+              <div className="p-6 text-center">
+                <h2 className="text-base font-bold text-slate-900 mb-2">Sell an item on Diaspora Mall</h2>
+                <p className="text-xs text-slate-600 mb-4">Post ads with verified badges and multiple product photos in seconds.</p>
+                <button
+                  onClick={() => {
+                    if (accountStatus !== 'approved') {
+                      alert('Account under review. Selling privileges will unlock once approved by admin.');
+                    } else {
+                      setIsPostAdOpen(true);
+                    }
+                  }}
+                  className="px-6 py-3 bg-[#FF6600] text-white font-bold text-xs rounded-xl shadow-md cursor-pointer"
+                >
+                  {t.postAd}
+                </button>
+              </div>
+            )}
+
+            {activeTab === 'messages' && (
+              <MessagesScreen
+                products={products}
+                onSelectProduct={(p) => setSelectedProduct(p)}
+              />
+            )}
+
+            {activeTab === 'profile' && (
+              <div className="p-4 space-y-4">
+                {profileSuccessMessage && (
+                  <div className="p-3 bg-orange-50 border border-orange-200 rounded-xl text-orange-900 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+                    <CheckCircle2 className="w-4 h-4 text-[#FF6600]" />
+                    <span>{profileSuccessMessage}</span>
+                  </div>
+                )}
+
+                {isAdmin && (
+                  <div 
+                    onClick={() => setIsAdminModalOpen(true)}
+                    className="p-3.5 bg-slate-900 text-white rounded-2xl shadow-lg flex items-center justify-between cursor-pointer hover:bg-slate-800 transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#FF6600] flex items-center justify-center text-white font-bold relative">
+                        <ShieldCheck className="w-5 h-5" />
+                        {pendingCount > 0 && (
+                          <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center animate-pulse">
+                            {pendingCount}
+                          </span>
+                        )}
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-bold">Admin Moderation Dashboard</h4>
+                        <p className="text-[10px] text-slate-400">{pendingCount} pending ads awaiting review</p>
+                      </div>
+                    </div>
+                    <span className="text-xs font-bold text-[#FF6600]">Open →</span>
+                  </div>
+                )}
+
+                <div className="p-4 bg-white rounded-2xl border border-slate-200 flex items-center gap-3.5">
+                  <img
+                    src={profileData.profileImage}
+                    alt={profileData.name}
+                    className="w-16 h-16 rounded-full object-cover border-2 border-[#FF6600] shadow-xs"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                      <span>{profileData.name}</span>
+                      <ShieldCheck className="w-4 h-4 text-[#FF6600]" />
+                    </h3>
+                    <p className="text-[11px] text-slate-500">{profileData.phone}</p>
+                    <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold mt-1 inline-block border ${
+                      accountStatus === 'approved' 
+                        ? 'text-orange-800 bg-orange-50 border-orange-200' 
+                        : 'text-amber-800 bg-amber-50 border-amber-200'
+                    }`}>
+                      {accountStatus === 'approved' ? 'Verified & Approved to Sell' : 'Account Under Review'}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setIsEditingProfile(!isEditingProfile)}
+                    className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-lg cursor-pointer"
+                  >
+                    {isEditingProfile ? t.cancel : 'Edit Profile'}
+                  </button>
+                </div>
+
+                {/* PAN-AFRICAN LANGUAGE TOGGLE SETTINGS CARD */}
+                <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3">
+                  <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                    <Globe className="w-4 h-4 text-[#FF6600]" />
+                    <h4 className="text-xs font-bold text-slate-900">Pan-African Language Settings</h4>
+                  </div>
+                  <p className="text-[11px] text-slate-500">Choose your preferred locale to serve the diaspora community:</p>
+                  
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { code: 'en', label: 'English', flag: '🇬🇧' },
+                      { code: 'fr', label: 'Français', flag: '🇫🇷' },
+                      { code: 'sw', label: 'Kiswahili', flag: '🇰🇪' },
+                      { code: 'ar', label: 'العربية', flag: '🇸🇦' },
+                    ].map((lang) => (
+                      <button
+                        key={lang.code}
+                        onClick={() => setCurrentLanguage(lang.code as LanguageCode)}
+                        className={`flex items-center justify-between p-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                          currentLanguage === lang.code
+                            ? 'bg-orange-50 text-[#FF6600] border-[#FF6600] ring-1 ring-[#FF6600]'
+                            : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span>{lang.flag}</span>
+                          <span>{lang.label}</span>
+                        </span>
+                        {currentLanguage === lang.code && <CheckCircle2 className="w-3.5 h-3.5 text-[#FF6600]" />}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-4 bg-white rounded-2xl border border-slate-200 flex items-center justify-between">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">CloudFlare Secured Account</h4>
+                    <p className="text-[11px] text-slate-500">Register or login with Gmail & ID documents</p>
+                  </div>
+                  <button
+                    onClick={() => setIsAuthOpen(true)}
+                    className="px-4 py-2 bg-[#FF6600] hover:bg-[#E05A00] text-white text-xs font-bold rounded-xl cursor-pointer"
+                  >
+                    Register / Login
+                  </button>
+                </div>
+
+                <div className="p-4 bg-slate-900 text-white rounded-2xl shadow-md space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <Bell className="w-4 h-4 text-[#FF6600] fill-[#FDE047]" />
+                    <h4 className="text-xs font-bold">Simulated Push Notification System</h4>
+                  </div>
+                  <p className="text-[11px] text-slate-300">Test live push notification toast overlays for price drops and messages:</p>
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      onClick={() => setPushNotification({
+                        id: 'demo-price-' + Date.now(),
+                        title: '📉 Price Drop Alert!',
+                        body: 'Mercedes-Benz G-Class price dropped by ₦2,000,000!',
+                        type: 'price_drop',
+                        productId: 'jiji-car-01',
+                      })}
+                      className="px-3 py-2 bg-[#FF6600] hover:bg-[#E05A00] text-white text-xs font-bold rounded-xl cursor-pointer transition-colors"
+                    >
+                      Test Price Drop
+                    </button>
+                    <button
+                      onClick={() => setPushNotification({
+                        id: 'demo-msg-' + Date.now(),
+                        title: '💬 New Message from Seller',
+                        body: 'Ikeja Certified Wheels sent you a message about Toyota Land Cruiser.',
+                        type: 'message',
+                        productId: 'jiji-car-02',
+                      })}
+                      className="px-3 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold rounded-xl cursor-pointer transition-colors"
+                    >
+                      Test New Message
+                    </button>
+                  </div>
+                </div>
+
+                {isEditingProfile ? (
+                  <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3 text-xs">
+                    <h4 className="font-bold text-slate-900 pb-2 border-b border-slate-100">
+                      {t.upgradeProfile}
+                    </h4>
+
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">{t.profileImage} (URL)</label>
+                      <input
+                        type="text"
+                        value={profileData.profileImage}
+                        onChange={(e) => setProfileData({ ...profileData, profileImage: e.target.value })}
+                        className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Full Name / Store Name</label>
+                      <input
+                        type="text"
+                        value={profileData.name}
+                        onChange={(e) => setProfileData({ ...profileData, name: e.target.value })}
+                        className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">{t.verifiedPhone}</label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={profileData.phone}
+                          onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
+                          className="flex-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
+                        />
+                        <span className="px-3 py-2 bg-orange-100 text-[#FF6600] font-bold rounded-lg flex items-center gap-1 text-[11px]">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Verified
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">{t.validIdSubmission}</label>
+                      <select
+                        value={profileData.idType}
+                        onChange={(e) => setProfileData({ ...profileData, idType: e.target.value })}
+                        className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 mb-1"
+                      >
+                        <option>National Identity Card (NIN)</option>
+                        <option>International Passport</option>
+                        <option>Driver's License</option>
+                      </select>
+                      <input
+                        type="text"
+                        value={profileData.idNumber}
+                        onChange={(e) => setProfileData({ ...profileData, idNumber: e.target.value })}
+                        placeholder="Enter ID Number / Upload Photo"
+                        className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">{t.addressHiddenNotice}</label>
+                      <input
+                        type="text"
+                        value={profileData.address}
+                        onChange={(e) => setProfileData({ ...profileData, address: e.target.value })}
+                        className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">{t.mapTrackerAuth}</label>
+                      <div className="p-2.5 bg-orange-50 rounded-lg border border-orange-200 text-orange-900 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <MapPin className="w-4 h-4 text-[#FF6600]" />
+                          <span className="font-mono text-[11px]">{profileData.gpsCoords}</span>
+                        </div>
+                        <span className="text-[10px] bg-[#FF6600] text-white px-2 py-0.5 rounded-full font-bold">GPS Locked</span>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        setIsEditingProfile(false);
+                        setProfileSuccessMessage(t.profileUpdated);
+                        setTimeout(() => setProfileSuccessMessage(null), 4000);
+                      }}
+                      className="w-full py-2.5 bg-[#FF6600] hover:bg-[#E05A00] text-white font-bold rounded-xl shadow-md cursor-pointer"
+                    >
+                      {t.saveProfile}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 text-xs">
+                    <div className="p-3.5 flex justify-between items-center">
+                      <span className="text-slate-500 font-medium">Valid ID Type</span>
+                      <span className="font-bold text-slate-900">{profileData.idType} ({profileData.idNumber})</span>
+                    </div>
+                    <div className="p-3.5 flex justify-between items-center">
+                      <span className="text-slate-500 font-medium">Secured Address</span>
+                      <span className="font-bold text-slate-800 text-right max-w-[200px] truncate">{profileData.address}</span>
+                    </div>
+                    <div className="p-3.5 flex justify-between items-center">
+                      <span className="text-slate-500 font-medium">GPS Location Tracker</span>
+                      <span className="font-bold text-orange-700">{profileData.gpsCoords}</span>
+                    </div>
+                    <button 
+                      onClick={() => setIsEditingProfile(true)}
+                      className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 font-bold text-[#FF6600] cursor-pointer"
+                    >
+                      <span>Update Identification & Address</span>
+                      <span>→</span>
+                    </button>
+                  </div>
+                )}
+
+                <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 text-xs">
+                  <button 
+                    onClick={() => setIsLocationModalOpen(true)}
+                    className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 cursor-pointer"
+                  >
+                    <span>{t.changeRegion}</span>
+                    <span className="text-slate-400 font-semibold">{activeCity}</span>
+                  </button>
+                  <button 
+                    onClick={() => {
+                      if (accountStatus !== 'approved') {
+                        alert('Account under review. Selling privileges will unlock once approved by admin.');
+                      } else {
+                        setIsPostAdOpen(true);
+                      }
+                    }}
+                    className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 cursor-pointer"
+                  >
+                    <span>{t.postNewAd}</span>
+                    <span className="text-[#FF6600] font-bold">+ SELL</span>
+                  </button>
+                  <button 
+                    onClick={() => setActiveTab('saved')}
+                    className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 cursor-pointer"
+                  >
+                    <span>{t.savedAds}</span>
+                    <span className="text-slate-400">{savedProducts.length}</span>
+                  </button>
+                  <button 
+                    onClick={() => alert('Diaspora Mall Trust & Hub Verification: All items are physically inspected before payments are captured.')}
+                    className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 text-orange-700 font-bold cursor-pointer"
+                  >
+                    <span>{t.trustInspectionPolicy}</span>
+                    <span>🛡️</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {!selectedProduct && (
+          <BottomNav
+            activeTab={activeTab}
+            onTabChange={(tab) => {
+              if (tab === 'sell') {
+                if (accountStatus !== 'approved') {
+                  alert('Account under review. Selling privileges will unlock once approved by admin.');
+                } else {
+                  setIsPostAdOpen(true);
+                }
+              } else {
+                setActiveTab(tab);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            }}
+            savedCount={savedProductIds.length}
+            unreadMessagesCount={2}
+          />
+        )}
+
+        <div className="h-10 bg-white border-t border-slate-200 flex items-center justify-around text-slate-400 select-none px-6">
+          <button 
+            onClick={() => {
+              if (selectedProduct) setSelectedProduct(null);
+              else if (activeTab !== 'home') setActiveTab('home');
+            }}
+            className="p-2 hover:text-slate-700 cursor-pointer active:scale-90"
+            title="Back"
+          >
+            <div className="w-0 h-0 border-t-5 border-t-transparent border-r-8 border-r-slate-400 border-b-5 border-b-transparent"></div>
+          </button>
+
+          <button 
+            onClick={() => {
+              setSelectedProduct(null);
+              setActiveTab('home');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="p-2 hover:text-slate-700 cursor-pointer active:scale-90"
+            title="Home"
+          >
+            <div className="w-3.5 h-3.5 rounded-full border-2 border-slate-400"></div>
+          </button>
+
+          <button 
+            onClick={() => {
+              setSelectedCategoryId('');
+              setSearchQuery('');
+              setMinPrice(0);
+              setMaxPrice(70000000);
+            }}
+            className="p-2 hover:text-slate-700 cursor-pointer active:scale-90"
+            title="Recents"
+          >
+            <div className="w-3.5 h-3.5 border-2 border-slate-400 rounded-xs"></div>
+          </button>
+        </div>
+
+        <LocationModal
+          isOpen={isLocationModalOpen}
+          onClose={() => setIsLocationModalOpen(false)}
+          countries={SUPPORTED_COUNTRIES}
+          activeCountry={activeCountry}
+          activeCity={activeCity}
+          onSelectLocation={(country, city) => {
+            setActiveCountry(country);
+            setActiveCity(city);
+          }}
+        />
+
+        <PostAdModal
+          isOpen={isPostAdOpen}
+          onClose={() => setIsPostAdOpen(false)}
+          categories={CATEGORIES}
+          countries={SUPPORTED_COUNTRIES}
+          activeCountry={activeCountry}
+          activeCity={activeCity}
+          onAddProduct={handleAddProduct}
+        />
+
+        <AuthModal
+          isOpen={isAuthOpen}
+          onClose={() => setIsAuthOpen(false)}
+          onLoginSuccess={(name) => alert(`Welcome back, ${name}!`)}
+          onStartCompleteRegistration={(email) => {
+            setCompleteRegEmail(email);
+            setIsCompleteRegOpen(true);
+          }}
+        />
+
+        <CompleteRegistrationModal
+          isOpen={isCompleteRegOpen}
+          onClose={() => setIsCompleteRegOpen(false)}
+          userEmail={completeRegEmail}
+          onCompleteSubmission={(data) => {
+            setProfileData(prev => ({
+              ...prev,
+              name: data.fullName,
+              phone: data.phone,
+              address: data.address,
+              profileImage: data.profileImage,
+              idType: data.idType,
+              idNumber: data.idNumber,
+            }));
+            setAccountStatus('pending_review');
+          }}
+        />
+
+        <AdminPanelModal
+          isOpen={isAdminModalOpen}
+          onClose={() => setIsAdminModalOpen(false)}
+          products={products}
+          onApproveProduct={handleApproveProduct}
+          onRejectProduct={handleRejectProduct}
+          isAdmin={isAdmin}
+          onToggleAdmin={() => setIsAdmin(!isAdmin)}
+        />
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,1409 @@
+DIASPORA MALL COMPLETE PRODUCT SPECIFICATION AND GOOGLE AI STUDIO BUILD
+PROMPTS
+
+Brand tagline: Shop African. Sell globally. Trade with trust.
+
+DOCUMENT PURPOSE This document is the single consolidated product
+specification and staged prompt pack for building Diaspora Mall in
+Google AI Studio. Upload this TXT file to Google AI Studio and instruct
+it to follow the master specification and execute only one development
+stage at a time.
+
+============================================================ PART 1 —
+FINAL PRODUCT SPECIFICATION
+============================================================
+
+1.  PRODUCT VISION
+
+Diaspora Mall is a premium international, multi-vendor marketplace
+connecting Africans living in Africa and throughout the global diaspora.
+
+It combines the convenience of a modern e-commerce marketplace with the
+flexibility of user-to-user selling, while differentiating itself
+through product moderation, physical and remote verification, buyer
+protection, seller accountability, marketplace-managed payment
+orchestration, and delivery management.
+
+The platform enables people to: - Register as buyers, sellers, or
+both. - Discover products from local, national, and international
+sellers. - Create personal seller storefronts. - List new and used
+products. - Search, compare, save, and purchase products. - Submit
+eligible orders for verification. - Pay through supported payment
+providers. - Track delivery. - Review sellers and products. - Open
+disputes and request eligible refunds.
+
+The platform must be designed as a trusted commerce network, not merely
+a classified-advertising website.
+
+2.  BRAND IDENTITY
+
+Public brand: DIASPORA MALL Tagline: Shop African. Sell globally. Trade
+with trust. Supporting positioning: A marketplace without borders. A
+community with trust.
+
+Suggested visual direction: - Deep forest green. - Emerald green. - Warm
+white. - Subtle gold accents. - Charcoal typography. - Neutral
+surfaces. - Premium product photography. - Restrained rounded corners. -
+Clear typography and generous spacing.
+
+Avoid childish colours, excessive gradients, cluttered screens,
+unnecessary animations, and generic template styling.
+
+Create a consistent wordmark, app icon, favicon, splash screen,
+product-card system, category icon system, verification badges,
+notification design, and responsive navigation.
+
+3.  TARGET AUDIENCE
+
+All Africans in the diaspora, African communities, African-owned
+businesses, individual sellers, and shoppers in supported African and
+international markets.
+
+The platform must not be limited to Nigerians or any single nationality.
+
+4.  COUNTRIES AND INTERNATIONAL SUPPORT
+
+The long-term platform is intended for Africa and diaspora countries
+worldwide, including markets across: - Africa. - Europe. - North
+America. - Middle East. - Asia. - Oceania.
+
+Do not hardcode a small country list as the platform limit.
+
+Countries, regions, cities, currencies, languages, payment methods,
+delivery zones, and available services must be configurable by
+administrators.
+
+Countries must be activated progressively based on legal,
+payment-provider, logistics, tax, consumer-protection, and operational
+readiness.
+
+Users should be able to discover: - Products near them. - Products in
+their city. - Products in their country. - Products across Africa. -
+Products from African diaspora communities. - International products
+where delivery is supported.
+
+Never imply that an item can be shipped to a country unless the seller,
+payment provider, and delivery arrangements support it.
+
+5.  PLATFORMS
+
+Build: - Responsive web application. - Installable Progressive Web App
+(PWA). - Genuine Android application. - Shared backend, authentication,
+database, product catalogue, cart, orders, messages, and user accounts.
+
+Preferred foundation: - React. - TypeScript. - Responsive modern UI. -
+Firebase Authentication. - Cloud Firestore. - Firebase Storage. - Secure
+server-side APIs. - Node.js backend. - Firebase Cloud Messaging. -
+Google Cloud Run or another suitable deployment platform.
+
+For Android, use a maintainable approach such as Capacitor with native
+Android integration or another appropriate cross-platform architecture.
+The Android app must have its own Android project/build configuration
+and must not be represented as merely a website link presented as an
+APK.
+
+Clearly distinguish web functionality from Android-specific
+functionality.
+
+6.  USER ACCOUNT TYPES
+
+One account must be able to act as both buyer and seller. A user must
+not need two accounts to shop and sell.
+
+GUEST: - Browse public products. - Search products. - View categories. -
+View public seller storefronts. - Register or sign in to purchase.
+
+BUYER: - Manage profile. - Browse and search. - Save favourites. - Add
+products to cart. - Place orders. - Manage delivery addresses. - Pay
+through supported providers. - Track orders. - Message sellers. - Review
+eligible purchases. - Open disputes. - Request eligible refunds.
+
+SELLER: - All buyer capabilities. - Activate seller functionality. -
+Create a public storefront. - List products. - Upload photos and
+videos. - Manage price, currency, stock, and condition. - Manage product
+availability. - Receive and manage orders. - Submit evidence for
+verification. - View inspection outcomes. - Manage fulfilment. - View
+sales, earnings, and payout history. - Respond to eligible reviews and
+disputes. - View seller analytics.
+
+VERIFICATION ASSISTANT / INSPECTOR: - Independent staff account and
+profile. - Access only assigned verification tasks. - Review product
+information and evidence. - Complete inspection checklists. - Request
+additional evidence. - Upload photographs, videos, documents, and
+reports. - Submit pass, fail, further-evidence, or escalation
+decisions. - Report suspicious items. - Escalate cases to managers. -
+Cannot approve their own products or transactions. - Cannot access
+payment credentials or edit financial records.
+
+VERIFICATION MANAGER: - Assign and reassign cases. - Set priorities and
+deadlines. - Manage inspection hubs. - Review inspector reports. -
+Escalate cases. - Monitor verification performance.
+
+ADMINISTRATIVE ROLES: - Super Administrator. - Marketplace
+Administrator. - Verification Manager. - Inspector. - Customer
+Support. - Finance Officer. - Logistics Manager. - Content Moderator.
+
+Use granular role-based access control. Staff permissions must be
+enforced on the server, not merely by hiding frontend controls.
+
+7.  MAIN APPLICATION NAVIGATION
+
+Primary mobile navigation: - Home. - Shop. - Sell. - Orders. - Account.
+
+The shopping cart and notifications must remain easily accessible from
+the header.
+
+Home: - Personalized discovery. - Promotional hero. - Search. - Country
+and city selector. - Featured categories. - Trending products. - New
+listings. - Verified products. - Featured sellers. - Local products. -
+African groceries. - Fashion and lifestyle. - Electronics. - Home and
+living. - Community collections. - Recently viewed products.
+
+Shop: - Product grid. - Search. - Categories. - Filters. - Sorting. -
+Product details. - Related products. - Wishlist.
+
+Sell: - Seller onboarding. - Seller dashboard. - Product listing
+wizard. - Inventory. - Orders. - Verification. - Earnings. - Payouts. -
+Store settings.
+
+Orders: - Buyer orders. - Seller orders. - Verification progress. -
+Payment status. - Delivery tracking. - Returns and disputes.
+
+Account: - Profile. - Addresses. - Messages. - Notifications. -
+Wishlist. - Transactions. - Security. - Settings. - Help and support.
+
+Verification Centre: - Separate protected staff experience, visible only
+to authorized staff.
+
+Admin Portal: - Separate protected administrative experience.
+
+8.  PRODUCT CATEGORIES
+
+Create configurable categories and subcategories, including: - African
+Foods and Groceries. - Fashion and Clothing. - Traditional and Cultural
+Wear. - Shoes. - Bags. - Beauty and Cosmetics. - Phones. -
+Electronics. - Computers. - Home and Furniture. - Kitchen Appliances. -
+Baby and Children. - Books. - Education. - Sports. - Fitness. -
+Automotive. - Art and Crafts. - Jewellery. - Accessories. - Building
+Materials. - Services. - Other.
+
+Administrators must be able to add, edit, deactivate, reorder, and
+localize categories and subcategories. Support category-specific product
+attributes and inspection checklists.
+
+9.  SELLER STOREFRONTS
+
+Each seller must have a public storefront with: - Store name. - Store
+logo/profile image. - Cover image. - Store description. - Country and
+city. - Member-since date. - Seller verification status. - Product
+listings. - Seller rating. - Eligible completed-order statistics. -
+Response metrics where measurable. - Reviews. - Contact seller through
+protected messaging.
+
+Do not expose private seller identity documents, home addresses, or
+sensitive contact details publicly.
+
+10. PRODUCT LISTING SYSTEM
+
+Seller listing fields: - Product title. - Category and subcategory. -
+Description. - Price. - Listing currency. - Condition. - Quantity. -
+Brand. - Model. - Specifications. - Country and city. - Delivery and
+collection availability. - Shipping preferences. - Return eligibility. -
+Multiple photographs. - Optional video. - Optional serial number or
+identifiers where appropriate. - Supporting documents where appropriate.
+
+Product conditions: - Brand New. - Like New. - Excellent Condition. -
+Good Condition. - Fair Condition. - Refurbished.
+
+Seller tools: - Create and edit listings. - Pause and reactivate
+listings. - Archive listings. - Update inventory. - View product
+performance. - View enquiries. - View verification status.
+
+Listings must pass appropriate moderation before public publication.
+Uploading a product must never automatically award a verified badge.
+
+11. MARKETPLACE SEARCH AND DISCOVERY
+
+Filters: - Country. - City. - Category. - Subcategory. - Price range. -
+Currency. - Condition. - Brand. - Seller rating. - Verified seller. -
+Product inspection status. - Local delivery. - International shipping
+availability. - Stock availability.
+
+Sorting: - Recommended. - Newest. - Price low to high. - Price high to
+low. - Popularity.
+
+Use pagination or efficient incremental loading. Do not load the entire
+marketplace at once.
+
+12. TRUST AND VERIFICATION — CORE DIFFERENTIATOR
+
+Create a dedicated Diaspora Mall Trust & Verification system.
+
+Two verification methods:
+
+A. PHYSICAL HUB INSPECTION - Product is delivered or collected at an
+authorized inspection hub. - Hub staff register item arrival. - Item is
+associated with a verification case. - Inspector performs a physical
+examination. - Evidence and findings are recorded. - Passed items are
+released for the next transaction stage and, where applicable, dispatch.
+
+B. REMOTE VERIFICATION - Inspectors review photographs, videos,
+documents, serial numbers where relevant, and seller-provided
+evidence. - Live video inspection may be supported where technically
+available. - Clearly label the method as remote verification. - Never
+describe remote image or document review as a physical inspection.
+
+Inspection hubs must have: - Hub name. - Country. - City. - Address. -
+Operating status. - Operating hours. - Inspection categories. - Services
+offered. - Assigned staff. - Contact information.
+
+Verification case fields: - Case ID. - Order ID. - Product ID. - Buyer
+ID. - Seller ID. - Declared product value. - Inspection method. -
+Inspection location. - Assigned staff. - Priority. - Deadline. -
+Status. - Evidence. - Findings. - Decision. - Decision history.
+
+Category-aware inspection checklist: - Product matches listing. -
+Product condition matches description. - Functionality tested where
+possible. - Images correspond to the item. - Identifiers checked where
+applicable. - Damage assessment. - Authenticity risk assessment. -
+Restricted-product screening. - Packaging assessment. - Supporting
+documentation. - Inspector notes.
+
+Inspection evidence: - Photographs. - Videos. - Documents. - Notes. -
+Reports. - Date and time. - Inspector identity.
+
+Decisions: - Passed. - Failed. - Additional Evidence Required. -
+Escalated for Review.
+
+Every decision requires a reason, timestamp, staff identity, and audit
+record.
+
+Inspectors must not approve their own listings or transactions.
+
+Verification badges must have distinct meanings: - Identity Verified. -
+Seller Verified. - Product Inspected. - Order Verification Passed.
+
+A seller identity check is not the same as product inspection. A remote
+review is not the same as physical inspection. A product badge must only
+be issued from a valid authorized verification record.
+
+13. ORDER AND TRANSACTION WORKFLOW
+
+Recommended order sequence:
+
+1.  Buyer selects product and places order.
+2.  Product availability and stock are validated.
+3.  Order and seller fulfilment records are created.
+4.  Product is reserved according to stock policy.
+5.  Verification case is created where required.
+6.  Verification manager assigns an inspector.
+7.  Physical or remote inspection takes place.
+8.  Verification decision is recorded.
+9.  If passed, payment is captured or requested according to provider
+    capability.
+10. Payment provider confirms payment server-side.
+11. Dispatch is authorized.
+12. Courier or delivery method is assigned.
+13. Shipment is tracked.
+14. Buyer receives product.
+15. Delivery confirmation or applicable completion condition is reached.
+16. Seller payout becomes eligible under the payout and dispute policy.
+
+If verification fails: - Block the normal payment and dispatch flow. -
+Void or cancel payment authorization where supported. - Apply the order
+cancellation and stock-release policy. - Notify buyer and seller. -
+Record the decision and history.
+
+Not every inexpensive or low-risk item must require a physical
+inspection. Configure verification rules by product category, value,
+risk, seller status, transaction type, country, and inspection
+availability. Clearly communicate the applicable verification method and
+any fee before checkout.
+
+14. ORDER STATUSES
+
+Support appropriate states, including: - Cart. - Pending Checkout. -
+Awaiting Verification. - Verification Assigned. - Under Inspection. -
+Additional Evidence Required. - Verification Passed. - Verification
+Failed. - Awaiting Payment. - Payment Processing. - Payment Confirmed. -
+Awaiting Dispatch. - Shipped. - In Transit. - Out for Delivery. -
+Delivered. - Completed. - Disputed. - Refund Processing. - Refunded. -
+Cancelled.
+
+Use a server-controlled state machine. Validate allowed transitions and
+record every change. Do not allow arbitrary status changes from clients.
+
+15. CART AND CHECKOUT
+
+Cart: - Add and remove items. - Change quantities. - Save for later. -
+Validate stock. - Group items by seller. - Display updated prices. -
+Display shipping estimates.
+
+Support a parent checkout transaction and separate seller fulfilment
+orders where appropriate.
+
+Checkout summary: - Product subtotal. - Shipping. - Verification fee. -
+Marketplace service fee. - Tax. - Discounts. - Final amount. -
+Transaction currency.
+
+Checkout steps: 1. Review cart. 2. Confirm address. 3. Select delivery
+method. 4. Review verification method. 5. Review costs. 6. Confirm
+order. 7. Receive order reference.
+
+Use server-side stock reservation and transaction-safe logic to prevent
+overselling.
+
+16. PAYMENT AND SELLER PAYOUT ARCHITECTURE
+
+Diaspora Mall manages the marketplace payment flow and seller payout
+experience through appropriately licensed payment providers.
+
+This is not permission to hold customer money in an unlicensed account
+or to claim legal escrow status.
+
+Create a modular payment integration layer.
+
+Potential providers: - Paystack. - Flutterwave. - Stripe Connect. -
+Other providers that support the relevant country, currency, marketplace
+model, seller onboarding, and payout requirements.
+
+Do not assume a provider is available in every country or supports every
+marketplace feature.
+
+Preferred payment flow: - If supported, authorize payment before
+inspection. - Capture only after required verification passes. - If
+authorization is unavailable, request payment after verification
+approval. - Verify all payment results server-side. - Make seller funds
+eligible for payout according to delivery confirmation, dispute rules,
+provider capabilities, and applicable law.
+
+Features: - Payment initialization. - Authorization. - Capture. -
+Payment verification. - Cancellation. - Void. - Full and partial
+refunds. - Webhook processing. - Duplicate event protection. -
+Idempotency. - Reconciliation. - Commission calculation. - Seller payout
+eligibility. - Payout tracking. - Transaction receipts.
+
+Never trust a frontend success message. Never store raw card numbers,
+CVVs, bank passwords, or payment-provider secrets in frontend code or
+ordinary user records.
+
+Create a transaction ledger with records for: - Buyer payment. -
+Marketplace commission. - Seller earnings. - Inspection fee. - Delivery
+fee. - Tax. - Refund. - Adjustment. - Payout.
+
+Ledger entries must be auditable and not editable by ordinary users or
+inspectors.
+
+Seller payout dashboard: - Pending earnings. - Eligible earnings. -
+Processing payouts. - Paid payouts. - Failed payouts. - Payout history.
+
+Finance staff may perform only explicitly authorized actions.
+
+Never claim Diaspora Mall operates escrow unless a compliant licensed
+escrow or regulated payment arrangement has been established.
+
+17. DELIVERY AND LOGISTICS
+
+Support: - Seller-arranged delivery. - Marketplace courier. - Inspection
+hub dispatch. - Local pickup. - Domestic shipping. - Cross-border
+shipping where supported.
+
+Physical hub flow: 1. Seller receives hub instructions. 2. Item is
+collected or delivered. 3. Hub registers item arrival. 4. Item is linked
+to verification case. 5. Inspection takes place. 6. Passed item is
+released. 7. Package is prepared for dispatch. 8. Courier is assigned.
+9. Tracking is activated.
+
+Shipment record: - Shipment ID. - Order ID. - Delivery provider. -
+Tracking number. - Delivery method. - Origin. - Destination. - Package
+details. - Shipping cost. - Estimated delivery. - Actual delivery. -
+Tracking events.
+
+Tracking states: - Awaiting Collection. - Collected. - At Inspection
+Hub. - Inspection in Progress. - Cleared. - Awaiting Dispatch. -
+Dispatched. - In Transit. - Out for Delivery. - Delivered. - Delivery
+Failed. - Returned.
+
+Synchronize real courier events only when a courier API is connected. Do
+not invent tracking events or GPS positions.
+
+Support proof of delivery, buyer confirmation, OTP where available,
+delivery photographs, damaged/lost parcel reports, unsuccessful delivery
+attempts, and return-to-seller workflows.
+
+18. MESSAGING, REVIEWS, NOTIFICATIONS AND DISPUTES
+
+MESSAGING: - Secure buyer-seller chat. - Text. - Product links. - Order
+references. - Image sharing. - Read indicators. - Blocking. -
+Reporting. - Moderation.
+
+Keep communications within the platform and warn users about
+off-platform payment fraud.
+
+REVIEWS: - One-to-five-star rating. - Written review. - Optional
+photographs. - Verified purchase indicator. - Seller response. - Review
+reporting.
+
+Only eligible buyers with completed purchases can submit verified
+purchase reviews. Prevent duplicate reviews and self-reviews.
+
+NOTIFICATIONS: - In-app. - Push. - Email.
+
+Events include registration, new order, verification assignment,
+inspection update, evidence request, pass/fail decision, payment,
+dispatch, shipment update, delivery, refund, dispute, message, and
+seller payout.
+
+DISPUTES: - Product not as described. - Damaged product. - Incorrect
+product. - Counterfeit concern. - Missing delivery. - Late delivery. -
+Payment issue. - Seller misconduct.
+
+Include case number, evidence, buyer and seller responses, staff
+assignment, timeline, status, decision, and refund or resolution record.
+
+19. ADMINISTRATION AND OPERATIONS
+
+Create a separate protected administrative portal.
+
+Dashboard metrics: - Total users. - New registrations. - Buyers. -
+Sellers. - Active sellers. - Active products. - Pending listings. -
+Orders. - Verification cases. - Failed inspections. - Disputes. - Gross
+merchandise value. - Marketplace revenue. - Commissions. - Refunds. -
+Payouts. - Delivery performance.
+
+User management: - Search users. - View profiles. - Review verification
+status. - Suspend/reactivate accounts. - Manage seller activation. -
+Review account history.
+
+Product management: - Approve/reject listings. - Remove prohibited
+products. - Manage categories. - Feature products. - Manage
+promotions. - Review reports.
+
+Verification management: - Create, assign, reassign, and escalate
+cases. - Manage hubs. - Review reports. - Configure policies. - Track
+staff performance.
+
+Finance: - Transactions. - Commissions. - Refunds. - Reconciliation. -
+Seller payouts. - Revenue reports.
+
+Logistics: - Providers. - Delivery zones. - Shipment assignments. -
+Tracking. - Delivery exceptions.
+
+System settings: - Brand. - Countries. - Regions. - Cities. -
+Currencies. - Languages. - Categories. - Commission rules. -
+Verification fees. - Delivery fees. - Payment providers. - Policies. -
+Prohibited products. - Promotions. - Notification templates.
+
+Audit log: - Staff identity. - Action. - Affected record. - Timestamp. -
+Previous value where appropriate. - New value where appropriate. -
+Reason.
+
+Sensitive administrative actions must be protected on the server.
+
+20. INTERNATIONALIZATION AND DIASPORA DISCOVERY
+
+Prepare for: - English. - French. - Arabic. - Additional languages
+through a translation system.
+
+Support: - Listing currency. - Buyer display currency. - Checkout
+transaction currency. - Exchange-rate display.
+
+Use a reliable exchange-rate service. Clearly label conversions as
+estimates until checkout. Never silently change the transaction
+currency.
+
+Configurable community collections: - African Market. - Nigerian
+Market. - Ghanaian Market. - Kenyan Market. - Ethiopian Market. -
+Senegalese Market. - North African Market. - African Fashion. - African
+Groceries. - Traditional Products. - African Creators. - African-Owned
+Brands.
+
+These are discovery collections, not restrictions on who can buy or
+sell.
+
+Do not publicly expose a user’s precise location.
+
+21. AI SHOPPING ASSISTANT
+
+Integrate Gemini through secure server-side APIs.
+
+Buyer features: - Natural-language product search. - Budget
+recommendations. - Product comparisons. - Category discovery. - Shopping
+suggestions. - Marketplace policy assistance.
+
+Seller features: - Product description writing. - Category
+suggestions. - Missing listing information. - Keyword suggestions. -
+Listing translation. - Pricing insights based on available marketplace
+data.
+
+Trust assistance: - Flag suspicious descriptions. - Flag possible
+duplicate photographs. - Flag unusual pricing. - Flag suspicious seller
+patterns. - Flag potential counterfeit indicators. - Flag risky
+messaging patterns.
+
+AI output is advisory. AI must not independently declare a product
+authentic, approve a payment, permanently reject a seller, or replace
+human inspection. Important decisions must follow authorized human or
+deterministic policy workflows.
+
+AI recommendations must use actual marketplace data. Do not invent
+products, sellers, stock, or prices.
+
+22. MONETIZATION
+
+Create configurable revenue streams: 1. Commission on eligible completed
+sales. 2. Product inspection charges. 3. Delivery service fees or
+permitted margins. 4. Featured product promotions. 5. Featured
+storefronts. 6. Seller subscriptions. 7. Sponsored advertising. 8.
+Business seller plans.
+
+Seller plans may include Starter, Growth, and Business packages. Prices,
+listing limits, and features must be configurable by administrators.
+
+Clearly label paid placements as sponsored.
+
+Calculate revenue from verified transaction records. Do not count
+cancelled or fully refunded transactions as completed sales.
+
+23. SECURITY AND PRIVACY
+
+Implement: - Firebase Authentication. - Email verification. - Optional
+MFA-ready architecture. - Role-based access control. - Server-side
+authorization. - Firestore security rules. - Secure file uploads. - File
+type and size validation. - Rate limiting. - Input validation. - Payment
+webhook signature verification. - Idempotency. - Audit logging. -
+Suspicious activity reporting. - Admin protection. - Account recovery. -
+Privacy-aware location handling.
+
+Never expose API secrets in frontend code. Never allow users to assign
+themselves privileged roles. Never rely on frontend hiding alone for
+access control.
+
+24. DATABASE COLLECTIONS
+
+Use a properly organized database. Suggested Firestore collections: -
+users - seller_stores - products - categories - carts - orders -
+order_items - verification_cases - inspection_evidence -
+inspection_hubs - staff_assignments - payments - payment_events -
+ledger_entries - payouts - shipments - addresses - messages -
+conversations - reviews - disputes - notifications - commissions -
+subscriptions - promotions - audit_logs - countries - regions - cities -
+currencies - delivery_zones - payment_provider_configs
+
+Use proper document ownership, relationships, timestamps, indexes,
+validation, and security rules. Do not put the entire application into
+one collection.
+
+25. DEVELOPMENT QUALITY
+
+Build a functional application, not just a static visual prototype.
+
+Use real database persistence. Do not use localStorage as the primary
+database.
+
+Create reusable components, maintainable code, clear routing, loading
+states, empty states, error handling, form validation, and success
+feedback.
+
+Every visible button must perform its intended action or be clearly
+identified as not yet implemented.
+
+Use sample data only when clearly identified as sample data. Do not
+present sample users, products, inspections, payments, or tracking
+events as real.
+
+Do not overwrite existing working functionality unnecessarily.
+
+26. BUSINESS AND LEGAL READINESS
+
+Prepare configuration and workflows for: - Company operating
+structure. - Consumer protection. - Data protection. - Tax. - Customs. -
+Product restrictions. - Payment provider eligibility. - Seller
+onboarding. - Inspection hub operations. - Insurance where
+appropriate. - Refund and return policies. - Cross-border delivery
+restrictions.
+
+Do not assume ordinary payment accounts can legally hold funds on behalf
+of buyers and sellers. Use an appropriately licensed marketplace payment
+arrangement. Do not claim escrow without a compliant licensed
+arrangement.
+
+============================================================ PART 2 —
+STAGED GOOGLE AI STUDIO BUILD PROMPTS
+============================================================
+
+IMPORTANT EXECUTION RULE
+
+Do not paste all stages as one request and expect a reliable complete
+application in one generation.
+
+First provide the master specification. Then execute Stage 1 only. After
+each stage, inspect the result, test it, preserve the project, and
+submit the next stage prompt.
+
+At the end of every stage, require: 1. Features implemented. 2. Files
+created or modified. 3. Database changes. 4. Features actually tested.
+5. Outstanding issues. 6. Exact recommended next stage.
+
+Do not claim a feature works simply because code was generated.
+
+  ------------------------------------------
+  INITIAL INSTRUCTION — PROJECT GOVERNANCE
+  ------------------------------------------
+
+We are building Diaspora Mall as a serious, long-term marketplace
+business. This project will be developed in multiple stages. Do not
+rush, simplify the architecture, remove planned features, or create a
+disposable prototype. Read and follow the complete master specification.
+Maintain a clear development roadmap and preserve completed work across
+stages. We are starting with Stage 1 only. After completing Stage 1,
+stop, report what has actually been implemented, and wait for the next
+stage prompt. All subsequent features must integrate into the same
+application and backend architecture.
+
+  ------------------------------------------
+  STAGE 1 — BRAND, HOMEPAGE AND NAVIGATION
+  PROMPT
+  ------------------------------------------
+
+Build Stage 1 of Diaspora Mall.
+
+Create the complete visual foundation and homepage.
+
+BRAND: - Diaspora Mall. - Tagline: Shop African. Sell globally. Trade
+with trust. - Premium green, emerald, warm white, charcoal and subtle
+gold accent. - Create a clean wordmark and app icon concept. -
+Professional international shopping brand.
+
+HOMEPAGE: 1. Top header with logo. 2. Country/location selector. 3.
+Search bar. 4. Cart icon with item count. 5. Notification icon. 6. User
+profile or login. 7. Responsive navigation.
+
+HERO: Headline: “Your community. Your marketplace. Everywhere.”
+Supporting text: “Discover products, support African sellers and shop
+with confidence wherever you are.” CTA buttons: “Explore Marketplace”
+and “Start Selling”.
+
+HOME CONTENT: - Popular categories. - Shop by country. - Discover
+African brands. - Trending products. - Newly listed products. - Verified
+products. - Featured sellers. - Products near you. - African
+groceries. - Fashion and lifestyle. - Electronics. - Home and living. -
+Community favourites. - Recently viewed products.
+
+COUNTRY DISCOVERY: Allow shoppers to explore local, country, and global
+marketplace views. Do not imply products are available in a country
+unless delivery is supported.
+
+FOOTER: - About Diaspora Mall. - Sell on Diaspora Mall. - Buyer
+Protection. - Trust & Verification. - Delivery. - Returns. - Contact
+Support. - Privacy Policy. - Terms. - Social links.
+
+Create a complete responsive experience. Use clearly identified sample
+data while backend development is pending. Do not create non-functional
+decorative buttons.
+
+Concentrate on design, routing, responsive layout and visual foundation.
+Do not begin advanced backend functionality yet.
+
+  -------------------------------------------
+  STAGE 2 — ACCOUNTS, IDENTITY AND PROFILES
+  PROMPT
+  -------------------------------------------
+
+Implement Stage 2: Complete Diaspora Mall authentication, account and
+profile system.
+
+Use Firebase Authentication and Firestore.
+
+REGISTRATION: - Full name. - Username. - Email. - Phone number with
+country code. - Password. - Country. - City. - Preferred currency. -
+Profile photograph. - Account terms acceptance.
+
+Support email registration and Google sign-in.
+
+AUTHENTICATION: - Sign in. - Sign up. - Sign out. - Email
+verification. - Forgot password. - Reset password. - Secure session
+handling. - Optional MFA-ready architecture.
+
+ACCOUNT TYPES: - Buyer. - Seller. - Buyer and seller simultaneously.
+
+Do not force a user to create two accounts to shop and sell.
+
+BUYER PROFILE: - Profile photo. - Name. - Username. - Location. - Saved
+addresses. - Orders. - Wishlist. - Reviews. - Messages. - Account
+settings.
+
+SELLER ACTIVATION: Allow users to activate seller functionality from
+their existing account.
+
+Collect: - Store name. - Store description. - Store profile image. -
+Business type: Individual or Business. - Country. - City. - Seller
+contact details. - Return address. - Identity/business verification
+where applicable.
+
+PAYOUT ONBOARDING: Create secure seller payout onboarding using a
+payment provider’s hosted onboarding flow where available. Never store
+bank credentials or card information directly in Firestore.
+
+Create public storefront profiles and private seller settings.
+
+Implement role-aware routing and permissions.
+
+Never hardcode administrator privileges or allow users to assign
+themselves staff roles from the frontend.
+
+  -----------------------------------------
+  STAGE 3 — MARKETPLACE AND SELLER CENTRE
+  PROMPT
+  -----------------------------------------
+
+Implement Stage 3: Marketplace, seller storefronts, product listings and
+seller management.
+
+MARKETPLACE: - Product search. - Category navigation. - Subcategories. -
+Product grid. - Product details. - Related products. - Recently
+viewed. - Wishlist. - Trending. - Featured. - New arrivals.
+
+FILTERS: - Country. - City. - Category. - Price. - Condition. - Brand. -
+Seller rating. - Verified seller. - Verification status. - Local
+delivery. - Shipping availability. - Availability.
+
+SORT: - Recommended. - Newest. - Price low to high. - Price high to
+low. - Most popular.
+
+PRODUCT LISTING WIZARD: Step 1: Product information. Step 2: Category
+and specifications. Step 3: Price, currency and stock. Step 4: Condition
+and item location. Step 5: Images and video. Step 6: Delivery and
+collection. Step 7: Listing preview. Step 8: Submit for moderation.
+
+SELLER CENTRE: Create a dedicated dashboard with: - Overview. - My
+Products. - Orders. - Verification. - Messages. - Earnings. - Payouts. -
+Promotions. - Store Settings.
+
+Overview metrics: - Sales. - Orders. - Products. - Pending
+verification. - Earnings. - Conversion metrics where available.
+
+Allow sellers to edit, pause, archive, reactivate and manage inventory.
+Restrict modifications to products involved in active orders when
+necessary.
+
+SELLER STOREFRONTS: - Store cover. - Logo. - Seller profile. -
+Location. - Seller verification. - Ratings. - Products. - Reviews. -
+Publicly appropriate statistics. - Contact seller.
+
+Implement Firestore persistence, image uploads and permissions.
+
+Do not treat sample products as real purchases or verified products.
+
+  -----------------------------------------
+  STAGE 4 — TRUST AND VERIFICATION CENTRE
+  PROMPT
+  -----------------------------------------
+
+Implement Stage 4: Diaspora Mall Trust & Verification.
+
+Create a dedicated verification workflow connecting buyers, sellers,
+verification managers, physical inspection hubs and remote inspectors.
+
+VERIFICATION TYPES: 1. Physical Hub Inspection. 2. Remote Verification.
+
+PHYSICAL HUB: Each hub must have: - Hub name. - Country. - City. -
+Address. - Operating status. - Inspection services. - Categories
+supported. - Staff assigned. - Operating hours. - Contact information.
+
+Create product collection/receipt procedures, inspection recording,
+evidence capture, storage tracking and handover to delivery.
+
+REMOTE INSPECTION: Allow inspectors to assess products using
+photographs, video, documents, identifiers where relevant, and
+seller-provided evidence. Support live video inspection if technically
+available.
+
+Clearly label remote verification. Never represent remote photo
+inspection as physical inspection.
+
+ORDER VERIFICATION: Automatically create a verification case for
+eligible orders.
+
+Each case contains: - Case ID. - Order ID. - Buyer. - Seller. -
+Product. - Declared value. - Inspection method. - Inspection location. -
+Assigned staff. - Deadline. - Status. - Evidence. - Findings. -
+Decision. - Decision history.
+
+INSPECTOR DASHBOARD: - My Assigned Cases. - New Assignments. -
+Pending. - In Progress. - Additional Evidence. - Completed. - Failed. -
+Escalated.
+
+INSPECTION CHECKLIST: - Product matches listing. - Product condition
+matches description. - Product functionality tested where possible. -
+Product images correspond to the item. - Identifiers verified where
+applicable. - Damage assessment. - Authenticity risk assessment. -
+Restricted product screening. - Packaging assessment. - Supporting
+documentation. - Inspection notes.
+
+Allow category-specific checklists.
+
+EVIDENCE: Upload photos, videos, documents and reports to secure
+storage.
+
+Record inspector, date, time and case.
+
+DECISIONS: - Passed. - Failed. - Additional Evidence Required. -
+Escalated.
+
+Require a reason for every decision.
+
+Inspectors cannot approve their own listings or transactions.
+
+VERIFICATION MANAGER: Assign, reassign, prioritize and escalate cases.
+
+ADMINISTRATOR: Review cases, approve escalations and audit outcomes.
+
+BADGES: - Identity Verified. - Seller Verified. - Product Inspected. -
+Order Verification Passed.
+
+Do not confuse seller identity verification with product inspection.
+
+Create an auditable workflow with permission-controlled state
+transitions.
+
+  -----------------------------------------------
+  STAGE 5 — CART, CHECKOUT AND ORDER MANAGEMENT
+  PROMPT
+  -----------------------------------------------
+
+Implement Stage 5: Diaspora Mall shopping cart, order management and
+checkout.
+
+CART: - Add products. - Remove products. - Change quantities. - Save
+items. - Validate stock. - Group by seller. - Display price updates. -
+Display shipping estimates.
+
+Support a parent checkout transaction and separate seller fulfilment
+orders where appropriate.
+
+CHECKOUT SUMMARY: - Product subtotal. - Shipping. - Verification fee. -
+Service fee. - Tax. - Discounts. - Final payable amount.
+
+CHECKOUT STEPS: 1. Review cart. 2. Confirm delivery address. 3. Choose
+delivery method. 4. Review verification method. 5. Review costs. 6.
+Confirm order. 7. View order reference.
+
+ORDER MANAGEMENT:
+
+Buyer orders: - All. - Pending verification. - Verification in
+progress. - Awaiting payment. - Paid. - Processing. - Shipped. -
+Delivered. - Completed. - Cancelled. - Disputed.
+
+Seller orders: - New. - Awaiting verification. - Verification updates. -
+Ready for fulfilment. - Paid. - Awaiting dispatch. - Shipped. -
+Completed. - Cancelled.
+
+Create order details with: - Order number. - Product details. - Seller
+details. - Buyer details. - Verification history. - Payment status. -
+Delivery status. - Timeline. - Available actions.
+
+Implement stock reservation with server-side transaction logic. Prevent
+overselling.
+
+Create cancellation rules based on order status and seller policies.
+
+Every order state change must be recorded.
+
+Do not implement payment success through a frontend button or fake
+confirmation.
+
+  ---------------------------------------
+  STAGE 6 — PAYMENTS AND SELLER PAYOUTS
+  PROMPT
+  ---------------------------------------
+
+Implement Stage 6: Diaspora Mall marketplace payments and financial
+management.
+
+Diaspora Mall manages the payment process and seller payout experience
+through approved marketplace payment providers.
+
+Design for multi-country payment availability. Payment capabilities must
+be configurable based on country, provider, currency, legal eligibility
+and account setup.
+
+Create a provider-independent payment service layer.
+
+Support: - Payment initialization. - Authorization where available. -
+Capture. - Payment verification. - Payment failure. - Cancellation. -
+Refund. - Partial refund. - Payment reconciliation. - Seller
+commission. - Seller payout eligibility. - Payout tracking.
+
+VERIFICATION GATE: Payment capture must not occur before required
+verification passes.
+
+Where the provider supports authorization: - Authorize the payment. -
+Follow provider authorization rules. - Verify the order. - Capture only
+after verification passes.
+
+Where authorization is unavailable: - Complete verification first. -
+Request payment after approval.
+
+If verification fails: - Cancel the normal payment flow. - Void
+authorization if possible. - Release stock according to cancellation
+policy. - Notify buyer and seller. - Record the failure.
+
+Prepare modular integrations for Paystack, Flutterwave, Stripe Connect,
+or other providers where marketplace functionality is legally and
+technically available.
+
+Do not invent a working gateway. Only implement real integrations when
+credentials and required accounts are supplied.
+
+WEBHOOKS: - Verify signatures. - Prevent duplicate processing. -
+Maintain idempotency. - Never trust frontend payment status.
+
+FINANCIAL RECORDS: - Buyer payment. - Marketplace fee. - Seller
+earnings. - Inspection fee. - Delivery fee. - Tax. - Refund. -
+Adjustment. - Payout.
+
+Maintain an auditable transaction ledger.
+
+SELLER PAYOUTS: - Pending earnings. - Eligible earnings. - Payouts
+processing. - Paid. - Failed. - Payout history.
+
+Payout eligibility depends on platform policy, provider capability,
+order delivery status and applicable dispute periods.
+
+FINANCE ADMIN: - Review transactions. - Review payout records. -
+Reconcile payments. - Process approved refunds. - Investigate
+discrepancies.
+
+Never display false successful payments. Do not claim escrow unless a
+compliant licensed escrow or regulated arrangement exists.
+
+  ----------------------------------
+  STAGE 7 — DELIVERY AND LOGISTICS
+  PROMPT
+  ----------------------------------
+
+Implement Stage 7: Diaspora Mall delivery and logistics management.
+
+Build delivery management for local, domestic and international
+marketplace orders.
+
+DELIVERY METHODS: - Seller-to-buyer delivery. - Marketplace courier. -
+Physical inspection hub dispatch. - Local pickup. - Domestic shipping. -
+International shipping where supported.
+
+HUB WORKFLOW: 1. Seller receives hub delivery instructions. 2. Product
+is collected or delivered. 3. Hub staff register arrival. 4. Product is
+assigned to an inspection case. 5. Inspection takes place. 6. Passed
+product is released for dispatch. 7. Product is packed. 8. Courier is
+assigned. 9. Shipment tracking is activated.
+
+DELIVERY DASHBOARDS: Create separate views for buyers, sellers,
+logistics staff and administrators.
+
+SHIPMENT RECORD: - Shipment ID. - Order ID. - Delivery company. -
+Tracking number. - Delivery method. - Origin. - Destination. - Package
+details. - Shipping cost. - Estimated delivery. - Actual delivery. -
+Tracking events.
+
+TRACKING STATES: - Awaiting collection. - Collected. - At inspection
+hub. - Inspection in progress. - Cleared. - Awaiting dispatch. -
+Dispatched. - In transit. - Out for delivery. - Delivered. - Delivery
+failed. - Returned.
+
+Synchronize actual courier events where APIs are connected. Do not
+generate fake GPS locations or imaginary delivery updates.
+
+DELIVERY CONFIRMATION: - Buyer confirmation. - Courier proof of
+delivery. - Delivery OTP where available. - Delivery photograph. -
+Authorized staff confirmation.
+
+Handle damaged, missing, delayed and undelivered packages.
+
+Create a logistics admin interface for providers, delivery zones, fees
+and shipment exceptions.
+
+Integrate delivery data with orders, payments and disputes.
+
+  ------------------------------------------
+  STAGE 8 — ADMIN AND STAFF CONTROL CENTRE
+  PROMPT
+  ------------------------------------------
+
+Implement Stage 8: Diaspora Mall Control Centre.
+
+Create a professional, protected administration portal separate from the
+public marketplace.
+
+ROLES: - Super Admin. - Marketplace Admin. - Verification Manager. -
+Inspector. - Customer Support. - Finance. - Logistics Manager. - Content
+Moderator.
+
+Each role has separate permissions enforced server-side.
+
+DASHBOARD: - Total users. - New registrations. - Buyers. - Sellers. -
+Active sellers. - Active products. - Pending listings. - Orders. -
+Verification cases. - Failed inspections. - Disputes. - Revenue. -
+Commissions. - Refunds. - Payouts. - Delivery statistics.
+
+USER MANAGEMENT: - Search users. - View profiles. - Suspend accounts. -
+Reactivate accounts. - Verify identities. - Restrict seller
+privileges. - Review account history.
+
+STAFF MANAGEMENT: Create staff accounts with specific permissions.
+
+PRODUCT MANAGEMENT: - Approve or reject listings. - Remove prohibited
+products. - Review reports. - Manage categories. - Feature products. -
+Manage promotions.
+
+VERIFICATION MANAGEMENT: - Assign and reassign cases. - Manage
+inspection hubs. - Review reports. - Escalate cases. - Track inspector
+performance.
+
+FINANCIAL MANAGEMENT: - Sales reports. - Commission reports. - Payment
+records. - Refund records. - Seller payouts. - Transaction fees. -
+Country-based reports.
+
+LOGISTICS: - Manage courier companies. - Configure delivery zones. -
+Assign deliveries. - Monitor shipments. - Resolve delivery failures.
+
+SYSTEM SETTINGS: - Marketplace name. - Logo. - Branding. - Country
+availability. - Currency settings. - Commission rules. - Inspection
+fees. - Delivery fees. - Payment providers. - Notification settings. -
+Return policies. - Prohibited products.
+
+SECURITY: Create an audit trail recording who performed each sensitive
+action, when it happened, the affected record, changes and reason.
+
+Never allow ordinary staff to access unrestricted administrative
+functions.
+
+  ----------------------------------------------------------
+  STAGE 9 — MESSAGING, REVIEWS, NOTIFICATIONS AND DISPUTES
+  PROMPT
+  ----------------------------------------------------------
+
+Implement Stage 9: Diaspora Mall communication and customer trust
+system.
+
+MESSAGING: - Secure buyer-to-seller messaging. - Real-time text where
+supported. - Product references. - Order references. - Image sharing. -
+Timestamps. - Read indicators. - Report conversation. - Block user.
+
+Do not expose private contact information by default.
+
+NOTIFICATIONS: Create in-app, push and email notifications.
+
+Events: - Registration. - Email verification. - New order. -
+Verification assignment. - Inspection update. - Verification passed. -
+Verification failed. - Additional evidence requested. - Payment
+confirmation. - Dispatch. - Shipping updates. - Delivery confirmation. -
+Refund. - Dispute. - New message. - Seller payout.
+
+REVIEWS: Only eligible buyers with completed orders can leave verified
+purchase reviews.
+
+Allow: - One-to-five-star ratings. - Written reviews. - Optional review
+photographs. - Seller ratings. - Product ratings. - Delivery ratings. -
+Review reporting. - Seller responses.
+
+Prevent duplicate reviews and fraudulent rating manipulation.
+
+DISPUTES: Reasons: - Product not as described. - Product damaged. -
+Wrong product delivered. - Product not received. - Suspected
+counterfeit. - Payment problem. - Seller misconduct.
+
+Allow buyers to submit evidence and sellers to respond.
+
+Allow customer support and administrators to investigate.
+
+Provide: - Case number. - Status. - Evidence. - Messages. - Decision. -
+Refund or resolution record.
+
+REFUNDS: Support eligible full and partial refunds, subject to policy
+and provider capability. All refunds must be processed through payment
+integrations and recorded in the ledger.
+
+Create a Buyer Protection page explaining verification limitations,
+payment protection, delivery protection, dispute procedures, refund
+eligibility and seller responsibilities.
+
+Never promise absolute safety or guaranteed authenticity.
+
+  ---------------------------------------------------
+  STAGE 10 — INTERNATIONAL SUPPORT AND AI ASSISTANT
+  PROMPT
+  ---------------------------------------------------
+
+Implement Stage 10: International shopping, African diaspora discovery
+and marketplace intelligence.
+
+COUNTRY SYSTEM: Build a scalable country and location database
+supporting countries, cities, regions, postal codes and delivery zones.
+
+Users can: - Shop locally. - Shop their country. - Browse African
+products. - Browse worldwide products. - Search by country. - Search by
+city. - Filter by shipping availability.
+
+CURRENCY: Support listing currency, buyer display currency, checkout
+transaction currency and estimated exchange-rate display.
+
+Use a reliable exchange-rate service. Clearly label conversions as
+estimates until checkout. Never silently change actual payment currency.
+
+DIASPORA COLLECTIONS: - African Market. - Nigerian Market. - Ghanaian
+Market. - Kenyan Market. - Ethiopian Market. - Senegalese Market. -
+North African Market. - African Fashion. - African Groceries. -
+Traditional Products. - African Creators. - African-Owned Brands.
+
+These are discovery collections, not restrictions on who can buy or
+sell.
+
+COMMUNITY DISCOVERY: Allow shoppers to discover sellers near them, in
+their city, in their country, through community collections and across
+the global marketplace.
+
+Do not expose precise user location publicly.
+
+AI SHOPPING ASSISTANT: Use Gemini through a secure backend.
+
+Capabilities: - Natural-language product search. - Budget-based
+recommendations. - Product comparisons. - Category discovery. - Shopping
+suggestions. - Listing description improvement. - Listing translation. -
+Search keyword suggestions. - Product specification explanation. -
+Marketplace policy assistance.
+
+AI TRUST FEATURES: Flag suspicious listings, duplicate photographs,
+risky seller patterns, potential counterfeit indicators and suspicious
+messages.
+
+AI alerts are advisory. Important verification, payment, account
+restriction and dispute decisions must remain under authorized human or
+deterministic policy controls.
+
+Use actual marketplace data. Do not invent products, prices, stock or
+sellers.
+
+Prepare English, French and Arabic, with additional languages supported
+through a translation system.
+
+  -------------------------------------------
+  STAGE 11 — MONETIZATION AND SELLER GROWTH
+  PROMPT
+  -------------------------------------------
+
+Implement Stage 11: Diaspora Mall revenue generation and seller growth
+system.
+
+REVENUE SOURCES: 1. Marketplace commission on eligible completed sales.
+2. Product inspection charges. 3. Delivery service fees or permitted
+margins. 4. Featured product promotions. 5. Featured storefront
+promotions. 6. Seller subscriptions. 7. Sponsored advertising. 8.
+Business seller plans.
+
+SELLER PLANS: Create configurable packages such as: - Starter: basic
+selling tools. - Growth: higher listing allowance, analytics and
+promotional tools. - Business: advanced storefront, business reporting
+and additional management tools.
+
+Do not hardcode subscription prices.
+
+PROMOTIONS: Allow sellers to promote listings, create discounts, create
+eligible coupons and participate in marketplace campaigns.
+
+FEATURED PRODUCTS: Create sponsored product placement and clearly label
+paid placements as sponsored.
+
+ADMIN CONTROLS: - Commission percentages. - Fixed transaction fees. -
+Inspection fees. - Featured listing prices. - Subscription plans. -
+Country-specific pricing. - Promotional discounts.
+
+ANALYTICS: Seller: - Product views. - Clicks. - Wishlist additions. -
+Sales. - Conversion where measurable. - Revenue. - Customer feedback.
+
+Administrator: - Marketplace sales. - Marketplace revenue. - Seller
+growth. - Buyer growth. - Country performance. - Category performance. -
+Inspection performance. - Refunds. - Disputes.
+
+Calculate all revenue from verified transaction records. Do not count
+cancelled or fully refunded transactions as completed sales.
+
+  --------------------------------
+  STAGE 12 — ANDROID APPLICATION
+  PROMPT
+  --------------------------------
+
+Implement the Android version of Diaspora Mall alongside the responsive
+web application.
+
+The Android app must be a genuine installable Android application with
+its own Android project/build configuration, not merely a website link
+presented as an APK.
+
+Use a shared backend, authentication, database, product catalogue, cart,
+orders, messages and business logic with the web version.
+
+Use an appropriate architecture such as a shared React application
+packaged with Capacitor and native Android integrations, or another
+maintainable cross-platform approach.
+
+ANDROID EXPERIENCE: - Branded splash screen. - Android application
+icon. - App name: Diaspora Mall. - Login and registration. - Google
+sign-in. - Homepage. - Marketplace. - Search. - Categories. - Product
+details. - Shopping cart. - Checkout. - Orders. - Delivery tracking. -
+Seller centre. - Messages. - Notifications. - Account settings.
+
+ANDROID INTEGRATION: - Push notifications. - Camera and gallery image
+uploads. - Share products. - Deep links. - Android back-button
+handling. - Network connectivity awareness. - Secure session handling. -
+Document opening where appropriate. - Location permission only when
+needed and explicitly granted.
+
+DESIGN: - Clean native-feeling navigation. - Correct status bar. -
+Correct system navigation bar. - No UI covered by system navigation. -
+Responsive screen sizing. - Keyboard-safe forms. - Proper scrolling. -
+No horizontal overflow. - Correct back navigation.
+
+WEB AND ANDROID PARITY: Users must see the same account, products,
+carts, orders and messages on both platforms.
+
+Do not create separate databases or hardcoded test accounts.
+
+BUILD: Prepare reproducible Android build files and instructions for: -
+Debug APK. - Release APK. - Android App Bundle (AAB).
+
+Do not claim a build succeeded unless the APK/AAB was actually built and
+tested.
+
+Preserve the web version while adding Android.
+
+  -----------------------------------------------
+  STAGE 13 — FINAL TESTING AND LAUNCH READINESS
+  PROMPT
+  -----------------------------------------------
+
+Perform a complete technical, functional, security and design audit of
+Diaspora Mall.
+
+Do not redesign or remove working features unnecessarily.
+
+TEST THE COMPLETE BUYER JOURNEY: - Register. - Verify email. - Complete
+profile. - Search. - Filter products. - View seller storefront. - Add
+products to cart. - Checkout. - Create order. - Track verification. -
+Complete payment. - Track delivery. - Confirm delivery. - Submit review.
+
+TEST THE SELLER JOURNEY: - Register. - Activate seller account. -
+Complete onboarding. - Create storefront. - List product. - Upload
+images. - Submit listing. - Receive order. - Submit evidence if
+required. - Track order. - View earnings. - Review payout status.
+
+TEST THE INSPECTOR JOURNEY: - Sign in. - View assigned cases. - Review
+product. - Upload evidence. - Submit report. - Pass or fail case. -
+Request evidence. - Escalate.
+
+TEST THE ADMIN JOURNEY: - Assign inspectors. - Review cases. - Approve
+listings. - Manage users. - Monitor orders. - Manage refunds. - Review
+payouts. - Manage country availability. - Manage platform fees.
+
+TEST FAILURE CASES: - Invalid login. - Expired session. - Unauthorized
+role access. - Failed verification. - Product out of stock. - Invalid
+payment. - Duplicate webhook. - Failed delivery. - Refund. - Dispute. -
+Seller suspended. - Buyer cancellation. - Malicious upload. - Invalid
+product. - Network loss.
+
+SECURITY AUDIT: - Firebase Authentication. - Firestore security rules. -
+Server-side permissions. - Payment webhook security. - File uploads. -
+Admin access. - Role escalation vulnerabilities. - User privacy. - Audit
+logs.
+
+PERFORMANCE: - Optimize images. - Use pagination. - Optimize database
+queries. - Avoid unnecessary network requests. - Use caching
+appropriately. - Optimize Android performance.
+
+WEB: Test mobile, tablet and desktop.
+
+ANDROID: Test navigation, push notifications, login, uploads, deep
+links, back button, system bars, network failure and app lifecycle.
+
+DEPLOYMENT: Prepare web production deployment, backend deployment,
+Firebase configuration, Android APK build, AAB release build,
+environment variables, secrets management, database rules, storage
+rules, monitoring, error reporting and backup strategy.
+
+FINAL REPORT: Clearly list: 1. Fully implemented features. 2. Tested
+features. 3. Features not yet tested. 4. External services requiring
+credentials. 5. Payment provider limitations by country. 6. Delivery
+providers requiring integration. 7. Security issues. 8. Build errors. 9.
+Deployment status. 10. Recommended next steps.
+
+Do not label Diaspora Mall production-ready until critical security,
+payment, database and transaction tests have actually passed.
+
+============================================================ PART 3 —
+RECOMMENDED IMPLEMENTATION ORDER
+============================================================
+
+Use this exact development sequence:
+
+1.  Master specification and project foundation.
+2.  Brand, homepage and navigation.
+3.  Authentication and profiles.
+4.  Marketplace and seller centre.
+5.  Trust and Verification Centre.
+6.  Cart, checkout and orders.
+7.  Payments and seller payouts.
+8.  Delivery and logistics.
+9.  Admin and staff management.
+10. Messaging, reviews, notifications and disputes.
+11. International support and AI assistant.
+12. Monetization.
+13. Android application integration.
+14. Testing, security and deployment.
+
+Do not skip foundational dependencies. For example, payment capture
+depends on the verification state machine, and seller payout depends on
+payment records and order completion rules.
+
+============================================================ PART 4 —
+IMPORTANT OPERATIONAL RULES
+============================================================
+
+1.  BUILD ONE SHARED MARKETPLACE The web and Android applications must
+    use the same backend and data. Do not create two disconnected
+    products.
+
+2.  PRESERVE COMPLETED WORK Before each stage, inspect the current
+    project. Reuse working components and services. Do not rewrite the
+    whole project unnecessarily.
+
+3.  DO NOT INVENT INTEGRATIONS Payment providers, courier APIs,
+    exchange-rate services, email services and identity verification
+    providers require actual configuration and credentials. Create clean
+    integration interfaces, but do not fake successful integrations.
+
+4.  DO NOT FAKE TRUST A listing is not verified merely because it has
+    images. Remote review is not physical inspection. Seller identity
+    verification is not product authentication.
+
+5.  DO NOT FAKE PAYMENTS Only verified server-side provider responses
+    and webhooks can establish payment status.
+
+6.  DO NOT FAKE DELIVERY Only actual courier integrations or authorized,
+    auditable staff events can establish shipment status.
+
+7.  PROTECT FINANCIAL RECORDS Use a transaction ledger, server-side
+    authorization, reconciliation, idempotency and audit trails.
+
+8.  DESIGN FOR PROGRESSIVE COUNTRY LAUNCH The platform may be global in
+    architecture, but countries and services must be activated only when
+    payment, delivery, legal and operational arrangements are ready.
+
+9.  KEEP THE INTERFACE PROFESSIONAL Use the Diaspora Mall visual
+    identity consistently across web, Android, seller centre,
+    verification centre and admin portal.
+
+10. REPORT REAL PROGRESS At the end of every stage, identify what is
+    actually working, what is incomplete, what needs credentials, and
+    what should happen next.
+
+END OF DIASPORA MALL PRODUCT SPECIFICATION AND GOOGLE AI STUDIO PROMPTS
