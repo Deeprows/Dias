@@ -148,3 +148,21 @@ export interface FilterState {
   inspectionOnly: boolean;
   sortBy: 'recommended' | 'newest' | 'price_asc' | 'price_desc' | 'popular';
 }
+
+export interface ProfessionalSkill {
+  id: string;
+  name: string;
+  profession: string;
+  categoryId: string;
+  location: LocationInfo;
+  bio: string;
+  rating: number;
+  completedJobs: number;
+  avatar: string;
+  portfolioImages: string[];
+  phone: string;
+  whatsapp: string;
+  isVerified: boolean;
+  yearsExperience: string;
+}
+

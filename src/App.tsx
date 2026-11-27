@@ -11,6 +11,10 @@ import { CompleteRegistrationModal } from './components/CompleteRegistrationModa
 import { AdminPanelModal } from './components/AdminPanelModal';
 import { MessagesScreen } from './components/MessagesScreen';
 import { PriceRangeFilter } from './components/PriceRangeFilter';
+import { PushPermissionModal } from './components/PushPermissionModal';
+import { MySalesAnalytics } from './components/MySalesAnalytics';
+import { NotificationsModal } from './components/NotificationsModal';
+import { SkillsPortfolioSection } from './components/SkillsPortfolioSection';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 
 import { 
@@ -18,7 +22,7 @@ import {
   CATEGORIES, 
   MOCK_PRODUCTS 
 } from './data/mockData';
-import { Product, CountryHub } from './types';
+import { Product, CountryHub, AppNotification } from './types';
 import { 
   LayoutGrid, 
   List, 
@@ -89,6 +93,67 @@ export default function App() {
     type: 'price_drop' | 'message';
     productId: string;
   } | null>(null);
+
+  // Push Notification Permission Prompt State
+  const [isPushModalOpen, setIsPushModalOpen] = useState(false);
+
+  // Notifications & Interacted Sellers Retention State
+  const [notifications, setNotifications] = useState<AppNotification[]>([
+    {
+      id: 'notif-1',
+      title: 'Diaspora Hub Escrow Secured',
+      message: 'Your payment for Mercedes-Benz G-Class is held in escrow until physical hub inspection.',
+      timestamp: '2 hours ago',
+      read: false,
+      type: 'order',
+    },
+    {
+      id: 'notif-2',
+      title: 'Seller ID Verified',
+      message: 'Ikeja Certified Wheels has successfully passed NIN and physical storefront verification.',
+      timestamp: '1 day ago',
+      read: true,
+      type: 'verification',
+    },
+  ]);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [notifyInteractedSellers, setNotifyInteractedSellers] = useState(true);
+  const [interactedSellerIds, setInteractedSellerIds] = useState<string[]>(['seller-ikeja-01', 'seller-lekki-02']);
+  const unreadNotificationsCount = notifications.filter(n => !n.read).length;
+
+  useEffect(() => {
+    const prompted = localStorage.getItem('diaspora_push_prompted');
+    if (!prompted) {
+      const timer = setTimeout(() => {
+        setIsPushModalOpen(true);
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+  }, []);
+
+  const handleAllowPush = async () => {
+    localStorage.setItem('diaspora_push_prompted', 'true');
+    setIsPushModalOpen(false);
+    if ('Notification' in window) {
+      try {
+        await Notification.requestPermission();
+      } catch (e) {
+        // ignore
+      }
+    }
+    setPushNotification({
+      id: 'welcome-push-' + Date.now(),
+      title: '🔔 Push Notifications Enabled!',
+      body: 'You will now receive live push alerts for price drops, Escrow releases, and messages.',
+      type: 'message',
+      productId: 'jiji-car-01',
+    });
+  };
+
+  const handleDismissPush = () => {
+    localStorage.setItem('diaspora_push_prompted', 'true');
+    setIsPushModalOpen(false);
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -268,7 +333,9 @@ export default function App() {
       alert('Your account is currently under review by admin moderation. Once approved, you can post products.');
       return;
     }
-    setProducts((prev) => [newProd as Product, ...prev]);
+    const createdProduct = newProd as Product;
+    setProducts((prev) => [createdProduct, ...prev]);
+
     setPushNotification({
       id: 'admin-notif-' + Date.now(),
       title: '📋 New Ad Pending Review',
@@ -276,6 +343,19 @@ export default function App() {
       type: 'message',
       productId: newProd.id || '1',
     });
+
+    if (notifyInteractedSellers) {
+      const newNotif: AppNotification = {
+        id: 'notif-seller-' + Date.now(),
+        title: `🔔 Seller Alert: ${createdProduct.seller?.storeName || 'Favorite Seller'}`,
+        message: `A seller you previously interacted with just posted a new product: "${createdProduct.title}".`,
+        timestamp: 'Just now',
+        read: false,
+        type: 'promo',
+        actionUrl: createdProduct.id,
+      };
+      setNotifications(prev => [newNotif, ...prev]);
+    }
   };
 
   const handleApproveProduct = (productId: string) => {
@@ -427,6 +507,8 @@ export default function App() {
               currentLanguage={currentLanguage}
               onLanguageChange={setCurrentLanguage}
               searchPlaceholder={t.searchPlaceholder}
+              unreadNotificationsCount={unreadNotificationsCount}
+              onOpenNotifications={() => setIsNotificationsOpen(true)}
             />
 
             <div 
@@ -633,6 +715,8 @@ export default function App() {
                   </div>
                 )}
 
+                <MySalesAnalytics />
+
                 {isAdmin && (
                   <div 
                     onClick={() => setIsAdminModalOpen(true)}
@@ -715,6 +799,30 @@ export default function App() {
                         {currentLanguage === lang.code && <CheckCircle2 className="w-3.5 h-3.5 text-[#FF6600]" />}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                {/* SELLER RETENTION ALERT SETTING CARD */}
+                <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3">
+                  <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                    <Bell className="w-4 h-4 text-[#FF6600]" />
+                    <h4 className="text-xs font-bold text-slate-900">Seller Retention Alerts</h4>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-bold text-slate-800">Alert on new ads from interacted sellers</p>
+                      <p className="text-[10px] text-slate-500">Get in-app bell notifications when favorite or previously contacted sellers post new products.</p>
+                    </div>
+                    <button
+                      onClick={() => setNotifyInteractedSellers(!notifyInteractedSellers)}
+                      className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${
+                        notifyInteractedSellers ? 'bg-[#FF6600]' : 'bg-slate-300'
+                      }`}
+                    >
+                      <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
+                        notifyInteractedSellers ? 'translate-x-5' : 'translate-x-0'
+                      }`} />
+                    </button>
                   </div>
                 </div>
 
@@ -1039,6 +1147,21 @@ export default function App() {
           onRejectProduct={handleRejectProduct}
           isAdmin={isAdmin}
           onToggleAdmin={() => setIsAdmin(!isAdmin)}
+        />
+
+        <PushPermissionModal
+          isOpen={isPushModalOpen}
+          onAllow={handleAllowPush}
+          onDismiss={handleDismissPush}
+        />
+
+        <NotificationsModal
+          isOpen={isNotificationsOpen}
+          onClose={() => setIsNotificationsOpen(false)}
+          notifications={notifications}
+          onMarkAllAsRead={() => {
+            setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+          }}
         />
       </div>
     </div>

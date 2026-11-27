@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   ChevronLeft, 
   Share2, 
@@ -22,7 +22,8 @@ import {
   Star,
   UserCheck,
   Bell,
-  BellRing
+  BellRing,
+  Clock
 } from 'lucide-react';
 import { Product } from '../types';
 import { ProductCard } from './ProductCard';
@@ -65,8 +66,26 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   const [showShareModal, setShowShareModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Escrow / Trust Tracker State
+  // Escrow / Trust Tracker & Inspection Window Countdown State
   const [escrowStatus, setEscrowStatus] = useState<'none' | 'held_in_escrow' | 'released_to_seller'>('none');
+  const [countdownSeconds, setCountdownSeconds] = useState<number>(48 * 3600); // 48 hours local Hub inspection window
+
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (escrowStatus === 'held_in_escrow' && countdownSeconds > 0) {
+      timer = setInterval(() => {
+        setCountdownSeconds(prev => (prev > 0 ? prev - 1 : 0));
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [escrowStatus, countdownSeconds]);
+
+  const formatCountdown = (totalSeconds: number) => {
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    return `${hours.toString().padStart(2, '0')}h ${minutes.toString().padStart(2, '0')}m ${seconds.toString().padStart(2, '0')}s`;
+  };
 
   // Price Alert State
   const [isPriceAlertActive, setIsPriceAlertActive] = useState(false);
@@ -376,9 +395,27 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
             )}
 
             {escrowStatus === 'held_in_escrow' && (
-              <div className="space-y-2">
+              <div className="space-y-2.5 bg-orange-50/80 p-3 rounded-xl border border-orange-200">
+                <div className="flex items-center justify-between text-xs font-bold text-orange-900">
+                  <div className="flex items-center gap-1.5">
+                    <Clock className="w-4 h-4 text-[#FF6600] animate-pulse" />
+                    <span>Hub Inspection Window:</span>
+                  </div>
+                  <span className="bg-orange-600 text-white px-2 py-0.5 rounded-md tabular-nums font-mono text-xs shadow-2xs">
+                    {formatCountdown(countdownSeconds)}
+                  </span>
+                </div>
+
+                {/* Progress bar */}
+                <div className="w-full bg-orange-200/80 h-2 rounded-full overflow-hidden">
+                  <div 
+                    className="bg-[#FF6600] h-full transition-all duration-1000 rounded-full"
+                    style={{ width: `${(countdownSeconds / (48 * 3600)) * 100}%` }}
+                  />
+                </div>
+
                 <p className="text-[11px] text-slate-600 leading-tight">
-                  Your payment is securely held in Diaspora Mall Hub Escrow. Inspect the item at your local Hub before releasing funds.
+                  Your payment is securely held in Diaspora Mall Hub Escrow. Inspect the item at your local Hub before the window expires or release funds.
                 </p>
                 <button
                   onClick={() => setEscrowStatus('released_to_seller')}

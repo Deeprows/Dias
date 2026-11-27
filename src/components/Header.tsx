@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Search, ChevronDown, Mic, History, X } from 'lucide-react';
+import { Search, ChevronDown, Mic, History, X, Bell } from 'lucide-react';
 import { CountryHub } from '../types';
 import { LanguageCode } from '../utils/i18n';
 
@@ -17,6 +17,8 @@ interface HeaderProps {
   currentLanguage: LanguageCode;
   onLanguageChange: (lang: LanguageCode) => void;
   searchPlaceholder: string;
+  unreadNotificationsCount: number;
+  onOpenNotifications: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -32,6 +34,8 @@ export const Header: React.FC<HeaderProps> = ({
   currentLanguage,
   onLanguageChange,
   searchPlaceholder,
+  unreadNotificationsCount,
+  onOpenNotifications,
 }) => {
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -143,39 +147,55 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Language Selector Dropdown */}
-        <div className="relative">
+        <div className="flex items-center gap-2">
+          {/* Notification Bell Icon */}
           <button
-            onClick={() => setShowLangMenu(!showLangMenu)}
-            className="flex items-center gap-1 bg-orange-900/60 hover:bg-orange-900 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-orange-600/40 transition-colors cursor-pointer"
+            onClick={onOpenNotifications}
+            className="relative p-2 bg-orange-900/60 hover:bg-orange-900 text-white rounded-lg border border-orange-600/40 transition-colors cursor-pointer"
+            title="Notifications"
           >
-            <span>{currentLangObj.flag}</span>
-            <span className="uppercase text-[11px]">{currentLangObj.code}</span>
-            <ChevronDown className="w-3 h-3 text-orange-200" />
+            <Bell className="w-4 h-4 text-orange-200" />
+            {unreadNotificationsCount > 0 && (
+              <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-600 text-white text-[9px] font-extrabold rounded-full flex items-center justify-center animate-pulse">
+                {unreadNotificationsCount}
+              </span>
+            )}
           </button>
 
-          {showLangMenu && (
-            <div className="absolute right-0 mt-1 w-36 bg-white text-slate-800 rounded-xl shadow-xl border border-slate-100 py-1 z-50 animate-in fade-in zoom-in-95">
-              {languages.map((l) => (
-                <button
-                  key={l.code}
-                  onClick={() => {
-                    onLanguageChange(l.code);
-                    setShowLangMenu(false);
-                  }}
-                  className={`w-full text-left px-3 py-2 text-xs font-medium flex items-center justify-between hover:bg-orange-50 transition-colors cursor-pointer ${
-                    currentLanguage === l.code ? 'text-[#FF6600] font-bold bg-orange-50/75' : 'text-slate-700'
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    <span>{l.flag}</span>
-                    <span>{l.label}</span>
-                  </span>
-                  {currentLanguage === l.code && <span className="text-[#FF6600] text-xs font-bold">✓</span>}
-                </button>
-              ))}
-            </div>
-          )}
+          {/* Language Selector Dropdown */}
+          <div className="relative">
+            <button
+              onClick={() => setShowLangMenu(!showLangMenu)}
+              className="flex items-center gap-1 bg-orange-900/60 hover:bg-orange-900 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-orange-600/40 transition-colors cursor-pointer"
+            >
+              <span>{currentLangObj.flag}</span>
+              <span className="uppercase text-[11px]">{currentLangObj.code}</span>
+              <ChevronDown className="w-3 h-3 text-orange-200" />
+            </button>
+
+            {showLangMenu && (
+              <div className="absolute right-0 mt-1 w-36 bg-white text-slate-800 rounded-xl shadow-xl border border-slate-100 py-1 z-50 animate-in fade-in zoom-in-95">
+                {languages.map((l) => (
+                  <button
+                    key={l.code}
+                    onClick={() => {
+                      onLanguageChange(l.code);
+                      setShowLangMenu(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs font-medium flex items-center justify-between hover:bg-orange-50 transition-colors cursor-pointer ${
+                      currentLanguage === l.code ? 'text-[#FF6600] font-bold bg-orange-50/75' : 'text-slate-700'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span>{l.flag}</span>
+                      <span>{l.label}</span>
+                    </span>
+                    {currentLanguage === l.code && <span className="text-[#FF6600] text-xs font-bold">✓</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

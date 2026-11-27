@@ -1,4 +1,4 @@
-import { Category, CountryHub, Product, AppNotification } from '../types';
+import { Category, CountryHub, Product, AppNotification, ProfessionalSkill } from '../types';
 
 export const SUPPORTED_COUNTRIES: CountryHub[] = [
   {
@@ -940,3 +940,84 @@ export const MOCK_NOTIFICATIONS: AppNotification[] = [
     type: 'order',
   },
 ];
+
+export const MOCK_PROFESSIONAL_SKILLS: ProfessionalSkill[] = [
+  {
+    id: 'skill-01',
+    name: 'Master Tailor & Designer Ibrahim',
+    profession: 'Traditional & Haute Couture Tailor',
+    categoryId: 'fashion',
+    location: { country: 'Nigeria', countryCode: 'NG', city: 'Lagos', flag: '🇳🇬' },
+    bio: '15+ years crafting bespoke Agbada, Senator wears, and Ankara bridal gowns with precision European and African finishing.',
+    rating: 4.95,
+    completedJobs: 184,
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
+    portfolioImages: [
+      'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=600',
+      'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600',
+      'https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=600'
+    ],
+    phone: '+234 803 555 1290',
+    whatsapp: '2348035551290',
+    isVerified: true,
+    yearsExperience: '12 Years Experience',
+  },
+  {
+    id: 'skill-02',
+    name: 'Engr. Chidi Okafor',
+    profession: 'Master Automobile & Diagnostics Engineer',
+    categoryId: 'vehicles',
+    location: { country: 'Nigeria', countryCode: 'NG', city: 'Ikeja Hub, Lagos', flag: '🇳🇬' },
+    bio: 'Certified Mercedes-Benz, Toyota, and Range Rover electrical & engine diagnostics specialist based at Ikeja Inspection Hub.',
+    rating: 4.92,
+    completedJobs: 240,
+    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150',
+    portfolioImages: [
+      'https://images.unsplash.com/photo-1486006920555-c77dce18193b?w=600',
+      'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=600'
+    ],
+    phone: '+234 802 918 3340',
+    whatsapp: '2348029183340',
+    isVerified: true,
+    yearsExperience: '10 Years Experience',
+  },
+  {
+    id: 'skill-03',
+    name: 'Amina & Sarah Interior Decor',
+    profession: 'Interior Designer & Custom Furniture Maker',
+    categoryId: 'home',
+    location: { country: 'Kenya', countryCode: 'KE', city: 'Nairobi', flag: '🇰🇪' },
+    bio: 'Transforming diaspora homes and apartments with custom velvet sofas, mahogany dining sets, and modern African aesthetics.',
+    rating: 4.88,
+    completedJobs: 95,
+    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+    portfolioImages: [
+      'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600',
+      'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=600'
+    ],
+    phone: '+254 712 345 678',
+    whatsapp: '254712345678',
+    isVerified: true,
+    yearsExperience: '8 Years Experience',
+  },
+  {
+    id: 'skill-04',
+    name: 'Kofi Mensah Software & Tech',
+    profession: 'Full-Stack Software Engineer & App Developer',
+    categoryId: 'electronics',
+    location: { country: 'Ghana', countryCode: 'GH', city: 'Accra', flag: '🇬🇭' },
+    bio: 'Building robust mobile apps, e-commerce stores, and cloud backends for diaspora businesses expanding into Africa.',
+    rating: 4.96,
+    completedJobs: 112,
+    avatar: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=150',
+    portfolioImages: [
+      'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=600',
+      'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600'
+    ],
+    phone: '+233 24 111 2233',
+    whatsapp: '233241112233',
+    isVerified: true,
+    yearsExperience: '9 Years Experience',
+  },
+];
+

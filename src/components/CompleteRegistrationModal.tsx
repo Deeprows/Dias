@@ -27,6 +27,8 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
   const [phone, setPhone] = useState('+234 803 123 4567');
   const [address, setAddress] = useState('14 Admiralty Way, Lekki Phase 1, Lagos');
   const [countryCode, setCountryCode] = useState('NG');
+  const [profession, setProfession] = useState('Tailor & Fashion Designer');
+  const [portfolioBio, setPortfolioBio] = useState('Expert tailor and bespoke traditional attire designer.');
   const [idType, setIdType] = useState('National Identification Number (NIN)');
   const [idNumber, setIdNumber] = useState('NIN-8942910248');
   const [profileImage, setProfileImage] = useState('https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150');
@@ -130,6 +132,31 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
                       required
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Your Profession / Skill & Portfolio Specialty *</label>
+                  <select
+                    value={profession}
+                    onChange={(e) => setProfession(e.target.value)}
+                    className="w-full p-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 mb-1.5"
+                  >
+                    <option value="Tailor & Fashion Designer">Tailor & Fashion Designer (Fashion)</option>
+                    <option value="Auto Mechanic & Engineer">Auto Mechanic & Engineer (Vehicles)</option>
+                    <option value="Software & Tech Expert">Software & Tech Expert (Electronics)</option>
+                    <option value="Interior Designer & Decorator">Interior Designer & Decorator (Home)</option>
+                    <option value="Carpenter & Woodworker">Carpenter & Woodworker (Repair & Construction)</option>
+                    <option value="Chef & Catering Specialist">Chef & Catering Specialist (Food & Groceries)</option>
+                    <option value="General Artisan & Trades">General Artisan & Trades (Services)</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={portfolioBio}
+                    onChange={(e) => setPortfolioBio(e.target.value)}
+                    placeholder="Short description of your skills for diaspora clients..."
+                    className="w-full p-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+                    required
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
