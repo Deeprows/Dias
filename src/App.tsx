@@ -15,6 +15,9 @@ import { PushPermissionModal } from './components/PushPermissionModal';
 import { MySalesAnalytics } from './components/MySalesAnalytics';
 import { NotificationsModal } from './components/NotificationsModal';
 import { SkillsPortfolioSection } from './components/SkillsPortfolioSection';
+import { LegalModal } from './components/LegalModal';
+import { Footer } from './components/Footer';
+import { AndroidAppModal } from './components/AndroidAppModal';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 
 import { 
@@ -40,7 +43,9 @@ import {
   X,
   MapPin,
   Clock,
-  Globe
+  Globe,
+  Share2,
+  Copy
 } from 'lucide-react';
 
 export default function App() {
@@ -119,6 +124,9 @@ export default function App() {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [notifyInteractedSellers, setNotifyInteractedSellers] = useState(true);
   const [interactedSellerIds, setInteractedSellerIds] = useState<string[]>(['seller-ikeja-01', 'seller-lekki-02']);
+  const [shareProfileToast, setShareProfileToast] = useState<string | null>(null);
+  const [legalModalType, setLegalModalType] = useState<'terms' | 'privacy' | null>(null);
+  const [isAndroidModalOpen, setIsAndroidModalOpen] = useState(false);
   const unreadNotificationsCount = notifications.filter(n => !n.read).length;
 
   useEffect(() => {
@@ -547,6 +555,12 @@ export default function App() {
                   }}
                 />
 
+                <SkillsPortfolioSection
+                  selectedCategoryId={selectedCategoryId}
+                  categoryName={CATEGORIES.find(c => c.id === selectedCategoryId)?.name || ''}
+                  isAdmin={isAdmin}
+                />
+
                 <div className="px-3.5 py-3 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
@@ -766,6 +780,48 @@ export default function App() {
                   >
                     {isEditingProfile ? t.cancel : 'Edit Profile'}
                   </button>
+                </div>
+
+                {/* SHARE PROFILE & STOREFRONT DEEP LINK CARD */}
+                <div className="p-4 bg-gradient-to-r from-orange-50 to-amber-50 rounded-2xl border border-orange-200 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-xl bg-[#FF6600] text-white flex items-center justify-center font-bold">
+                        <Share2 className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-bold text-slate-900">Share Storefront & Skills Portfolio</h4>
+                        <p className="text-[10px] text-slate-600">Share your unique deep link on WhatsApp, Instagram & X</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      const link = `${window.location.origin}/?profile=${encodeURIComponent(profileData.name.toLowerCase().replace(/\s+/g, '-'))}`;
+                      if (navigator.share) {
+                        navigator.share({
+                          title: `${profileData.name}'s Diaspora Storefront`,
+                          text: `Check out my verified storefront & skills portfolio on Diaspora Mall!`,
+                          url: link,
+                        }).catch(() => {});
+                      } else {
+                        navigator.clipboard.writeText(link);
+                        setShareProfileToast('🔗 Storefront deep link copied to clipboard!');
+                        setTimeout(() => setShareProfileToast(null), 3500);
+                      }
+                    }}
+                    className="w-full py-2.5 bg-[#FF6600] hover:bg-[#E05A00] text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    <span>Generate & Share Storefront Deep Link</span>
+                  </button>
+
+                  {shareProfileToast && (
+                    <p className="text-[11px] font-bold text-orange-800 text-center animate-bounce">
+                      {shareProfileToast}
+                    </p>
+                  )}
                 </div>
 
                 {/* PAN-AFRICAN LANGUAGE TOGGLE SETTINGS CARD */}
@@ -1162,6 +1218,31 @@ export default function App() {
           onMarkAllAsRead={() => {
             setNotifications(prev => prev.map(n => ({ ...n, read: true })));
           }}
+        />
+
+        <Footer
+          onOpenPostAd={() => {
+            if (accountStatus !== 'approved') {
+              alert('Account under review. Selling privileges will unlock once approved by admin.');
+            } else {
+              setIsPostAdOpen(true);
+            }
+          }}
+          onOpenAndroidModal={() => setIsAndroidModalOpen(true)}
+          onOpenLocationModal={() => setIsLocationModalOpen(true)}
+          onOpenLegal={(type) => setLegalModalType(type)}
+        />
+
+        <LegalModal
+          isOpen={legalModalType !== null}
+          type={legalModalType}
+          onClose={() => setLegalModalType(null)}
+        />
+
+        <AndroidAppModal
+          isOpen={isAndroidModalOpen}
+          onClose={() => setIsAndroidModalOpen(false)}
+          onToggleAndroidView={() => {}}
         />
       </div>
     </div>

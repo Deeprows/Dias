@@ -91,6 +91,14 @@ export const CATEGORIES: Category[] = [
     subcategories: ['Cars', 'Phones', 'Houses', 'Fashion'],
   },
   {
+    id: 'skills-portfolios',
+    name: 'Skills & Portfolios',
+    slug: 'skills-portfolios',
+    iconName: 'Briefcase',
+    count: 1850,
+    subcategories: ['Tailors & Fashion', 'Auto Mechanics & Engineers', 'Tech & Software', 'Interior & Decor', 'Construction & Trades'],
+  },
+  {
     id: 'vehicles',
     name: 'Vehicles',
     slug: 'vehicles',

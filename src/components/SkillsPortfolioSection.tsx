@@ -10,7 +10,11 @@ import {
   CheckCircle2, 
   Award,
   Sparkles,
-  X
+  X,
+  ExternalLink,
+  Trash2,
+  ChevronRight,
+  Filter
 } from 'lucide-react';
 import { ProfessionalSkill } from '../types';
 import { MOCK_PROFESSIONAL_SKILLS } from '../data/mockData';
@@ -18,28 +22,87 @@ import { MOCK_PROFESSIONAL_SKILLS } from '../data/mockData';
 interface SkillsPortfolioSectionProps {
   selectedCategoryId: string;
   categoryName: string;
+  isAdmin: boolean;
 }
 
 export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
   selectedCategoryId,
   categoryName,
+  isAdmin,
 }) => {
-  const [skillsList, setSkillsList] = useState<ProfessionalSkill[]>(MOCK_PROFESSIONAL_SKILLS);
+  const [skillsList, setSkillsList] = useState<ProfessionalSkill[]>([
+    ...MOCK_PROFESSIONAL_SKILLS,
+    {
+      id: 'skill-05',
+      name: 'Dr. Folashade Adeleke',
+      profession: 'Legal & Immigration Consultant',
+      categoryId: 'services',
+      location: { country: 'United Kingdom', countryCode: 'GB', city: 'London', flag: '🇬🇧' },
+      bio: 'Assisting diaspora families with UK visa applications, property acquisition back home, and business incorporation in Nigeria & Ghana.',
+      rating: 4.98,
+      completedJobs: 160,
+      avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
+      portfolioImages: ['https://images.unsplash.com/photo-1450133064473-71024230f91b?w=600'],
+      phone: '+44 20 7946 0912',
+      whatsapp: '442079460912',
+      isVerified: true,
+      yearsExperience: '14 Years Experience',
+      linkedinUrl: 'https://linkedin.com/in/folashade-adeleke-legal',
+    },
+    {
+      id: 'skill-06',
+      name: 'Tunde Bakare Motors & Spares',
+      profession: 'Heavy Duty Truck & Spare Parts Expert',
+      categoryId: 'vehicles',
+      location: { country: 'Nigeria', countryCode: 'NG', city: 'Apapa Port, Lagos', flag: '🇳🇬' },
+      bio: 'Direct importation and installation of heavy-duty truck engines, Mack & Mercedes Actros transmission gearboxes.',
+      rating: 4.9,
+      completedJobs: 88,
+      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
+      portfolioImages: ['https://images.unsplash.com/photo-1486006920555-c77dce18193b?w=600'],
+      phone: '+234 803 992 1100',
+      whatsapp: '2348039921100',
+      isVerified: true,
+      yearsExperience: '11 Years Experience',
+      linkedinUrl: 'https://linkedin.com/in/tunde-bakare-motors',
+    },
+  ]);
+
   const [showAddModal, setShowAddModal] = useState(false);
+  const [isFullPageOpen, setIsFullPageOpen] = useState(false);
+  const [selectedProfile, setSelectedProfile] = useState<ProfessionalSkill | null>(null);
+  const [activeFilter, setActiveFilter] = useState<string>('all');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const ITEMS_PER_PAGE = 10;
 
   // New skill form state
   const [newName, setNewName] = useState('');
   const [newProfession, setNewProfession] = useState('');
+  const [newCategory, setNewCategory] = useState('fashion');
   const [newBio, setNewBio] = useState('');
   const [newPhone, setNewPhone] = useState('');
+  const [newLinkedin, setNewLinkedin] = useState('');
   const [newAvatar, setNewAvatar] = useState('https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150');
   const [newPortfolioImg, setNewPortfolioImg] = useState('https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=600');
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
-  // Filter skills by selected category if any, or show all if trending/none
-  const filteredSkills = selectedCategoryId && selectedCategoryId !== 'trending' && selectedCategoryId !== 'post-ad'
-    ? skillsList.filter(s => s.categoryId === selectedCategoryId)
-    : skillsList;
+  // If user clicked on 'skills-portfolios' category in grid or clicked View More
+  const isSkillsCategoryActive = selectedCategoryId === 'skills-portfolios' || isFullPageOpen;
+
+  // Filter skills by category or button filter
+  const getFilteredSkills = () => {
+    let list = skillsList;
+    if (isFullPageOpen && activeFilter !== 'all') {
+      list = list.filter(s => s.categoryId === activeFilter);
+    } else if (selectedCategoryId && selectedCategoryId !== 'trending' && selectedCategoryId !== 'skills-portfolios' && selectedCategoryId !== 'post-ad') {
+      list = list.filter(s => s.categoryId === selectedCategoryId);
+    }
+    return list;
+  };
+
+  const filteredSkills = getFilteredSkills();
+  const paginatedSkills = filteredSkills.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+  const totalPages = Math.ceil(filteredSkills.length / ITEMS_PER_PAGE) || 1;
 
   const handleAddSkillSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,7 +112,7 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
       id: 'skill-' + Date.now(),
       name: newName.trim(),
       profession: newProfession.trim(),
-      categoryId: selectedCategoryId && selectedCategoryId !== 'trending' ? selectedCategoryId : 'fashion',
+      categoryId: newCategory,
       location: { country: 'Nigeria', countryCode: 'NG', city: 'Lagos Hub', flag: '🇳🇬' },
       bio: newBio.trim() || 'Skilled diaspora artisan and professional service provider.',
       rating: 5.0,
@@ -60,6 +123,7 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
       whatsapp: '2348030000000',
       isVerified: true,
       yearsExperience: '5+ Years Experience',
+      linkedinUrl: newLinkedin.trim() || undefined,
     };
 
     setSkillsList(prev => [newSkillEntry, ...prev]);
@@ -68,8 +132,18 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
     setNewProfession('');
     setNewBio('');
     setNewPhone('');
-    setSuccessToast('✓ Your skill & portfolio have been successfully published to the Diaspora Directory!');
+    setNewLinkedin('');
+    setSuccessToast('✓ Your professional skill & portfolio have been successfully published!');
     setTimeout(() => setSuccessToast(null), 4000);
+  };
+
+  const handleDeletePost = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (window.confirm('Admin: Are you sure you want to remove this skill post?')) {
+      setSkillsList(prev => prev.filter(s => s.id !== id));
+      setSuccessToast('✓ Post successfully removed by Admin.');
+      setTimeout(() => setSuccessToast(null), 3000);
+    }
   };
 
   return (
@@ -93,127 +167,341 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-sm sm:text-base font-extrabold tracking-tight">
-                  Diaspora Professional Skills & Portfolios
+                  Skills & Portfolios Directory
                 </h3>
                 <span className="bg-emerald-500/20 text-emerald-300 text-[9px] font-extrabold px-2 py-0.5 rounded-full border border-emerald-500/30">
                   {categoryName ? `${categoryName} Experts` : 'Verified Talents'}
                 </span>
               </div>
               <p className="text-[11px] text-emerald-100/90 leading-tight mt-0.5">
-                Hire vetted tailors, mechanics, artisans, and tech experts across Africa & the Diaspora.
+                Tailors, car engineers, tech experts & artisans showcasing their craft for the diaspora.
               </p>
             </div>
           </div>
 
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="px-4 py-2.5 bg-[#D4AF37] hover:bg-[#c4a132] active:scale-98 text-slate-950 font-extrabold text-xs rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>Showcase Your Skill</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIsFullPageOpen(true)}
+              className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl border border-white/20 transition-all cursor-pointer flex items-center gap-1"
+            >
+              <span>Explore All</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="px-4 py-2.5 bg-[#D4AF37] hover:bg-[#c4a132] active:scale-98 text-slate-950 font-extrabold text-xs rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>Showcase Skill</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Skills & Portfolio Cards Grid */}
-      {filteredSkills.length === 0 ? (
-        <div className="p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-500 space-y-2">
-          <Briefcase className="w-10 h-10 mx-auto text-slate-300" />
-          <p className="text-xs font-bold text-slate-800">No professional portfolios in this category yet.</p>
-          <p className="text-[11px] text-slate-500">Be the first skilled professional to showcase your work here!</p>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="mt-2 px-4 py-2 bg-[#FF6600] text-white text-xs font-bold rounded-xl cursor-pointer shadow-sm"
-          >
-            + Add Your Skill Portfolio
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          {filteredSkills.map((skill) => (
-            <div 
-              key={skill.id}
-              className="bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all p-4 space-y-3 flex flex-col justify-between"
-            >
-              <div className="space-y-2.5">
-                {/* Header Profile */}
-                <div className="flex items-start justify-between gap-2">
+      {/* Homepage Preview (Top 3 Posts with View More footer on 3rd post) */}
+      {!isSkillsCategoryActive ? (
+        <div className="space-y-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            {filteredSkills.slice(0, 3).map((skill, index) => (
+              <div 
+                key={skill.id}
+                onClick={() => setSelectedProfile(skill)}
+                className="bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all p-4 space-y-3 flex flex-col justify-between cursor-pointer relative"
+              >
+                {isAdmin && (
+                  <button
+                    onClick={(e) => handleDeletePost(skill.id, e)}
+                    className="absolute top-3 right-3 p-1.5 bg-red-100 hover:bg-red-200 text-red-600 rounded-lg cursor-pointer transition-colors z-20"
+                    title="Admin: Remove Post"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                <div className="space-y-2.5">
                   <div className="flex items-center gap-3">
                     <img
                       src={skill.avatar}
                       alt={skill.name}
                       className="w-12 h-12 rounded-full object-cover border-2 border-[#FF6600] shadow-xs shrink-0"
                     />
-                    <div>
-                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1">
+                    <div className="min-w-0 pr-6">
+                      <h4 className="text-xs font-bold text-slate-900 truncate hover:text-[#FF6600] transition-colors flex items-center gap-1">
                         <span>{skill.name}</span>
-                        {skill.isVerified && (
-                          <ShieldCheck className="w-4 h-4 text-[#FF6600]" title="Verified Diaspora Professional" />
-                        )}
+                        {skill.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-[#FF6600]" />}
                       </h4>
-                      <p className="text-[11px] font-extrabold text-[#0A3D2E]">{skill.profession}</p>
-                      <div className="flex items-center gap-1 text-[10px] text-slate-500 mt-0.5">
-                        <MapPin className="w-3 h-3 text-slate-400" />
-                        <span>{skill.location.city}, {skill.location.country} ({skill.location.flag})</span>
-                      </div>
+                      <p className="text-[11px] font-bold text-[#0A3D2E] truncate">{skill.profession}</p>
+                      <span className="text-[10px] text-slate-500">{skill.location.city} ({skill.location.flag})</span>
                     </div>
                   </div>
 
-                  <div className="text-right">
-                    <div className="flex items-center gap-1 text-xs font-bold text-amber-500 justify-end">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                      <span>{skill.rating}</span>
-                    </div>
-                    <span className="text-[9px] text-slate-400 block">{skill.completedJobs} jobs done</span>
+                  <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                    {skill.bio}
+                  </p>
+
+                  <div className="aspect-video rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
+                    <img src={skill.portfolioImages[0]} alt="Portfolio" className="w-full h-full object-cover" />
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
-                  {skill.bio}
-                </p>
-
-                {/* Portfolio Images Grid */}
-                <div>
-                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-[#FF6600]" />
-                    <span>Portfolio Showcase ({skill.portfolioImages.length} items)</span>
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                  <span className="text-amber-500 font-bold flex items-center gap-1">
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" /> {skill.rating} ({skill.completedJobs} jobs)
                   </span>
+                  <span className="text-[#FF6600] font-bold">View Profile →</span>
+                </div>
+
+                {/* Footer on 3rd post or section footer: View More */}
+                {index === 2 && (
+                  <div 
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsFullPageOpen(true);
+                    }}
+                    className="col-span-full mt-2 p-3 bg-orange-50 hover:bg-orange-100 text-[#FF6600] font-extrabold rounded-xl border border-orange-200 text-center cursor-pointer transition-colors flex items-center justify-center gap-1.5 shadow-xs"
+                  >
+                    <span>View More Skills & Portfolios Directory</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {filteredSkills.length < 3 && (
+            <div 
+              onClick={() => setIsFullPageOpen(true)}
+              className="p-3.5 bg-orange-50 hover:bg-orange-100 text-[#FF6600] font-extrabold rounded-xl border border-orange-200 text-center cursor-pointer transition-colors flex items-center justify-center gap-1.5 shadow-xs"
+            >
+              <span>View More Skills & Portfolios Directory</span>
+              <ChevronRight className="w-4 h-4" />
+            </div>
+          )}
+        </div>
+      ) : (
+        /* FULL SPECIAL CATEGORY PAGE */
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4 shadow-sm animate-in fade-in">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+            <div>
+              <h2 className="text-base font-extrabold text-slate-900">Skills & Portfolios Special Category Page</h2>
+              <p className="text-xs text-slate-500">Explore and hire verified diaspora professionals across all trades</p>
+            </div>
+            <button
+              onClick={() => setIsFullPageOpen(false)}
+              className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg cursor-pointer"
+            >
+              Back to Home
+            </button>
+          </div>
+
+          {/* Button Filters at Top */}
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            {[
+              { id: 'all', label: 'All Skills' },
+              { id: 'fashion', label: 'Tailors & Fashion' },
+              { id: 'vehicles', label: 'Auto Mechanics' },
+              { id: 'electronics', label: 'Tech & Software' },
+              { id: 'home', label: 'Interior & Decor' },
+              { id: 'services', label: 'Legal & Services' },
+            ].map(filter => (
+              <button
+                key={filter.id}
+                onClick={() => {
+                  setActiveFilter(filter.id);
+                  setCurrentPage(1);
+                }}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer border ${
+                  activeFilter === filter.id
+                    ? 'bg-[#FF6600] text-white border-[#FF6600] shadow-xs'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                }`}
+              >
+                {filter.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Grid of 10 items per page */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
+            {paginatedSkills.map((skill) => (
+              <div 
+                key={skill.id}
+                onClick={() => setSelectedProfile(skill)}
+                className="bg-slate-50/80 rounded-2xl border border-slate-200 p-4 space-y-3 flex flex-col justify-between hover:border-orange-300 transition-all cursor-pointer relative"
+              >
+                {isAdmin && (
+                  <button
+                    onClick={(e) => handleDeletePost(skill.id, e)}
+                    className="absolute top-3 right-3 p-1.5 bg-red-100 hover:bg-red-200 text-red-600 rounded-lg cursor-pointer transition-colors z-20"
+                    title="Admin: Remove Post"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={skill.avatar}
+                      alt={skill.name}
+                      className="w-12 h-12 rounded-full object-cover border-2 border-[#FF6600] shadow-xs shrink-0"
+                    />
+                    <div className="min-w-0 pr-6">
+                      <h4 className="text-xs font-bold text-slate-900 truncate hover:text-[#FF6600] transition-colors flex items-center gap-1">
+                        <span>{skill.name}</span>
+                        {skill.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-[#FF6600]" />}
+                      </h4>
+                      <p className="text-[11px] font-bold text-[#0A3D2E] truncate">{skill.profession}</p>
+                      <span className="text-[10px] text-slate-500">{skill.location.city}, {skill.location.country} ({skill.location.flag})</span>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                    {skill.bio}
+                  </p>
+
                   <div className="grid grid-cols-3 gap-2">
-                    {skill.portfolioImages.map((imgUrl, idx) => (
-                      <div key={idx} className="aspect-4/3 rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
-                        <img 
-                          src={imgUrl} 
-                          alt="Portfolio work" 
-                          className="w-full h-full object-cover hover:scale-105 transition-transform" 
-                        />
+                    {skill.portfolioImages.map((imgUrl, i) => (
+                      <div key={i} className="aspect-4/3 rounded-xl overflow-hidden bg-white border border-slate-200">
+                        <img src={imgUrl} alt="Portfolio work" className="w-full h-full object-cover" />
                       </div>
                     ))}
                   </div>
                 </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-slate-200/80 text-xs">
+                  <span className="text-amber-500 font-bold flex items-center gap-1">
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" /> {skill.rating} ({skill.completedJobs} jobs)
+                  </span>
+                  <span className="text-[#FF6600] font-bold">View Full Profile →</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Pagination Controls (10 posts per page) */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-center gap-2 pt-4 border-t border-slate-100 text-xs">
+              <button
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-1.5 bg-slate-100 disabled:opacity-50 text-slate-700 font-bold rounded-lg cursor-pointer"
+              >
+                Previous
+              </button>
+              <span className="font-semibold text-slate-600">
+                Page {currentPage} of {totalPages} ({filteredSkills.length} total)
+              </span>
+              <button
+                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1.5 bg-slate-100 disabled:opacity-50 text-slate-700 font-bold rounded-lg cursor-pointer"
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* CLICKABLE USER PROFILE DETAIL MODAL */}
+      {selectedProfile && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 overflow-y-auto">
+          <div 
+            className="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-4 bg-[#0A3D2E] text-white">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-[#D4AF37]" />
+                <h3 className="text-sm font-bold">Professional Profile & Portfolio</h3>
+              </div>
+              <button
+                onClick={() => setSelectedProfile(null)}
+                className="p-1.5 text-slate-300 hover:text-white rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+              <div className="flex items-center gap-4">
+                <img
+                  src={selectedProfile.avatar}
+                  alt={selectedProfile.name}
+                  className="w-16 h-16 rounded-full object-cover border-2 border-[#FF6600] shadow-sm"
+                />
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <span>{selectedProfile.name}</span>
+                    <ShieldCheck className="w-4 h-4 text-[#FF6600]" />
+                  </h3>
+                  <p className="text-xs font-extrabold text-[#0A3D2E]">{selectedProfile.profession}</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {selectedProfile.location.city}, {selectedProfile.location.country} ({selectedProfile.location.flag}) · {selectedProfile.yearsExperience}
+                  </p>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <span className="flex items-center text-amber-500 font-bold">
+                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 mr-1" />
+                      {selectedProfile.rating}
+                    </span>
+                    <span className="text-slate-400">({selectedProfile.completedJobs} verified jobs completed)</span>
+                  </div>
+                </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
+                <h4 className="font-bold text-slate-900">About the Professional</h4>
+                <p className="text-slate-700 leading-relaxed text-xs">{selectedProfile.bio}</p>
+                
+                {selectedProfile.linkedinUrl && (
+                  <div className="pt-2">
+                    <a
+                      href={selectedProfile.linkedinUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:underline bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>View LinkedIn Professional Profile</span>
+                    </a>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h4 className="font-bold text-slate-900 mb-2">Portfolio Showcase</h4>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {selectedProfile.portfolioImages.map((img, i) => (
+                    <div key={i} className="aspect-4/3 rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
+                      <img src={img} alt="Portfolio" className="w-full h-full object-cover" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-2">
                 <a
-                  href={`https://wa.me/${skill.whatsapp}?text=Hello%20${encodeURIComponent(skill.name)},%20I%20saw%20your%20portfolio%20on%20Diaspora%20Mall%20and%20would%20like%20to%20hire%20your%20services.`}
+                  href={`https://wa.me/${selectedProfile.whatsapp}?text=Hello%20${encodeURIComponent(selectedProfile.name)},%20I%20found%20your%20profile%20on%20Diaspora%20Mall.`}
                   target="_blank"
                   rel="noreferrer"
-                  className="py-2 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-emerald-200"
+                  className="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
                 >
-                  <MessageCircle className="w-4 h-4 fill-emerald-600 text-white" />
-                  <span>WhatsApp Hire</span>
+                  <MessageCircle className="w-4 h-4 fill-white" />
+                  <span>WhatsApp Chat</span>
                 </a>
 
                 <a
-                  href={`tel:${skill.phone}`}
-                  className="py-2 px-3 bg-[#FF6600] hover:bg-[#E05A00] text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                  href={`tel:${selectedProfile.phone}`}
+                  className="py-3 px-4 bg-[#FF6600] hover:bg-[#E05A00] text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
                 >
                   <Phone className="w-4 h-4" />
-                  <span>Call {skill.phone}</span>
+                  <span>Call {selectedProfile.phone}</span>
                 </a>
               </div>
             </div>
-          ))}
+          </div>
         </div>
       )}
 
@@ -231,7 +519,7 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Showcase Your Skill & Portfolio</h3>
-                  <p className="text-[10px] text-slate-500">Reach millions of Africans in the diaspora</p>
+                  <p className="text-[10px] text-slate-500">Reach diaspora clients & add LinkedIn profile</p>
                 </div>
               </div>
               <button
@@ -255,33 +543,60 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
                 />
               </div>
 
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Profession / Skill Title *</label>
+                  <input
+                    type="text"
+                    value={newProfession}
+                    onChange={(e) => setNewProfession(e.target.value)}
+                    placeholder="e.g. Tailor & Suit Maker"
+                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Category *</label>
+                  <select
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
+                  >
+                    <option value="fashion">Fashion & Tailoring</option>
+                    <option value="vehicles">Vehicles & Mechanics</option>
+                    <option value="electronics">Tech & Software</option>
+                    <option value="home">Home & Interior</option>
+                    <option value="services">Legal & Services</option>
+                  </select>
+                </div>
+              </div>
+
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Profession / Skill Title *</label>
-                <input
-                  type="text"
-                  value={newProfession}
-                  onChange={(e) => setNewProfession(e.target.value)}
-                  placeholder="e.g. Haute Couture Tailor & Suit Maker"
-                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#FF6600]"
+                <label className="block font-bold text-slate-700 mb-1">Portfolio Bio Description *</label>
+                <textarea
+                  rows={2}
+                  value={newBio}
+                  onChange={(e) => setNewBio(e.target.value)}
+                  placeholder="Describe your craftsmanship and services..."
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
                   required
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Portfolio Bio & Experience Description *</label>
-                <textarea
-                  rows={3}
-                  value={newBio}
-                  onChange={(e) => setNewBio(e.target.value)}
-                  placeholder="Describe your craftsmanship, years of experience, types of clothes you sew or services you render..."
-                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#FF6600]"
-                  required
+                <label className="block font-bold text-slate-700 mb-1">LinkedIn Page URL (Optional)</label>
+                <input
+                  type="url"
+                  value={newLinkedin}
+                  onChange={(e) => setNewLinkedin(e.target.value)}
+                  placeholder="https://linkedin.com/in/yourprofile"
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Phone / WhatsApp Contact *</label>
+                  <label className="block font-bold text-slate-700 mb-1">Phone / WhatsApp *</label>
                   <input
                     type="text"
                     value={newPhone}
@@ -292,25 +607,15 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Profile Avatar URL</label>
+                  <label className="block font-bold text-slate-700 mb-1">Sample Work Image URL *</label>
                   <input
                     type="url"
-                    value={newAvatar}
-                    onChange={(e) => setNewAvatar(e.target.value)}
+                    value={newPortfolioImg}
+                    onChange={(e) => setNewPortfolioImg(e.target.value)}
                     className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
+                    required
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Sample Work / Portfolio Image URL (Clothing you sewed, car you fixed, etc.) *</label>
-                <input
-                  type="url"
-                  value={newPortfolioImg}
-                  onChange={(e) => setNewPortfolioImg(e.target.value)}
-                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
-                  required
-                />
               </div>
 
               <button

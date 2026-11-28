@@ -5,12 +5,14 @@ interface FooterProps {
   onOpenPostAd: () => void;
   onOpenAndroidModal: () => void;
   onOpenLocationModal: () => void;
+  onOpenLegal: (type: 'terms' | 'privacy') => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({
   onOpenPostAd,
   onOpenAndroidModal,
   onOpenLocationModal,
+  onOpenLegal,
 }) => {
   return (
     <footer className="bg-[#08291F] text-white pt-12 pb-24 md:pb-12 border-t border-emerald-950">
@@ -84,8 +86,16 @@ export const Footer: React.FC<FooterProps> = ({
                 </button>
               </li>
               <li><a href="#seller-hub" className="hover:text-white transition-colors">Seller Dashboard & Payouts</a></li>
-              <li><a href="#terms" className="hover:text-white transition-colors">Terms of Service</a></li>
-              <li><a href="#privacy" className="hover:text-white transition-colors">Privacy & Data Protection</a></li>
+              <li>
+                <button onClick={() => onOpenLegal('terms')} className="hover:text-white transition-colors text-left cursor-pointer">
+                  Terms of Service
+                </button>
+              </li>
+              <li>
+                <button onClick={() => onOpenLegal('privacy')} className="hover:text-white transition-colors text-left cursor-pointer">
+                  Privacy & Data Protection
+                </button>
+              </li>
               <li><a href="#support" className="hover:text-white transition-colors">Help & Support Desk</a></li>
             </ul>
           </div>

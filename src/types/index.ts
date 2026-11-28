@@ -164,5 +164,6 @@ export interface ProfessionalSkill {
   whatsapp: string;
   isVerified: boolean;
   yearsExperience: string;
+  linkedinUrl?: string;
 }
 
