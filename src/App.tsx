@@ -18,14 +18,31 @@ import { SkillsPortfolioSection } from './components/SkillsPortfolioSection';
 import { LegalModal } from './components/LegalModal';
 import { Footer } from './components/Footer';
 import { AndroidAppModal } from './components/AndroidAppModal';
+import { PromoteListingModal } from './components/PromoteListingModal';
+import { SellerPlansModal } from './components/SellerPlansModal';
+import { SellerListingsManager } from './components/SellerListingsManager';
+import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 
 import { 
   SUPPORTED_COUNTRIES, 
   CATEGORIES, 
-  MOCK_PRODUCTS 
+  MOCK_PRODUCTS,
+  DEFAULT_SELLER_PLANS,
+  DEFAULT_PROMOTION_PACKAGES,
+  INITIAL_AD_CAMPAIGNS,
+  INITIAL_TRANSACTIONS
 } from './data/mockData';
-import { Product, CountryHub, AppNotification } from './types';
+import { 
+  Product, 
+  CountryHub, 
+  AppNotification,
+  SellerSubscription,
+  SellerPlanConfig,
+  PromotionPackage,
+  AdBannerCampaign,
+  MonetizationTransaction
+} from './types';
 import { 
   LayoutGrid, 
   List, 
@@ -197,6 +214,27 @@ export default function App() {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isCompleteRegOpen, setIsCompleteRegOpen] = useState(false);
   const [completeRegEmail, setCompleteRegEmail] = useState('');
+
+  // Monetization & Freemium Marketplace state
+  const [sellerPlans, setSellerPlans] = useState<SellerPlanConfig[]>(DEFAULT_SELLER_PLANS);
+  const [promotionPackages, setPromotionPackages] = useState<PromotionPackage[]>(DEFAULT_PROMOTION_PACKAGES);
+  const [adCampaigns, setAdCampaigns] = useState<AdBannerCampaign[]>(INITIAL_AD_CAMPAIGNS);
+  const [transactions, setTransactions] = useState<MonetizationTransaction[]>(INITIAL_TRANSACTIONS);
+  const [sellerSubscription, setSellerSubscription] = useState<SellerSubscription>({
+    planId: 'plan-starter',
+    tier: 'starter',
+    name: 'Starter Seller',
+    billingInterval: 'monthly',
+    pricePaid: 4900,
+    currency: '₦',
+    listingLimit: 20,
+    boostsRemaining: 2,
+    renewalDate: 'Dec 28, 2026',
+    status: 'active',
+  });
+  const [isPromoteModalOpen, setIsPromoteModalOpen] = useState(false);
+  const [selectedProductToPromote, setSelectedProductToPromote] = useState<Product | null>(null);
+  const [isPlansModalOpen, setIsPlansModalOpen] = useState(false);
 
   // Android Clock Simulation
   const [currentTime, setCurrentTime] = useState('3:29');
@@ -372,6 +410,151 @@ export default function App() {
 
   const handleRejectProduct = (productId: string) => {
     setProducts(prev => prev.filter(p => p.id !== productId));
+  };
+
+  // Monetization Handlers
+  const handleOpenPromoteModal = (product: Product) => {
+    setSelectedProductToPromote(product);
+    setIsPromoteModalOpen(true);
+  };
+
+  const handleActivatePromotion = (
+    product: Product, 
+    pkg: PromotionPackage, 
+    paymentMethod: 'subscription_credit' | 'card' | 'bank_transfer'
+  ) => {
+    if (paymentMethod === 'subscription_credit') {
+      setSellerSubscription(prev => ({
+        ...prev,
+        boostsRemaining: Math.max(0, prev.boostsRemaining - 1),
+      }));
+    }
+
+    const expiryTime = new Date(Date.now() + pkg.durationDays * 86400000).toISOString();
+
+    setProducts(prev => prev.map(p => {
+      if (p.id === product.id) {
+        return {
+          ...p,
+          isPromoted: true,
+          promotion: {
+            type: pkg.type,
+            packageTitle: pkg.title,
+            activatedAt: new Date().toISOString(),
+            expiresAt: expiryTime,
+            isExpired: false,
+          }
+        };
+      }
+      return p;
+    }));
+
+    const newTx: MonetizationTransaction = {
+      id: `tx-${Date.now()}`,
+      sellerId: 'seller-current-user',
+      amount: paymentMethod === 'subscription_credit' ? 0 : pkg.price,
+      currency: '₦',
+      type: 'promotion',
+      description: `${pkg.title} for "${product.title}"`,
+      status: 'successful',
+      timestamp: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+      invoiceNumber: `INV-${Date.now().toString().slice(-6)}`,
+    };
+    setTransactions(prev => [newTx, ...prev]);
+
+    setNotifications(prev => [
+      {
+        id: `notif-promo-${Date.now()}`,
+        title: '🚀 Listing Promotion Live!',
+        message: `"${product.title}" is now boosted as ${pkg.title} until ${new Date(expiryTime).toLocaleDateString()}.`,
+        timestamp: 'Just now',
+        read: false,
+        type: 'promo',
+      },
+      ...prev,
+    ]);
+  };
+
+  const handleUpgradeSubscription = (plan: SellerPlanConfig, interval: 'monthly' | 'annual') => {
+    const price = interval === 'monthly' ? plan.priceMonthly : plan.priceAnnual;
+    const days = interval === 'monthly' ? 30 : 365;
+    const renewalStr = new Date(Date.now() + days * 86400000).toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+
+    setSellerSubscription({
+      planId: plan.id,
+      tier: plan.tier,
+      name: plan.name,
+      billingInterval: interval,
+      pricePaid: price,
+      currency: plan.currency,
+      listingLimit: plan.listingLimit,
+      boostsRemaining: plan.monthlyBoosts,
+      renewalDate: renewalStr,
+      status: 'active',
+    });
+
+    if (price > 0) {
+      const newTx: MonetizationTransaction = {
+        id: `tx-${Date.now()}`,
+        sellerId: 'seller-current-user',
+        amount: price,
+        currency: plan.currency,
+        type: 'subscription',
+        description: `${plan.name} (${interval === 'monthly' ? 'Monthly' : 'Annual'} Plan)`,
+        status: 'successful',
+        timestamp: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+        invoiceNumber: `INV-${Date.now().toString().slice(-6)}`,
+      };
+      setTransactions(prev => [newTx, ...prev]);
+    }
+
+    setNotifications(prev => [
+      {
+        id: `notif-sub-${Date.now()}`,
+        title: '👑 Plan Activated: ' + plan.name,
+        message: `Your account now has ${plan.listingLimit >= 999 ? 'unlimited' : plan.listingLimit} listing capacity and ${plan.monthlyBoosts} monthly boosts.`,
+        timestamp: 'Just now',
+        read: false,
+        type: 'verification',
+      },
+      ...prev,
+    ]);
+  };
+
+  const handleTogglePauseProduct = (productId: string) => {
+    setProducts(prev => prev.map(p => {
+      if (p.id === productId) {
+        const newStatus = p.status === 'paused' ? 'approved' : 'paused';
+        return { ...p, status: newStatus };
+      }
+      return p;
+    }));
+  };
+
+  const handleMarkProductAsSold = (productId: string) => {
+    setProducts(prev => prev.map(p => {
+      if (p.id === productId) {
+        return { ...p, status: 'sold' };
+      }
+      return p;
+    }));
+  };
+
+  const handleDeleteProduct = (productId: string) => {
+    setProducts(prev => prev.filter(p => p.id !== productId));
+  };
+
+  const handleAdClick = (campaignId: string) => {
+    setAdCampaigns(prev => prev.map(c => {
+      if (c.id === campaignId) {
+        return { ...c, clicks: c.clicks + 1 };
+      }
+      return c;
+    }));
   };
 
   const savedProducts = useMemo(() => {
@@ -560,6 +743,16 @@ export default function App() {
                   categoryName={CATEGORIES.find(c => c.id === selectedCategoryId)?.name || ''}
                   isAdmin={isAdmin}
                 />
+
+                {/* Third-Party Sponsored Ad Banner (Prompt 6) */}
+                {adCampaigns.length > 0 && adCampaigns[0].status === 'active' && (
+                  <div className="px-3 py-1.5">
+                    <AdBannerCard
+                      campaign={adCampaigns[0]}
+                      onAdClick={handleAdClick}
+                    />
+                  </div>
+                )}
 
                 <div className="px-3.5 py-3 flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -822,6 +1015,27 @@ export default function App() {
                       {shareProfileToast}
                     </p>
                   )}
+                </div>
+
+                {/* SELLER MONETIZATION & LISTING MANAGEMENT (PROMPTS 2, 3, 4, 7) */}
+                <div className="pt-1">
+                  <SellerListingsManager
+                    products={products}
+                    subscription={sellerSubscription}
+                    transactions={transactions}
+                    onOpenPromoteModal={handleOpenPromoteModal}
+                    onOpenPlansModal={() => setIsPlansModalOpen(true)}
+                    onOpenPostAd={() => {
+                      if (accountStatus !== 'approved') {
+                        alert('Account under review. Selling privileges will unlock once approved by admin.');
+                      } else {
+                        setIsPostAdOpen(true);
+                      }
+                    }}
+                    onTogglePauseProduct={handleTogglePauseProduct}
+                    onMarkProductAsSold={handleMarkProductAsSold}
+                    onDeleteProduct={handleDeleteProduct}
+                  />
                 </div>
 
                 {/* PAN-AFRICAN LANGUAGE TOGGLE SETTINGS CARD */}
@@ -1165,6 +1379,9 @@ export default function App() {
           activeCountry={activeCountry}
           activeCity={activeCity}
           onAddProduct={handleAddProduct}
+          sellerSubscription={sellerSubscription}
+          currentActiveCount={products.filter(p => (p.seller.id === 'seller-current-user' || p.seller.storeName === 'Diaspora Trader' || p.seller.storeName === 'My Verified Store') && (p.status === 'approved' || !p.status)).length}
+          onOpenPlansModal={() => setIsPlansModalOpen(true)}
         />
 
         <AuthModal
@@ -1203,6 +1420,30 @@ export default function App() {
           onRejectProduct={handleRejectProduct}
           isAdmin={isAdmin}
           onToggleAdmin={() => setIsAdmin(!isAdmin)}
+          sellerPlans={sellerPlans}
+          onUpdateSellerPlans={setSellerPlans}
+          promotionPackages={promotionPackages}
+          onUpdatePromotionPackages={setPromotionPackages}
+          adCampaigns={adCampaigns}
+          onUpdateAdCampaigns={setAdCampaigns}
+          transactions={transactions}
+        />
+
+        <PromoteListingModal
+          isOpen={isPromoteModalOpen}
+          onClose={() => setIsPromoteModalOpen(false)}
+          product={selectedProductToPromote}
+          packages={promotionPackages}
+          subscription={sellerSubscription}
+          onActivatePromotion={handleActivatePromotion}
+        />
+
+        <SellerPlansModal
+          isOpen={isPlansModalOpen}
+          onClose={() => setIsPlansModalOpen(false)}
+          plans={sellerPlans}
+          currentSubscription={sellerSubscription}
+          onSelectPlan={handleUpgradeSubscription}
         />
 
         <PushPermissionModal

@@ -10,7 +10,7 @@ import {
   Trash2,
   Clock
 } from 'lucide-react';
-import { Category, CountryHub, ProductCondition, Product } from '../types';
+import { Category, CountryHub, ProductCondition, Product, SellerSubscription } from '../types';
 
 interface PostAdModalProps {
   isOpen: boolean;
@@ -20,6 +20,9 @@ interface PostAdModalProps {
   activeCountry: CountryHub;
   activeCity: string;
   onAddProduct: (product: Partial<Product>) => void;
+  sellerSubscription?: SellerSubscription;
+  currentActiveCount?: number;
+  onOpenPlansModal?: () => void;
 }
 
 export const PostAdModal: React.FC<PostAdModalProps> = ({
@@ -30,6 +33,9 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
   activeCountry,
   activeCity,
   onAddProduct,
+  sellerSubscription,
+  currentActiveCount = 0,
+  onOpenPlansModal,
 }) => {
   const [step, setStep] = useState(1);
   const [title, setTitle] = useState('');
@@ -169,6 +175,31 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+              {sellerSubscription && (
+                <div className="p-3 bg-orange-50/70 border border-orange-200 rounded-xl flex items-center justify-between text-xs">
+                  <div>
+                    <span className="font-bold text-slate-800">
+                      {sellerSubscription.name}:
+                    </span>{' '}
+                    <span className="text-slate-600">
+                      Free Basic Listing ({currentActiveCount} of {sellerSubscription.listingLimit >= 999 ? 'Unlimited' : sellerSubscription.listingLimit} used)
+                    </span>
+                  </div>
+                  {currentActiveCount >= sellerSubscription.listingLimit && onOpenPlansModal && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenPlansModal();
+                      }}
+                      className="px-2.5 py-1 bg-[#FF6600] text-white font-bold rounded-lg text-[11px] cursor-pointer"
+                    >
+                      Upgrade Limit
+                    </button>
+                  )}
+                </div>
+              )}
+
               {step === 1 && (
                 <div className="space-y-3.5 animate-in fade-in">
                   <div>

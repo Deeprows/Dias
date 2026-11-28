@@ -210,8 +210,29 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
     setTimeout(() => setAlertToast(null), 3500);
   };
 
+  // Dynamically generate pre-filled WhatsApp message with product title, price, and deep link
+  const getWhatsAppUrl = () => {
+    let cleanPhone = (product.seller.phoneContact || '').replace(/[^0-9]/g, '');
+    if (cleanPhone.startsWith('0') && cleanPhone.length === 11) {
+      cleanPhone = '234' + cleanPhone.slice(1);
+    } else if (cleanPhone.length === 10 && (cleanPhone.startsWith('8') || cleanPhone.startsWith('7') || cleanPhone.startsWith('9'))) {
+      cleanPhone = '234' + cleanPhone;
+    }
+    if (!cleanPhone) {
+      cleanPhone = '2348034567890';
+    }
+
+    const productUrl = `${window.location.origin}/?product=${encodeURIComponent(product.id)}`;
+    const formattedPrice = product.priceFormatted || `₦${product.price.toLocaleString()}`;
+    const message = `Hello ${product.seller.storeName || 'Seller'}, I am interested in purchasing "${product.title}" (${formattedPrice}) listed on Diaspora Mall.\n\nProduct Link: ${productUrl}\n\nIs this still available for Hub inspection?`;
+
+    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
+  };
+
+  const whatsAppUrl = getWhatsAppUrl();
+
   return (
-    <div className="bg-[#FAF8F5] min-h-screen pb-20">
+    <div className="bg-[#FAF8F5] min-h-screen pb-24">
       {/* Toast Alert */}
       {alertToast && (
         <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-2xl flex items-center gap-2 border border-orange-500 animate-in fade-in slide-in-from-top-3">
@@ -437,13 +458,13 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
 
           <div className="grid grid-cols-2 gap-2.5 mb-3">
             <a
-              href={`https://wa.me/${product.seller.phoneContact.replace(/\s+/g, '')}?text=Hello, I am interested in your ${encodeURIComponent(product.title)} listed on Diaspora Mall`}
+              href={whatsAppUrl}
               target="_blank"
-              rel="noreferrer"
-              className="py-2.5 px-3 bg-white text-[#FF6600] border-2 border-[#FF6600] rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-orange-50 active:scale-98 transition-all cursor-pointer"
+              rel="noopener noreferrer"
+              className="py-2.5 px-3 bg-[#25D366] hover:bg-[#20ba5a] text-white rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 active:scale-98 transition-all cursor-pointer shadow-xs"
             >
-              <MessageCircle className="w-4 h-4 fill-orange-100" />
-              <span>{t.chatWhatsApp}</span>
+              <MessageCircle className="w-4 h-4 fill-white text-white" />
+              <span>Chat on WhatsApp</span>
             </a>
 
             <button
@@ -644,6 +665,29 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
             </div>
           </div>
         )}
+      </div>
+
+      {/* Sticky Bottom Action Bar with Direct WhatsApp & Call CTAs */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-2.5 flex items-center justify-center shadow-lg">
+        <div className="w-full max-w-[430px] flex items-center gap-2.5">
+          <button
+            onClick={() => setShowPhone(!showPhone)}
+            className="flex-1 py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-slate-200"
+          >
+            <Phone className="w-4 h-4 text-slate-600" />
+            <span className="truncate">{showPhone ? product.seller.phoneContact : 'Call Seller'}</span>
+          </button>
+
+          <a
+            href={whatsAppUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-[1.6] py-2.5 px-3 bg-[#25D366] hover:bg-[#20ba5a] text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md active:scale-98"
+          >
+            <MessageCircle className="w-4 h-4 fill-white text-white" />
+            <span>Chat on WhatsApp</span>
+          </a>
+        </div>
       </div>
 
       {/* Write Review Modal */}

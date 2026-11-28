@@ -33,8 +33,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </div>
         )}
 
-        {/* Top-Right Verified Hub / Verified ID Badge */}
+        {/* Top-Right Verified Hub / Verified ID Badge / Promoted Badge */}
         <div className="absolute top-2 right-2 flex flex-col gap-1 items-end">
+          {(product.isPromoted || (product.promotion && !product.promotion.isExpired)) && (
+            <div className="flex items-center gap-1 bg-gradient-to-r from-orange-600 to-amber-500 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full shadow-xs animate-pulse">
+              <span className="text-yellow-200 text-[10px]">🔥</span>
+              <span>{product.promotion?.type === 'homepage' ? 'Sponsored' : 'Promoted'}</span>
+            </div>
+          )}
           {product.isInspected && (
             <div className="flex items-center gap-1 bg-[#FF6600] text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-xs">
               <ShieldCheck className="w-2.5 h-2.5 text-yellow-200" />

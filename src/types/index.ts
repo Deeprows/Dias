@@ -89,7 +89,14 @@ export interface Product {
   isNewlyListed?: boolean;
   viewsCount: number;
   likesCount: number;
-  status?: 'pending' | 'approved' | 'rejected';
+  status?: 'draft' | 'pending' | 'approved' | 'rejected' | 'paused' | 'sold' | 'archived';
+  promotion?: {
+    type: 'boosted' | 'featured' | 'top_placement' | 'homepage';
+    packageTitle: string;
+    activatedAt: string;
+    expiresAt: string;
+    isExpired?: boolean;
+  };
   createdAt: string;
 }
 
@@ -166,4 +173,84 @@ export interface ProfessionalSkill {
   yearsExperience: string;
   linkedinUrl?: string;
 }
+
+export type SellerPlanTier = 'free' | 'starter' | 'business' | 'premium';
+
+export interface SellerPlanConfig {
+  id: string;
+  tier: SellerPlanTier;
+  name: string;
+  badge: string;
+  priceMonthly: number;
+  priceAnnual: number;
+  currency: string;
+  listingLimit: number;
+  monthlyBoosts: number;
+  isPopular?: boolean;
+  features: string[];
+}
+
+export interface SellerSubscription {
+  planId: string;
+  tier: SellerPlanTier;
+  name: string;
+  billingInterval: 'monthly' | 'annual';
+  pricePaid: number;
+  currency: string;
+  listingLimit: number;
+  boostsRemaining: number;
+  renewalDate: string;
+  status: 'active' | 'cancelled' | 'expired';
+}
+
+export interface PromotionPackage {
+  id: string;
+  type: 'boosted' | 'featured' | 'top_placement' | 'homepage';
+  title: string;
+  price: number;
+  currency: string;
+  durationDays: number;
+  badgeLabel: string;
+  description: string;
+  features: string[];
+}
+
+export interface AdBannerCampaign {
+  id: string;
+  title: string;
+  advertiserName: string;
+  imageUrl: string;
+  targetUrl: string;
+  placement: 'homepage_banner' | 'category_banner' | 'search_sponsor' | 'detail_sponsor';
+  startDate: string;
+  endDate: string;
+  status: 'active' | 'paused' | 'scheduled' | 'ended';
+  impressions: number;
+  clicks: number;
+}
+
+export interface PpcCampaign {
+  id: string;
+  productId: string;
+  productTitle: string;
+  dailyBudget: number;
+  maxCpc: number;
+  spent: number;
+  remainingBudget: number;
+  validClicks: number;
+  status: 'active' | 'paused' | 'budget_exhausted' | 'ended';
+}
+
+export interface MonetizationTransaction {
+  id: string;
+  sellerId: string;
+  amount: number;
+  currency: string;
+  type: 'promotion' | 'subscription' | 'ppc_topup' | 'escrow_fee';
+  description: string;
+  status: 'successful' | 'pending' | 'failed';
+  timestamp: string;
+  invoiceNumber: string;
+}
+
 
