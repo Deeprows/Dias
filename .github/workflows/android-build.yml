@@ -43,6 +43,23 @@ jobs:
           channel: 'stable'
           cache: true
 
+      # The checked-in Android folder was incomplete: it only contained app/build.gradle
+      # and the app manifest. Without the root Gradle files, Flutter treats the app as
+      # a legacy non-Gradle project and incorrectly reports v1 embedding.
+      - name: Restore missing Android project scaffold
+        working-directory: ./android_flutter
+        run: |
+          scaffold_dir="$(mktemp -d)"
+          flutter create --platforms=android --org com.diasporamall --project-name diaspora_mall "$scaffold_dir/diaspora_mall"
+          mkdir -p android
+          cp -a -n "$scaffold_dir/diaspora_mall/android/." android/
+          test -f android/build.gradle
+          test -f android/settings.gradle
+          test -f android/gradle/wrapper/gradle-wrapper.properties
+          test -f android/gradlew
+          chmod +x android/gradlew
+          echo "Missing Android Gradle scaffold restored; existing app files preserved."
+
       - name: Verify Flutter Installation
         run: flutter doctor -v
 
