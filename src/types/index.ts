@@ -172,6 +172,8 @@ export interface ProfessionalSkill {
   isVerified: boolean;
   yearsExperience: string;
   linkedinUrl?: string;
+  skillLevel?: string;
+  skillBadge?: string;
 }
 
 export type SellerPlanTier = 'free' | 'starter' | 'business' | 'premium';

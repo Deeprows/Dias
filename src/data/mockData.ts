@@ -979,6 +979,8 @@ export const MOCK_PROFESSIONAL_SKILLS: ProfessionalSkill[] = [
     whatsapp: '2348035551290',
     isVerified: true,
     yearsExperience: '12 Years Experience',
+    skillBadge: 'Top Rated Tailor',
+    skillLevel: 'Master Bespoke Artisan (Level 5)',
   },
   {
     id: 'skill-02',
@@ -998,6 +1000,8 @@ export const MOCK_PROFESSIONAL_SKILLS: ProfessionalSkill[] = [
     whatsapp: '2348029183340',
     isVerified: true,
     yearsExperience: '10 Years Experience',
+    skillBadge: 'Verified Auto Tech',
+    skillLevel: 'Master Diagnostic Tech (Level 5)',
   },
   {
     id: 'skill-03',
@@ -1017,6 +1021,8 @@ export const MOCK_PROFESSIONAL_SKILLS: ProfessionalSkill[] = [
     whatsapp: '254712345678',
     isVerified: true,
     yearsExperience: '8 Years Experience',
+    skillBadge: 'Top Rated Interior Decorator',
+    skillLevel: 'Master Interior Artisan (Level 5)',
   },
   {
     id: 'skill-04',
@@ -1036,6 +1042,8 @@ export const MOCK_PROFESSIONAL_SKILLS: ProfessionalSkill[] = [
     whatsapp: '233241112233',
     isVerified: true,
     yearsExperience: '9 Years Experience',
+    skillBadge: 'Top Rated Tech Pro',
+    skillLevel: 'Lead Software Architect (Level 5)',
   },
 ];
 

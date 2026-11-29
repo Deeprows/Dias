@@ -660,7 +660,7 @@ export default function App() {
         ) : (
           <div 
             id="ads-scroll-area"
-            className="flex-1 pb-20 relative select-none"
+            className="flex-1 pb-20 relative"
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}

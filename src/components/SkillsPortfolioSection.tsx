@@ -14,10 +14,236 @@ import {
   ExternalLink,
   Trash2,
   ChevronRight,
-  Filter
+  Filter,
+  Crown,
+  Zap
 } from 'lucide-react';
 import { ProfessionalSkill } from '../types';
 import { MOCK_PROFESSIONAL_SKILLS } from '../data/mockData';
+
+export interface SkillLevelInfo {
+  badgeTitle: string;
+  levelName: string;
+  levelNumber: number;
+  colorClass: string;
+  bgClass: string;
+  borderClass: string;
+  tagColor: string;
+  reviewSummary: string;
+}
+
+export function getSkillLevelBadge(skill: ProfessionalSkill): SkillLevelInfo {
+  if (skill.skillBadge && skill.skillLevel) {
+    return {
+      badgeTitle: skill.skillBadge,
+      levelName: skill.skillLevel,
+      levelNumber: 5,
+      colorClass: 'text-amber-900',
+      bgClass: 'bg-amber-50',
+      borderClass: 'border-amber-300',
+      tagColor: 'bg-amber-500',
+      reviewSummary: `Rated ${skill.rating}★ with ${skill.completedJobs} verified client jobs`,
+    };
+  }
+
+  const profession = (skill.profession + ' ' + skill.bio).toLowerCase();
+  const cat = skill.categoryId;
+  const rating = skill.rating;
+  const jobs = skill.completedJobs;
+
+  // Tailors & Fashion Artisans
+  if (cat === 'fashion' || profession.includes('tailor') || profession.includes('couture') || profession.includes('sew') || profession.includes('cloth') || profession.includes('agbada') || profession.includes('kente')) {
+    if (rating >= 4.9 && jobs >= 40) {
+      return {
+        badgeTitle: 'Top Rated Tailor',
+        levelName: 'Master Bespoke Artisan (Level 5)',
+        levelNumber: 5,
+        colorClass: 'text-amber-900',
+        bgClass: 'bg-gradient-to-r from-amber-50 via-orange-50 to-amber-100',
+        borderClass: 'border-amber-300',
+        tagColor: 'bg-amber-600',
+        reviewSummary: `Top 1% Tailor · Rated ${rating}★ based on ${jobs} bespoke diaspora client orders`,
+      };
+    } else if (rating >= 4.7) {
+      return {
+        badgeTitle: 'Expert Tailor',
+        levelName: 'Senior Fashion Artisan (Level 4)',
+        levelNumber: 4,
+        colorClass: 'text-purple-900',
+        bgClass: 'bg-gradient-to-r from-purple-50 to-pink-50',
+        borderClass: 'border-purple-300',
+        tagColor: 'bg-purple-600',
+        reviewSummary: `High Customer Satisfaction · Rated ${rating}★ across ${jobs} completed projects`,
+      };
+    } else {
+      return {
+        badgeTitle: 'Verified Tailor',
+        levelName: 'Skilled Artisan (Level 3)',
+        levelNumber: 3,
+        colorClass: 'text-emerald-900',
+        bgClass: 'bg-emerald-50',
+        borderClass: 'border-emerald-300',
+        tagColor: 'bg-emerald-600',
+        reviewSummary: `Verified Quality · Rated ${rating}★ across ${jobs} completed orders`,
+      };
+    }
+  }
+
+  // Auto Mechanics & Automotive Technicians
+  if (cat === 'vehicles' || profession.includes('auto') || profession.includes('diagnostics') || profession.includes('mechanic') || profession.includes('car') || profession.includes('spares') || profession.includes('motor')) {
+    if (rating >= 4.9 && jobs >= 40) {
+      return {
+        badgeTitle: 'Verified Auto Tech',
+        levelName: 'Master Diagnostic Tech (Level 5)',
+        levelNumber: 5,
+        colorClass: 'text-blue-900',
+        bgClass: 'bg-gradient-to-r from-blue-50 via-cyan-50 to-blue-100',
+        borderClass: 'border-blue-300',
+        tagColor: 'bg-blue-600',
+        reviewSummary: `Hub Certified · Rated ${rating}★ across ${jobs} tested and verified vehicles`,
+      };
+    } else if (rating >= 4.7) {
+      return {
+        badgeTitle: 'Certified Auto Specialist',
+        levelName: 'Senior Automotive Specialist (Level 4)',
+        levelNumber: 4,
+        colorClass: 'text-indigo-900',
+        bgClass: 'bg-gradient-to-r from-indigo-50 to-blue-50',
+        borderClass: 'border-indigo-300',
+        tagColor: 'bg-indigo-600',
+        reviewSummary: `Expert Rating · Rated ${rating}★ across ${jobs} diagnostic repairs`,
+      };
+    } else {
+      return {
+        badgeTitle: 'Auto Technician',
+        levelName: 'Skilled Automotive Tech (Level 3)',
+        levelNumber: 3,
+        colorClass: 'text-slate-900',
+        bgClass: 'bg-slate-100',
+        borderClass: 'border-slate-300',
+        tagColor: 'bg-slate-700',
+        reviewSummary: `Verified Specialist · Rated ${rating}★ with ${jobs} completed jobs`,
+      };
+    }
+  }
+
+  // Tech & Software
+  if (cat === 'electronics' || profession.includes('software') || profession.includes('developer') || profession.includes('tech') || profession.includes('app') || profession.includes('engineer')) {
+    if (rating >= 4.9) {
+      return {
+        badgeTitle: 'Top Rated Tech Pro',
+        levelName: 'Lead Software Architect (Level 5)',
+        levelNumber: 5,
+        colorClass: 'text-indigo-900',
+        bgClass: 'bg-gradient-to-r from-indigo-50 via-violet-50 to-purple-100',
+        borderClass: 'border-indigo-300',
+        tagColor: 'bg-indigo-600',
+        reviewSummary: `Top Engineering Reviews · Rated ${rating}★ across ${jobs} digital deployments`,
+      };
+    } else {
+      return {
+        badgeTitle: 'Verified Tech Specialist',
+        levelName: 'Senior Tech Specialist (Level 4)',
+        levelNumber: 4,
+        colorClass: 'text-violet-900',
+        bgClass: 'bg-violet-50',
+        borderClass: 'border-violet-300',
+        tagColor: 'bg-violet-600',
+        reviewSummary: `Certified Tech Review · Rated ${rating}★ across ${jobs} projects`,
+      };
+    }
+  }
+
+  // Legal & Consulting Services
+  if (cat === 'services' || profession.includes('legal') || profession.includes('consultant') || profession.includes('immigration') || profession.includes('logistics')) {
+    if (rating >= 4.9) {
+      return {
+        badgeTitle: 'Top Rated Consultant',
+        levelName: 'Senior Legal & Trade Consultant (Level 5)',
+        levelNumber: 5,
+        colorClass: 'text-emerald-950',
+        bgClass: 'bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-100',
+        borderClass: 'border-emerald-300',
+        tagColor: 'bg-emerald-700',
+        reviewSummary: `Premier Diaspora Counsel · Rated ${rating}★ across ${jobs} verified caseworks`,
+      };
+    } else {
+      return {
+        badgeTitle: 'Verified Consultant',
+        levelName: 'Accredited Specialist (Level 4)',
+        levelNumber: 4,
+        colorClass: 'text-teal-900',
+        bgClass: 'bg-teal-50',
+        borderClass: 'border-teal-300',
+        tagColor: 'bg-teal-600',
+        reviewSummary: `Verified Review · Rated ${rating}★ across ${jobs} consultations`,
+      };
+    }
+  }
+
+  // Interior & Home
+  if (cat === 'home' || profession.includes('interior') || profession.includes('furniture') || profession.includes('decor')) {
+    if (rating >= 4.8) {
+      return {
+        badgeTitle: 'Top Rated Interior Decorator',
+        levelName: 'Master Interior Artisan (Level 5)',
+        levelNumber: 5,
+        colorClass: 'text-amber-900',
+        bgClass: 'bg-gradient-to-r from-amber-50 to-orange-50',
+        borderClass: 'border-amber-300',
+        tagColor: 'bg-amber-600',
+        reviewSummary: `High Praise Decorator · Rated ${rating}★ across ${jobs} bespoke home designs`,
+      };
+    } else {
+      return {
+        badgeTitle: 'Verified Decorator',
+        levelName: 'Senior Decorator (Level 4)',
+        levelNumber: 4,
+        colorClass: 'text-slate-800',
+        bgClass: 'bg-slate-100',
+        borderClass: 'border-slate-300',
+        tagColor: 'bg-slate-700',
+        reviewSummary: `Verified Review · Rated ${rating}★ across ${jobs} spaces`,
+      };
+    }
+  }
+
+  // General Fallback
+  if (rating >= 4.9 && jobs >= 30) {
+    return {
+      badgeTitle: 'Top Rated Specialist',
+      levelName: 'Master Specialist (Level 5)',
+      levelNumber: 5,
+      colorClass: 'text-amber-900',
+      bgClass: 'bg-gradient-to-r from-amber-50 to-orange-50',
+      borderClass: 'border-amber-300',
+      tagColor: 'bg-amber-600',
+      reviewSummary: `Top Rated · Rated ${rating}★ across ${jobs} verified orders`,
+    };
+  } else if (rating >= 4.6) {
+    return {
+      badgeTitle: 'Verified Professional',
+      levelName: 'Senior Specialist (Level 4)',
+      levelNumber: 4,
+      colorClass: 'text-blue-900',
+      bgClass: 'bg-blue-50',
+      borderClass: 'border-blue-300',
+      tagColor: 'bg-blue-600',
+      reviewSummary: `Verified Rating · Rated ${rating}★ across ${jobs} completed jobs`,
+    };
+  }
+
+  return {
+    badgeTitle: 'Certified Practitioner',
+    levelName: 'Skilled Professional (Level 3)',
+    levelNumber: 3,
+    colorClass: 'text-slate-800',
+    bgClass: 'bg-slate-100',
+    borderClass: 'border-slate-200',
+    tagColor: 'bg-slate-600',
+    reviewSummary: `Verified Account · Rated ${rating}★ across ${jobs} jobs`,
+  };
+}
 
 interface SkillsPortfolioSectionProps {
   selectedCategoryId: string;
@@ -48,6 +274,8 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
       isVerified: true,
       yearsExperience: '14 Years Experience',
       linkedinUrl: 'https://linkedin.com/in/folashade-adeleke-legal',
+      skillBadge: 'Top Rated Consultant',
+      skillLevel: 'Senior Legal & Trade Consultant (Level 5)',
     },
     {
       id: 'skill-06',
@@ -65,6 +293,8 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
       isVerified: true,
       yearsExperience: '11 Years Experience',
       linkedinUrl: 'https://linkedin.com/in/tunde-bakare-motors',
+      skillBadge: 'Verified Auto Tech',
+      skillLevel: 'Master Diagnostic Tech (Level 5)',
     },
   ]);
 
@@ -108,6 +338,19 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
     e.preventDefault();
     if (!newName.trim() || !newProfession.trim()) return;
 
+    const categoryBadgeMap: Record<string, { badge: string; level: string }> = {
+      fashion: { badge: 'Top Rated Tailor', level: 'Master Bespoke Artisan (Level 5)' },
+      vehicles: { badge: 'Verified Auto Tech', level: 'Master Diagnostic Tech (Level 5)' },
+      electronics: { badge: 'Top Rated Tech Pro', level: 'Lead Software Architect (Level 5)' },
+      home: { badge: 'Top Rated Interior Decorator', level: 'Master Interior Artisan (Level 5)' },
+      services: { badge: 'Top Rated Consultant', level: 'Senior Legal & Trade Consultant (Level 5)' },
+    };
+
+    const assignedBadge = categoryBadgeMap[newCategory] || {
+      badge: 'Verified Professional',
+      level: 'Senior Specialist (Level 4)',
+    };
+
     const newSkillEntry: ProfessionalSkill = {
       id: 'skill-' + Date.now(),
       name: newName.trim(),
@@ -124,6 +367,8 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
       isVerified: true,
       yearsExperience: '5+ Years Experience',
       linkedinUrl: newLinkedin.trim() || undefined,
+      skillBadge: assignedBadge.badge,
+      skillLevel: assignedBadge.level,
     };
 
     setSkillsList(prev => [newSkillEntry, ...prev]);
@@ -203,77 +448,95 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
       {!isSkillsCategoryActive ? (
         <div className="space-y-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            {filteredSkills.slice(0, 3).map((skill, index) => (
-              <div 
-                key={skill.id}
-                onClick={() => setSelectedProfile(skill)}
-                className="bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all p-4 space-y-3 flex flex-col justify-between cursor-pointer relative"
-              >
-                {isAdmin && (
-                  <button
-                    onClick={(e) => handleDeletePost(skill.id, e)}
-                    className="absolute top-3 right-3 p-1.5 bg-red-100 hover:bg-red-200 text-red-600 rounded-lg cursor-pointer transition-colors z-20"
-                    title="Admin: Remove Post"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
+            {filteredSkills.slice(0, 3).map((skill, index) => {
+              const skillBadgeInfo = getSkillLevelBadge(skill);
+              return (
+                <div 
+                  key={skill.id}
+                  onClick={() => setSelectedProfile(skill)}
+                  className="bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all p-4 space-y-3 flex flex-col justify-between cursor-pointer relative"
+                >
+                  {isAdmin && (
+                    <button
+                      onClick={(e) => handleDeletePost(skill.id, e)}
+                      className="absolute top-3 right-3 p-1.5 bg-red-100 hover:bg-red-200 text-red-600 rounded-lg cursor-pointer transition-colors z-20"
+                      title="Admin: Remove Post"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
 
-                <div className="space-y-2.5">
-                  <div className="flex items-center gap-3">
-                    <img
-                      src={skill.avatar}
-                      alt={skill.name}
-                      className="w-12 h-12 rounded-full object-cover border-2 border-[#FF6600] shadow-xs shrink-0"
-                    />
-                    <div className="min-w-0 pr-6">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <h4 className="text-xs font-bold text-slate-900 truncate hover:text-[#FF6600] transition-colors">
-                          {skill.name}
-                        </h4>
-                        {skill.isVerified && (
-                          <span className="inline-flex items-center gap-0.5 bg-emerald-50 text-emerald-800 text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-emerald-300 shadow-2xs shrink-0">
-                            <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                            <span>Verified Professional</span>
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={skill.avatar}
+                        alt={skill.name}
+                        className="w-12 h-12 rounded-full object-cover border-2 border-[#FF6600] shadow-xs shrink-0"
+                      />
+                      <div className="min-w-0 pr-6 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h4 className="text-xs font-bold text-slate-900 truncate hover:text-[#FF6600] transition-colors">
+                            {skill.name}
+                          </h4>
+                          {skill.isVerified && (
+                            <span className="inline-flex items-center gap-0.5 bg-emerald-50 text-emerald-800 text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-emerald-300 shadow-2xs shrink-0">
+                              <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                              <span>Verified</span>
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Dynamic Skill Level Indicator Badge */}
+                        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                          <span className={`inline-flex items-center gap-1 text-[9px] font-extrabold px-2 py-0.5 rounded-full border shadow-2xs ${skillBadgeInfo.bgClass} ${skillBadgeInfo.colorClass} ${skillBadgeInfo.borderClass}`}>
+                            <Award className="w-2.5 h-2.5 shrink-0" />
+                            <span>{skillBadgeInfo.badgeTitle}</span>
                           </span>
-                        )}
+                          <span className="text-[9px] font-semibold text-slate-500">
+                            {skillBadgeInfo.levelName.split('(')[0].trim()}
+                          </span>
+                        </div>
+
+                        <p className="text-[11px] font-bold text-[#0A3D2E] truncate mt-0.5">{skill.profession}</p>
+                        <span className="text-[10px] text-slate-500">{skill.location.city} ({skill.location.flag})</span>
                       </div>
-                      <p className="text-[11px] font-bold text-[#0A3D2E] truncate">{skill.profession}</p>
-                      <span className="text-[10px] text-slate-500">{skill.location.city} ({skill.location.flag})</span>
+                    </div>
+
+                    <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                      {skill.bio}
+                    </p>
+
+                    <div className="aspect-video rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
+                      <img src={skill.portfolioImages[0]} alt="Portfolio" className="w-full h-full object-cover" />
                     </div>
                   </div>
 
-                  <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
-                    {skill.bio}
-                  </p>
-
-                  <div className="aspect-video rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
-                    <img src={skill.portfolioImages[0]} alt="Portfolio" className="w-full h-full object-cover" />
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                    <div className="flex items-center gap-1">
+                      <span className="text-amber-500 font-bold flex items-center gap-1">
+                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" /> {skill.rating}
+                      </span>
+                      <span className="text-slate-400 text-[11px]">({skill.completedJobs} reviews)</span>
+                    </div>
+                    <span className="text-[#FF6600] font-bold">View Profile →</span>
                   </div>
-                </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-                  <span className="text-amber-500 font-bold flex items-center gap-1">
-                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" /> {skill.rating} ({skill.completedJobs} jobs)
-                  </span>
-                  <span className="text-[#FF6600] font-bold">View Profile →</span>
+                  {/* Footer on 3rd post or section footer: View More */}
+                  {index === 2 && (
+                    <div 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsFullPageOpen(true);
+                      }}
+                      className="col-span-full mt-2 p-3 bg-orange-50 hover:bg-orange-100 text-[#FF6600] font-extrabold rounded-xl border border-orange-200 text-center cursor-pointer transition-colors flex items-center justify-center gap-1.5 shadow-xs"
+                    >
+                      <span>View More Skills & Portfolios Directory</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </div>
+                  )}
                 </div>
-
-                {/* Footer on 3rd post or section footer: View More */}
-                {index === 2 && (
-                  <div 
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsFullPageOpen(true);
-                    }}
-                    className="col-span-full mt-2 p-3 bg-orange-50 hover:bg-orange-100 text-[#FF6600] font-extrabold rounded-xl border border-orange-200 text-center cursor-pointer transition-colors flex items-center justify-center gap-1.5 shadow-xs"
-                  >
-                    <span>View More Skills & Portfolios Directory</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </div>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {filteredSkills.length < 3 && (
@@ -331,67 +594,85 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
 
           {/* Grid of 10 items per page */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
-            {paginatedSkills.map((skill) => (
-              <div 
-                key={skill.id}
-                onClick={() => setSelectedProfile(skill)}
-                className="bg-slate-50/80 rounded-2xl border border-slate-200 p-4 space-y-3 flex flex-col justify-between hover:border-orange-300 transition-all cursor-pointer relative"
-              >
-                {isAdmin && (
-                  <button
-                    onClick={(e) => handleDeletePost(skill.id, e)}
-                    className="absolute top-3 right-3 p-1.5 bg-red-100 hover:bg-red-200 text-red-600 rounded-lg cursor-pointer transition-colors z-20"
-                    title="Admin: Remove Post"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
+            {paginatedSkills.map((skill) => {
+              const skillBadgeInfo = getSkillLevelBadge(skill);
+              return (
+                <div 
+                  key={skill.id}
+                  onClick={() => setSelectedProfile(skill)}
+                  className="bg-slate-50/80 rounded-2xl border border-slate-200 p-4 space-y-3 flex flex-col justify-between hover:border-orange-300 transition-all cursor-pointer relative"
+                >
+                  {isAdmin && (
+                    <button
+                      onClick={(e) => handleDeletePost(skill.id, e)}
+                      className="absolute top-3 right-3 p-1.5 bg-red-100 hover:bg-red-200 text-red-600 rounded-lg cursor-pointer transition-colors z-20"
+                      title="Admin: Remove Post"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
 
-                <div className="space-y-2.5">
-                  <div className="flex items-center gap-3">
-                    <img
-                      src={skill.avatar}
-                      alt={skill.name}
-                      className="w-12 h-12 rounded-full object-cover border-2 border-[#FF6600] shadow-xs shrink-0"
-                    />
-                    <div className="min-w-0 pr-6">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <h4 className="text-xs font-bold text-slate-900 truncate hover:text-[#FF6600] transition-colors">
-                          {skill.name}
-                        </h4>
-                        {skill.isVerified && (
-                          <span className="inline-flex items-center gap-0.5 bg-emerald-50 text-emerald-800 text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-emerald-300 shadow-2xs shrink-0">
-                            <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                            <span>Verified Professional</span>
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={skill.avatar}
+                        alt={skill.name}
+                        className="w-12 h-12 rounded-full object-cover border-2 border-[#FF6600] shadow-xs shrink-0"
+                      />
+                      <div className="min-w-0 pr-6 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h4 className="text-xs font-bold text-slate-900 truncate hover:text-[#FF6600] transition-colors">
+                            {skill.name}
+                          </h4>
+                          {skill.isVerified && (
+                            <span className="inline-flex items-center gap-0.5 bg-emerald-50 text-emerald-800 text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-emerald-300 shadow-2xs shrink-0">
+                              <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                              <span>Verified</span>
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Dynamic Skill Level Indicator Badge */}
+                        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                          <span className={`inline-flex items-center gap-1 text-[9px] font-extrabold px-2 py-0.5 rounded-full border shadow-2xs ${skillBadgeInfo.bgClass} ${skillBadgeInfo.colorClass} ${skillBadgeInfo.borderClass}`}>
+                            <Award className="w-2.5 h-2.5 shrink-0" />
+                            <span>{skillBadgeInfo.badgeTitle}</span>
                           </span>
-                        )}
+                          <span className="text-[9px] font-semibold text-slate-500">
+                            {skillBadgeInfo.levelName}
+                          </span>
+                        </div>
+
+                        <p className="text-[11px] font-bold text-[#0A3D2E] truncate mt-0.5">{skill.profession}</p>
+                        <span className="text-[10px] text-slate-500">{skill.location.city}, {skill.location.country} ({skill.location.flag})</span>
                       </div>
-                      <p className="text-[11px] font-bold text-[#0A3D2E] truncate">{skill.profession}</p>
-                      <span className="text-[10px] text-slate-500">{skill.location.city}, {skill.location.country} ({skill.location.flag})</span>
+                    </div>
+
+                    <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                      {skill.bio}
+                    </p>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      {skill.portfolioImages.map((imgUrl, i) => (
+                        <div key={i} className="aspect-4/3 rounded-xl overflow-hidden bg-white border border-slate-200">
+                          <img src={imgUrl} alt="Portfolio work" className="w-full h-full object-cover" />
+                        </div>
+                      ))}
                     </div>
                   </div>
 
-                  <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
-                    {skill.bio}
-                  </p>
-
-                  <div className="grid grid-cols-3 gap-2">
-                    {skill.portfolioImages.map((imgUrl, i) => (
-                      <div key={i} className="aspect-4/3 rounded-xl overflow-hidden bg-white border border-slate-200">
-                        <img src={imgUrl} alt="Portfolio work" className="w-full h-full object-cover" />
-                      </div>
-                    ))}
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-200/80 text-xs">
+                    <div className="flex items-center gap-1">
+                      <span className="text-amber-500 font-bold flex items-center gap-1">
+                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" /> {skill.rating}
+                      </span>
+                      <span className="text-slate-400 text-[11px]">({skill.completedJobs} client reviews)</span>
+                    </div>
+                    <span className="text-[#FF6600] font-bold">View Full Profile →</span>
                   </div>
                 </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-slate-200/80 text-xs">
-                  <span className="text-amber-500 font-bold flex items-center gap-1">
-                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" /> {skill.rating} ({skill.completedJobs} jobs)
-                  </span>
-                  <span className="text-[#FF6600] font-bold">View Full Profile →</span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Pagination Controls (10 posts per page) */}
@@ -439,38 +720,87 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto space-y-4 text-xs">
-              <div className="flex items-center gap-4">
-                <img
-                  src={selectedProfile.avatar}
-                  alt={selectedProfile.name}
-                  className="w-16 h-16 rounded-full object-cover border-2 border-[#FF6600] shadow-sm"
-                />
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-sm font-bold text-slate-900">
-                      {selectedProfile.name}
-                    </h3>
-                    {selectedProfile.isVerified && (
-                      <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-300 shadow-2xs">
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                        <span>Verified Professional</span>
+            {(() => {
+              const modalBadge = getSkillLevelBadge(selectedProfile);
+              return (
+                <div className="p-5 overflow-y-auto space-y-4 text-xs">
+                  <div className="flex items-center gap-4">
+                    <img
+                      src={selectedProfile.avatar}
+                      alt={selectedProfile.name}
+                      className="w-16 h-16 rounded-full object-cover border-2 border-[#FF6600] shadow-sm shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-sm font-bold text-slate-900">
+                          {selectedProfile.name}
+                        </h3>
+                        {selectedProfile.isVerified && (
+                          <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-300 shadow-2xs">
+                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+                            <span>Verified Professional</span>
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Prominent Dynamic Skill Level Badge */}
+                      <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                        <span className={`inline-flex items-center gap-1.5 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border shadow-2xs ${modalBadge.bgClass} ${modalBadge.colorClass} ${modalBadge.borderClass}`}>
+                          <Award className="w-3.5 h-3.5 shrink-0" />
+                          <span>{modalBadge.badgeTitle}</span>
+                        </span>
+                        <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                          {modalBadge.levelName}
+                        </span>
+                      </div>
+
+                      <p className="text-xs font-extrabold text-[#0A3D2E] mt-1">{selectedProfile.profession}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {selectedProfile.location.city}, {selectedProfile.location.country} ({selectedProfile.location.flag}) · {selectedProfile.yearsExperience}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Dedicated Skill Level & Review Accreditation Card */}
+                  <div className={`p-3.5 rounded-xl border ${modalBadge.borderClass} ${modalBadge.bgClass} space-y-2.5 shadow-2xs`}>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5">
+                        <Crown className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span className="font-extrabold text-slate-900 text-xs">Skill Level Accreditation: {modalBadge.badgeTitle}</span>
+                      </div>
+                      <span className="text-[10px] font-extrabold px-2 py-0.5 bg-white/90 rounded-full border border-slate-200 text-slate-700 shadow-2xs">
+                        Lvl {modalBadge.levelNumber} Verified
                       </span>
-                    )}
+                    </div>
+
+                    <p className="text-[11px] text-slate-700 leading-snug font-medium">
+                      {modalBadge.reviewSummary}
+                    </p>
+
+                    {/* Review stats breakdown */}
+                    <div className="grid grid-cols-3 gap-2 pt-1">
+                      <div className="bg-white/90 p-2 rounded-lg border border-slate-200/90 text-center shadow-2xs">
+                        <div className="text-[10px] text-slate-500 font-bold">Client Reviews</div>
+                        <div className="text-xs font-black text-amber-600 flex items-center justify-center gap-0.5 mt-0.5">
+                          <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                          <span>{selectedProfile.rating} / 5.0</span>
+                        </div>
+                      </div>
+                      <div className="bg-white/90 p-2 rounded-lg border border-slate-200/90 text-center shadow-2xs">
+                        <div className="text-[10px] text-slate-500 font-bold">Completed Jobs</div>
+                        <div className="text-xs font-black text-slate-900 mt-0.5">
+                          {selectedProfile.completedJobs}+ orders
+                        </div>
+                      </div>
+                      <div className="bg-white/90 p-2 rounded-lg border border-slate-200/90 text-center shadow-2xs">
+                        <div className="text-[10px] text-slate-500 font-bold">Trust Rating</div>
+                        <div className="text-xs font-black text-emerald-700 mt-0.5 flex items-center justify-center gap-0.5">
+                          <Zap className="w-3 h-3 fill-emerald-600 text-emerald-600" />
+                          <span>Top 1% Tier</span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <p className="text-xs font-extrabold text-[#0A3D2E] mt-0.5">{selectedProfile.profession}</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    {selectedProfile.location.city}, {selectedProfile.location.country} ({selectedProfile.location.flag}) · {selectedProfile.yearsExperience}
-                  </p>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <span className="flex items-center text-amber-500 font-bold">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 mr-1" />
-                      {selectedProfile.rating}
-                    </span>
-                    <span className="text-slate-400">({selectedProfile.completedJobs} verified jobs completed)</span>
-                  </div>
-                </div>
-              </div>
 
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
                 <h4 className="font-bold text-slate-900">About the Professional</h4>
@@ -522,6 +852,8 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
                 </a>
               </div>
             </div>
+          );
+        })()}
           </div>
         </div>
       )}

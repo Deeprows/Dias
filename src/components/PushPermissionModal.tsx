@@ -15,9 +15,12 @@ export const PushPermissionModal: React.FC<PushPermissionModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
+    <div 
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in cursor-pointer"
+      onClick={onDismiss}
+    >
       <div 
-        className="w-full max-w-sm bg-slate-900 text-white rounded-3xl p-6 shadow-2xl border border-orange-500/40 space-y-5 text-center relative overflow-hidden"
+        className="w-full max-w-sm bg-slate-900 text-white rounded-3xl p-6 shadow-2xl border border-orange-500/40 space-y-5 text-center relative overflow-hidden cursor-default"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="absolute -top-10 -right-10 w-32 h-32 bg-[#FF6600]/20 rounded-full blur-2xl pointer-events-none" />
