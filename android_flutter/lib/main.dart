@@ -40,6 +40,109 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   String _selectedCategory = 'All';
   RangeValues _priceRange = const RangeValues(0, 70000000);
   bool _showPriceFilter = false;
+  final Set<String> _savedProductIds = <String>{};
+
+  List<Map<String, dynamic>> get _visibleProducts {
+    return _products.where((item) {
+      final query = _searchQuery.trim().toLowerCase();
+      final matchesSearch = query.isEmpty ||
+          (item['title'] as String).toLowerCase().contains(query) ||
+          (item['seller'] as String).toLowerCase().contains(query);
+      final matchesCategory = _selectedCategory == 'All' ||
+          _selectedCategory == 'Trending' ||
+          _categoryMatchesProduct(_selectedCategory, item);
+      final rawPrice = (item['price'] as String).replaceAll(RegExp(r'[^0-9]'), '');
+      final price = double.tryParse(rawPrice) ?? 0;
+      return matchesSearch && matchesCategory &&
+          price >= _priceRange.start && price <= _priceRange.end;
+    }).toList();
+  }
+
+  bool _categoryMatchesProduct(String category, Map<String, dynamic> item) {
+    final title = (item['title'] as String).toLowerCase();
+    if (category == 'Vehicles') return title.contains('car') || title.contains('benz') || title.contains('peugeot') || title.contains('toyota') || title.contains('hyundai');
+    return false;
+  }
+
+  void _selectCategory(String name) {
+    if (name == 'Post ad') {
+      _showPostAdDialog();
+      return;
+    }
+    setState(() {
+      _currentIndex = 0;
+      _selectedCategory = name == 'Trending' ? 'Trending' : name;
+    });
+  }
+
+  void _toggleSaved(String id) {
+    setState(() {
+      if (_savedProductIds.contains(id)) {
+        _savedProductIds.remove(id);
+      } else {
+        _savedProductIds.add(id);
+      }
+    });
+  }
+
+  void _showPostAdDialog() {
+    final titleController = TextEditingController();
+    final priceController = TextEditingController();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Post an Ad'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: titleController, decoration: const InputDecoration(labelText: 'Product title')),
+            TextField(controller: priceController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Price (₦)')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              final title = titleController.text.trim();
+              final price = double.tryParse(priceController.text.trim());
+              if (title.isEmpty || price == null || price <= 0) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a product title and a valid price.')));
+                return;
+              }
+              setState(() {
+                _products.insert(0, {
+                  'id': 'user-\u0024{DateTime.now().millisecondsSinceEpoch}',
+                  'title': title,
+                  'price': '₦ \u0024{price.toStringAsFixed(0)}',
+                  'negotiable': true,
+                  'condition': 'New',
+                  'location': _selectedCity,
+                  'sellerTenure': 'NEW SELLER',
+                  'seller': 'My Store',
+                  'phone': '',
+                  'badge': 'verified',
+                  'imageUrl': 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600',
+                  'specs': <String, String>{},
+                });
+                _selectedCategory = 'All';
+                _currentIndex = 0;
+              });
+              Navigator.pop(dialogContext);
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your ad has been added.')));
+            },
+            child: const Text('Publish Ad'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showInfo(String title, String message) {
+    showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(title), content: Text(message),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+    ));
+  }
 
   final List<Map<String, dynamic>> _categories = [
     {'name': 'Post ad', 'icon': Icons.add_circle, 'color': Color(0xFFFDBA74)},
@@ -266,13 +369,13 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        _buildQuickChip('🔍 Niche Intelligence'),
+                        _buildQuickChip('🔍 Niche Intelligence', () => _selectCategory('Trending')),
                         const SizedBox(width: 6),
-                        _buildQuickChip('💸 How to sell'),
+                        _buildQuickChip('💸 How to sell', () => _showInfo('How to sell', 'Tap SELL or Post ad, enter your product title and price, then publish your listing.')),
                         const SizedBox(width: 6),
-                        _buildQuickChip('💻 Apply for job'),
+                        _buildQuickChip('💻 Apply for job', () => _selectCategory('Services')),
                         const SizedBox(width: 6),
-                        _buildQuickChip('🧺 How to buy'),
+                        _buildQuickChip('🧺 How to buy', () => _showInfo('How to buy', 'Search for an item, open its listing, and contact the seller to arrange payment and delivery.')),
                       ],
                     ),
                   ),
@@ -290,7 +393,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (idx) {
-          setState(() => _currentIndex = idx);
+          if (idx == 2) {
+            _showPostAdDialog();
+          } else {
+            setState(() => _currentIndex = idx);
+          }
         },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
@@ -306,8 +413,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     );
   }
 
-  Widget _buildQuickChip(String label) {
-    return Container(
+  Widget _buildQuickChip(String label, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: const Color(0xFFEDF0F5),
@@ -316,6 +426,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       child: Text(
         label,
         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black87),
+      ),
       ),
     );
   }
@@ -357,6 +468,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   }
 
   Widget _buildBody() {
+    if (_currentIndex != 0) return _buildNavigationBody();
     return RefreshIndicator(
       color: const Color(0xFF00B53F),
       onRefresh: _simulateRefresh,
@@ -379,7 +491,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             itemCount: _categories.length,
             itemBuilder: (context, index) {
               final cat = _categories[index];
-              return Column(
+              return InkWell(
+                onTap: () => _selectCategory(cat['name'] as String),
+                borderRadius: BorderRadius.circular(16),
+                child: Column(
                 children: [
                   Container(
                     height: 52,
@@ -399,11 +514,16 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
                   ),
                 ],
-              );
+              ));
             },
           ),
         ),
 
+        if (_selectedCategory != 'All' || _searchQuery.isNotEmpty)
+          Padding(padding: const EdgeInsets.fromLTRB(14, 8, 14, 0), child: Row(children: [
+            Expanded(child: Text(_searchQuery.isNotEmpty ? 'Search: $_searchQuery' : 'Category: $_selectedCategory', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+            TextButton(onPressed: () => setState(() { _selectedCategory = 'All'; _searchQuery = ''; }), child: const Text('Clear')),
+          ])),
         // Section Title: Trending ads & Price Filter
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -500,9 +620,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               mainAxisSpacing: 8,
               childAspectRatio: 0.72,
             ),
-            itemCount: _products.length,
+            itemCount: _visibleProducts.length,
             itemBuilder: (context, index) {
-              final item = _products[index];
+              final item = _visibleProducts[index];
               return _buildProductCard(item);
             },
           ),
@@ -511,6 +631,47 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     ),
   );
 }
+
+  Widget _buildNavigationBody() {
+    if (_currentIndex == 1) {
+      final saved = _products.where((p) => _savedProductIds.contains(p['id'])).toList();
+      return _simpleListingPage('Saved items', saved, emptyMessage: 'No saved items yet. Tap the bookmark on any product to save it.');
+    }
+    if (_currentIndex == 3) {
+      return ListView(padding: const EdgeInsets.all(16), children: [
+        const Text('Messages', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 12),
+        Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.store)), title: const Text('Seller conversations'), subtitle: const Text('Your conversations with sellers will appear here.'), onTap: () => _showInfo('Messages', 'Messaging will be available when a seller conversation is started from a product listing.'))),
+      ]);
+    }
+    if (_currentIndex == 4) {
+      return ListView(padding: const EdgeInsets.all(16), children: [
+        const Text('Profile', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 12),
+        const Card(child: ListTile(leading: CircleAvatar(child: Icon(Icons.person)), title: Text('Diaspora Mall account'), subtitle: Text('Manage your seller and buyer activity.'))),
+        Card(child: ListTile(leading: const Icon(Icons.add_box_outlined), title: const Text('My listings'), onTap: () => setState(() => _currentIndex = 0))),
+        Card(child: ListTile(leading: const Icon(Icons.bookmark_outline), title: const Text('Saved items'), onTap: () => setState(() => _currentIndex = 1))),
+        Card(child: ListTile(leading: const Icon(Icons.location_on_outlined), title: const Text('Marketplace location'), subtitle: Text(_selectedCity), onTap: _showLocationPicker)),
+        Card(child: ListTile(leading: const Icon(Icons.help_outline), title: const Text('Help & support'), onTap: () => _showInfo('Help & support', 'Contact Diaspora Mall support for assistance.'))),
+      ]);
+    }
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      const Text('Sell on Diaspora Mall', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      const Text('Create a listing and reach buyers across the diaspora.'),
+      const SizedBox(height: 16),
+      FilledButton.icon(onPressed: _showPostAdDialog, icon: const Icon(Icons.add), label: const Text('Post an Ad')),
+    ]);
+  }
+
+  Widget _simpleListingPage(String title, List<Map<String, dynamic>> items, {required String emptyMessage}) {
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 12),
+      if (items.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 48), child: Center(child: Text(emptyMessage, textAlign: TextAlign.center)))
+      else GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 8, mainAxisSpacing: 8, childAspectRatio: 0.72), itemCount: items.length, itemBuilder: (context, index) => _buildProductCard(items[index])),
+    ]);
+  }
 
   Widget _buildProductCard(Map<String, dynamic> item) {
     return GestureDetector(
@@ -535,6 +696,21 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   height: 120,
                   width: double.infinity,
                   fit: BoxFit.cover,
+                ),
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: Material(
+                    color: Colors.white.withOpacity(0.95),
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 18,
+                      onPressed: () => _toggleSaved(item['id'] as String),
+                      icon: Icon(_savedProductIds.contains(item['id']) ? Icons.bookmark : Icons.bookmark_border,
+                          color: const Color(0xFF00B53F)),
+                    ),
+                  ),
                 ),
                 Positioned(
                   top: 6,
