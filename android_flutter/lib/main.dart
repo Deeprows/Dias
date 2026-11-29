@@ -111,9 +111,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               }
               setState(() {
                 _products.insert(0, {
-                  'id': 'user-\u0024{DateTime.now().millisecondsSinceEpoch}',
+                  'id': 'user-${DateTime.now().millisecondsSinceEpoch}',
                   'title': title,
-                  'price': '₦ \u0024{price.toStringAsFixed(0)}',
+                  'price': '₦ ${price.toStringAsFixed(0)}',
                   'negotiable': true,
                   'condition': 'New',
                   'location': _selectedCity,
