@@ -1,4 +1,4 @@
-name: Diaspora Mall - Android Flutter Build & GitHub Release
+name: Diaspora Mall - Single Android APK Build & GitHub Release
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
 
 jobs:
   build-android:
-    name: Build Android APK & App Bundle
+    name: Build One Universal Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -69,24 +69,14 @@ jobs:
 
       - name: Build Android Release APK
         working-directory: ./android_flutter
-        run: flutter build apk --release --split-per-abi
+        run: flutter build apk --release
 
-      - name: Build Android App Bundle (AAB for Google Play Store)
-        working-directory: ./android_flutter
-        run: flutter build appbundle --release
-
-      - name: Upload Universal & Split APKs as Artifacts
+      - name: Upload Single Universal APK as Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: diaspora-mall-android-apks
-          path: ./android_flutter/build/app/outputs/flutter-apk/*.apk
-          retention-days: 30
-
-      - name: Upload Android App Bundle (AAB) as Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: diaspora-mall-playstore-aab
-          path: ./android_flutter/build/app/outputs/bundle/release/*.aab
+          name: diaspora-mall-android
+          path: ./android_flutter/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
           retention-days: 30
 
       - name: Create GitHub Release (On Version Tag)
@@ -95,7 +85,6 @@ jobs:
         with:
           files: |
             ./android_flutter/build/app/outputs/flutter-apk/app-release.apk
-            ./android_flutter/build/app/outputs/bundle/release/app-release.aab
           draft: false
           prerelease: false
           generate_release_notes: true
