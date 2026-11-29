@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 void main() {
   runApp(const DiasporaMallApp());
@@ -15,11 +16,16 @@ class DiasporaMallApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF00B53F),
-          primary: const Color(0xFF00B53F),
+          seedColor: const Color(0xFFFF6600),
+          primary: const Color(0xFFFF6600),
           surface: const Color(0xFFFAF8F5),
         ),
         scaffoldBackgroundColor: const Color(0xFFFAF8F5),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFFFF6600),
+          foregroundColor: Colors.white,
+          elevation: 0,
+        ),
       ),
       home: const MainHomeScreen(),
     );
@@ -35,148 +41,61 @@ class MainHomeScreen extends StatefulWidget {
 
 class _MainHomeScreenState extends State<MainHomeScreen> {
   int _currentIndex = 0;
-  String _selectedCity = 'All Nigeria';
+  String _selectedCity = 'Lagos 🇳🇬';
   String _searchQuery = '';
   String _selectedCategory = 'All';
   RangeValues _priceRange = const RangeValues(0, 70000000);
   bool _showPriceFilter = false;
-  final Set<String> _savedProductIds = <String>{};
+  final Set<String> _savedProductIds = {'1', '3'};
+  bool _isAdmin = true;
 
-  List<Map<String, dynamic>> get _visibleProducts {
-    return _products.where((item) {
-      final query = _searchQuery.trim().toLowerCase();
-      final matchesSearch = query.isEmpty ||
-          (item['title'] as String).toLowerCase().contains(query) ||
-          (item['seller'] as String).toLowerCase().contains(query);
-      final matchesCategory = _selectedCategory == 'All' ||
-          _selectedCategory == 'Trending' ||
-          _categoryMatchesProduct(_selectedCategory, item);
-      final rawPrice = (item['price'] as String).replaceAll(RegExp(r'[^0-9]'), '');
-      final price = double.tryParse(rawPrice) ?? 0;
-      return matchesSearch && matchesCategory &&
-          price >= _priceRange.start && price <= _priceRange.end;
-    }).toList();
-  }
+  // Skills & Portfolios state
+  bool _isFullSkillsPageOpen = false;
+  String _skillsCategoryFilter = 'all';
+  int _skillsCurrentPage = 1;
 
-  bool _categoryMatchesProduct(String category, Map<String, dynamic> item) {
-    final title = (item['title'] as String).toLowerCase();
-    if (category == 'Vehicles') return title.contains('car') || title.contains('benz') || title.contains('peugeot') || title.contains('toyota') || title.contains('hyundai');
-    return false;
-  }
-
-  void _selectCategory(String name) {
-    if (name == 'Post ad') {
-      _showPostAdDialog();
-      return;
-    }
-    setState(() {
-      _currentIndex = 0;
-      _selectedCategory = name == 'Trending' ? 'Trending' : name;
-    });
-  }
-
-  void _toggleSaved(String id) {
-    setState(() {
-      if (_savedProductIds.contains(id)) {
-        _savedProductIds.remove(id);
-      } else {
-        _savedProductIds.add(id);
-      }
-    });
-  }
-
-  void _showPostAdDialog() {
-    final titleController = TextEditingController();
-    final priceController = TextEditingController();
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Post an Ad'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: titleController, decoration: const InputDecoration(labelText: 'Product title')),
-            TextField(controller: priceController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Price (₦)')),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () {
-              final title = titleController.text.trim();
-              final price = double.tryParse(priceController.text.trim());
-              if (title.isEmpty || price == null || price <= 0) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a product title and a valid price.')));
-                return;
-              }
-              setState(() {
-                _products.insert(0, {
-                  'id': 'user-${DateTime.now().millisecondsSinceEpoch}',
-                  'title': title,
-                  'price': '₦ ${price.toStringAsFixed(0)}',
-                  'negotiable': true,
-                  'condition': 'New',
-                  'location': _selectedCity,
-                  'sellerTenure': 'NEW SELLER',
-                  'seller': 'My Store',
-                  'phone': '',
-                  'badge': 'verified',
-                  'imageUrl': 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600',
-                  'specs': <String, String>{},
-                });
-                _selectedCategory = 'All';
-                _currentIndex = 0;
-              });
-              Navigator.pop(dialogContext);
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your ad has been added.')));
-            },
-            child: const Text('Publish Ad'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showInfo(String title, String message) {
-    showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-      title: Text(title), content: Text(message),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
-    ));
-  }
+  // Seller Subscription Plan state
+  String _currentPlanName = 'Starter Seller';
+  int _listingLimit = 20;
+  int _boostsRemaining = 2;
 
   final List<Map<String, dynamic>> _categories = [
-    {'name': 'Post ad', 'icon': Icons.add_circle, 'color': Color(0xFFFDBA74)},
-    {'name': 'Trending', 'icon': Icons.local_fire_department, 'color': Colors.orange},
-    {'name': 'Vehicles', 'icon': Icons.directions_car, 'color': Colors.blue},
-    {'name': 'Property', 'icon': Icons.home, 'color': Colors.amber},
-    {'name': 'Phones & Tablets', 'icon': Icons.smartphone, 'color': Colors.indigo},
-    {'name': 'Electronics', 'icon': Icons.laptop, 'color': Colors.lightBlue},
-    {'name': 'Home, Furniture &', 'icon': Icons.chair, 'color': Colors.teal},
-    {'name': 'Fashion', 'icon': Icons.checkroom, 'color': Colors.pink},
-    {'name': 'Beauty & Personal', 'icon': Icons.auto_awesome, 'color': Colors.purple},
-    {'name': 'Services', 'icon': Icons.build, 'color': Colors.blueGrey},
-    {'name': 'Repair & Construction', 'icon': Icons.construction, 'color': Colors.amber},
-    {'name': 'Commercial Equip', 'icon': Icons.precision_manufacturing, 'color': Colors.grey},
-    {'name': 'Leisure & Activities', 'icon': Icons.fitness_center, 'color': Colors.green},
-    {'name': 'Babies & Kids', 'icon': Icons.child_care, 'color': Colors.orangeAccent},
-    {'name': 'Food & Agriculture', 'icon': Icons.shopping_basket, 'color': Colors.lightGreen},
-    {'name': 'Animals & Pets', 'icon': Icons.pets, 'color': Colors.brown},
+    {'id': 'post-ad', 'name': 'Post ad', 'icon': Icons.add_circle, 'color': Color(0xFFFF6600)},
+    {'id': 'trending', 'name': 'Trending', 'icon': Icons.local_fire_department, 'color': Colors.orange},
+    {'id': 'skills-portfolios', 'name': 'Skills & Portfolios', 'icon': Icons.stars, 'color': Color(0xFFD4AF37)},
+    {'id': 'vehicles', 'name': 'Vehicles', 'icon': Icons.directions_car, 'color': Colors.blue},
+    {'id': 'fashion', 'name': 'Fashion', 'icon': Icons.checkroom, 'color': Colors.pink},
+    {'id': 'phones', 'name': 'Phones & Tablets', 'icon': Icons.smartphone, 'color': Colors.indigo},
+    {'id': 'electronics', 'name': 'Electronics', 'icon': Icons.laptop, 'color': Colors.lightBlue},
+    {'id': 'home', 'name': 'Home & Furniture', 'icon': Icons.chair, 'color': Colors.teal},
+    {'id': 'property', 'name': 'Property', 'icon': Icons.home, 'color': Colors.amber},
+    {'id': 'services', 'name': 'Legal & Services', 'icon': Icons.business_center, 'color': Colors.blueGrey},
+    {'id': 'repair', 'name': 'Repair & Construction', 'icon': Icons.construction, 'color': Colors.deepOrange},
+    {'id': 'agriculture', 'name': 'Food & Agriculture', 'icon': Icons.shopping_basket, 'color': Colors.lightGreen},
   ];
 
   final List<Map<String, dynamic>> _products = [
     {
       'id': '1',
-      'title': 'Mercedes-Benz G-Class 2014 Gray',
+      'title': 'Mercedes-Benz G-Class 2014 Gray (Inspection Verified)',
       'price': '₦ 60,000,000',
+      'priceValue': 60000000,
       'negotiable': true,
       'marketPrice': '₦ 75.69 M ~ 85.6 M',
       'condition': 'Foreign Used',
-      'location': 'Lagos, Ikeja',
-      'sellerTenure': '5+ YEARS ON JIJI',
+      'location': 'Lagos Mainland Hub 🇳🇬',
+      'category': 'vehicles',
+      'sellerTenure': '5+ YEARS ON DIASPORA MALL',
       'seller': 'Solam Energy & Auto',
-      'phone': '0802 334 5590',
+      'phone': '+234 802 334 5590',
+      'whatsapp': '2348023345590',
       'badge': 'crown',
+      'isPromoted': true,
+      'promoType': 'Homepage Showcase',
+      'status': 'approved',
+      'isInspected': true,
       'imageUrl': 'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=600',
+      'description': 'Verified Mercedes-Benz G-Class 2014 in pristine condition. Custom cleared in Lagos Mainland Hub with complete paperwork.',
       'specs': {
         'Make': 'Mercedes-Benz',
         'Model': 'G-Class',
@@ -187,17 +106,25 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     },
     {
       'id': '2',
-      'title': 'Peugeot 508 2016 Silver',
+      'title': 'Peugeot 508 2016 Silver (Hub Tested)',
       'price': '₦ 6,500,000',
+      'priceValue': 6500000,
       'negotiable': true,
       'marketPrice': '₦ 6.8 M ~ 7.4 M',
       'condition': 'Local Used',
-      'location': 'Abuja, Garki 2',
-      'sellerTenure': '3+ YEARS ON JIJI',
+      'location': 'Abuja Hub 🇳🇬',
+      'category': 'vehicles',
+      'sellerTenure': '3+ YEARS ON DIASPORA MALL',
       'seller': 'Master G Autos',
-      'phone': '0813 892 4011',
+      'phone': '+234 813 892 4011',
+      'whatsapp': '2348138924011',
       'badge': 'diamond',
+      'isPromoted': true,
+      'promoType': 'Top Placement',
+      'status': 'approved',
+      'isInspected': true,
       'imageUrl': 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=600',
+      'description': 'Direct first-body Peugeot 508 2016 sedan. AC chilling, accident-free, tested engine and transmission.',
       'specs': {
         'Make': 'Peugeot',
         'Model': '508',
@@ -208,18 +135,77 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     },
     {
       'id': '3',
-      'title': 'Toyota Land Cruiser Prado 2008 Black',
+      'title': 'iPhone 15 Pro Max 256GB Natural Titanium (Apple Warranty)',
+      'price': '₦ 1,850,000',
+      'priceValue': 1850000,
+      'negotiable': false,
+      'condition': 'Brand New',
+      'location': 'Lagos, Computer Village 🇳🇬',
+      'category': 'phones',
+      'sellerTenure': '4+ YEARS ON DIASPORA MALL',
+      'seller': 'Apex Gadgets Global',
+      'phone': '+234 809 111 2234',
+      'whatsapp': '2348091112234',
+      'badge': 'crown',
+      'isPromoted': true,
+      'promoType': 'Featured',
+      'status': 'approved',
+      'isInspected': true,
+      'imageUrl': 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=600',
+      'description': 'Factory unlocked Apple iPhone 15 Pro Max 256GB. Sealed box with 1-year official Apple warranty.',
+      'specs': {
+        'Storage': '256GB',
+        'RAM': '8GB',
+        'Battery Health': '100%',
+        'Color': 'Natural Titanium',
+      },
+    },
+    {
+      'id': '4',
+      'title': 'Hand-Woven Royal Kente Ceremonial Agbada & Stole',
+      'price': '₦ 280,000',
+      'priceValue': 280000,
+      'negotiable': true,
+      'condition': 'Brand New',
+      'location': 'Accra & Lagos Hubs 🇬🇭🇳🇬',
+      'category': 'fashion',
+      'sellerTenure': '6+ YEARS ON DIASPORA MALL',
+      'seller': 'Bonwire Master Weavers',
+      'phone': '+233 24 555 9182',
+      'whatsapp': '233245559182',
+      'badge': 'verified',
+      'isPromoted': false,
+      'status': 'approved',
+      'isInspected': true,
+      'imageUrl': 'https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=600',
+      'description': 'Authentic traditional West African handloom ceremonial attire. Ships worldwide with escrow protection.',
+      'specs': {
+        'Fabric': '100% Cotton & Silk Thread',
+        'Origin': 'Bonwire, Ashanti',
+        'Size': 'Custom tailored on order',
+      },
+    },
+    {
+      'id': '5',
+      'title': 'Toyota Land Cruiser Prado 2008 Black V6 4WD',
       'price': '₦ 8,925,000',
+      'priceValue': 8925000,
       'originalPrice': '₦ 12,000,000',
       'discount': '-29%',
       'negotiable': true,
       'condition': 'Local Used',
-      'location': 'Lagos, Amuwo Odofin',
-      'sellerTenure': '5+ YEARS ON JIJI',
+      'location': 'Lagos, Amuwo Odofin 🇳🇬',
+      'category': 'vehicles',
+      'sellerTenure': '5+ YEARS ON DIASPORA MALL',
       'seller': 'Amuwo Direct Motors',
-      'phone': '0805 210 9942',
+      'phone': '+234 805 210 9942',
+      'whatsapp': '2348052109942',
       'badge': 'crown',
+      'isPromoted': false,
+      'status': 'approved',
+      'isInspected': true,
       'imageUrl': 'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=600',
+      'description': 'Strong 4WD Toyota Prado 2008. Sound V6 engine, leather interior, inspected at physical hub.',
       'specs': {
         'Make': 'Toyota',
         'Model': 'Land Cruiser Prado',
@@ -228,17 +214,25 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       },
     },
     {
-      'id': '4',
-      'title': 'Hyundai Sonata 2021 Black',
+      'id': '6',
+      'title': 'Hyundai Sonata 2021 Black Leather Edition',
       'price': '₦ 16,800,000',
+      'priceValue': 16800000,
       'negotiable': true,
       'condition': 'Foreign Used',
-      'location': 'Lagos, Lekki',
-      'sellerTenure': '5+ YEARS ON JIJI',
+      'location': 'Lagos, Lekki Hub 🇳🇬',
+      'category': 'vehicles',
+      'sellerTenure': '5+ YEARS ON DIASPORA MALL',
       'seller': 'Lekki Auto Vault',
-      'phone': '0809 111 2234',
+      'phone': '+234 809 111 2234',
+      'whatsapp': '2348091112234',
       'badge': 'verified',
+      'isPromoted': true,
+      'promoType': 'Trending Special',
+      'status': 'approved',
+      'isInspected': true,
       'imageUrl': 'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?w=600',
+      'description': 'Clean Hyundai Sonata 2021 with panoramic sunroof, reverse camera, and certified engine diagnostics.',
       'specs': {
         'Make': 'Hyundai',
         'Model': 'Sonata',
@@ -248,144 +242,233 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     },
   ];
 
+  final List<Map<String, dynamic>> _skills = [
+    {
+      'id': 'skill-01',
+      'name': 'Master Tailor Ibrahim',
+      'profession': 'Traditional & Haute Couture Tailor',
+      'category': 'fashion',
+      'experience': '15 Years Experience',
+      'rating': 4.95,
+      'jobs': 184,
+      'skillBadge': 'Top Rated Tailor',
+      'skillLevel': 'Master Bespoke Artisan (Level 5)',
+      'location': 'Lagos Mainland 🇳🇬',
+      'bio': 'Specialist in Senegalese caftans, bespoke Agbada, Senator wears, and diaspora custom measurement fittings.',
+      'phone': '+234 803 555 1290',
+      'whatsapp': '2348035551290',
+      'linkedin': 'https://linkedin.com/in/master-tailor-ibrahim',
+      'avatar': 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
+      'portfolio': [
+        'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=600',
+        'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600',
+      ],
+      'isVerified': true,
+    },
+    {
+      'id': 'skill-02',
+      'name': 'Engr. Chidi Okafor',
+      'profession': 'Master Automobile & Diagnostics Specialist',
+      'category': 'vehicles',
+      'experience': '12 Years Experience',
+      'rating': 4.92,
+      'jobs': 240,
+      'skillBadge': 'Verified Auto Tech',
+      'skillLevel': 'Master Diagnostic Tech (Level 5)',
+      'location': 'Ikeja Hub, Lagos 🇳🇬',
+      'bio': 'Certified Mercedes-Benz, BMW, and Toyota computerized engine diagnostics & gearbox rebuilding.',
+      'phone': '+234 802 918 3340',
+      'whatsapp': '2348029183340',
+      'linkedin': 'https://linkedin.com/in/engr-chidi-okafor',
+      'avatar': 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150',
+      'portfolio': [
+        'https://images.unsplash.com/photo-1486006920555-c77dce18193b?w=600',
+        'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=600',
+      ],
+      'isVerified': true,
+    },
+    {
+      'id': 'skill-03',
+      'name': 'Amina & Sarah Interiors',
+      'profession': 'Interior Designer & Custom Furniture Maker',
+      'category': 'home',
+      'experience': '8 Years Experience',
+      'rating': 4.88,
+      'jobs': 95,
+      'skillBadge': 'Top Rated Interior Decorator',
+      'skillLevel': 'Master Interior Artisan (Level 5)',
+      'location': 'Nairobi & Mombasa 🇰🇪',
+      'bio': 'Transforming diaspora homes and apartments with custom velvet sofas, mahogany dining sets, and modern African aesthetics.',
+      'phone': '+254 712 345 678',
+      'whatsapp': '254712345678',
+      'linkedin': 'https://linkedin.com/in/amina-sarah-interiors',
+      'avatar': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+      'portfolio': [
+        'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600',
+        'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=600',
+      ],
+      'isVerified': true,
+    },
+    {
+      'id': 'skill-04',
+      'name': 'Kofi Mensah Software Pro',
+      'profession': 'Full-Stack Software Engineer & App Developer',
+      'category': 'electronics',
+      'experience': '9 Years Experience',
+      'rating': 4.96,
+      'jobs': 112,
+      'skillBadge': 'Top Rated Tech Pro',
+      'skillLevel': 'Lead Software Architect (Level 5)',
+      'location': 'Accra Hub 🇬🇭',
+      'bio': 'Building robust mobile apps, fintech platforms, and e-commerce stores for diaspora businesses expanding into Africa.',
+      'phone': '+233 24 111 2233',
+      'whatsapp': '233241112233',
+      'linkedin': 'https://linkedin.com/in/kofi-mensah-tech',
+      'avatar': 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=150',
+      'portfolio': [
+        'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=600',
+        'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600',
+      ],
+      'isVerified': true,
+    },
+    {
+      'id': 'skill-05',
+      'name': 'Dr. Folashade Adeleke',
+      'profession': 'Legal & Immigration Consultant',
+      'category': 'services',
+      'experience': '14 Years Experience',
+      'rating': 4.98,
+      'jobs': 160,
+      'skillBadge': 'Top Rated Consultant',
+      'skillLevel': 'Senior Legal & Trade Consultant (Level 5)',
+      'location': 'London Hub 🇬🇧',
+      'bio': 'Assisting diaspora families with UK visa applications, property acquisition back home, and business incorporation.',
+      'phone': '+44 20 7946 0912',
+      'whatsapp': '442079460912',
+      'linkedin': 'https://linkedin.com/in/folashade-adeleke-legal',
+      'avatar': 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
+      'portfolio': [
+        'https://images.unsplash.com/photo-1450133064473-71024230f91b?w=600',
+      ],
+      'isVerified': true,
+    },
+    {
+      'id': 'skill-06',
+      'name': 'Tunde Bakare Motors & Spares',
+      'profession': 'Heavy Duty Truck & Transmission Specialist',
+      'category': 'vehicles',
+      'experience': '11 Years Experience',
+      'rating': 4.9,
+      'jobs': 88,
+      'skillBadge': 'Verified Auto Tech',
+      'skillLevel': 'Master Diagnostic Tech (Level 5)',
+      'location': 'Apapa Port, Lagos 🇳🇬',
+      'bio': 'Direct importation and installation of Mack & Mercedes Actros transmission gearboxes and diesel engines.',
+      'phone': '+234 803 992 1100',
+      'whatsapp': '2348039921100',
+      'linkedin': 'https://linkedin.com/in/tunde-bakare-motors',
+      'avatar': 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
+      'portfolio': [
+        'https://images.unsplash.com/photo-1486006920555-c77dce18193b?w=600',
+      ],
+      'isVerified': true,
+    },
+  ];
+
+  final List<Map<String, dynamic>> _chatThreads = [
+    {
+      'id': 'thread-1',
+      'seller': 'Solam Energy & Auto',
+      'itemTitle': 'Mercedes-Benz G-Class 2014',
+      'lastMessage': 'Yes, you can inspect it tomorrow at Lagos Mainland Hub at 10 AM.',
+      'time': '10:45 AM',
+      'unread': 1,
+      'messages': [
+        {'from': 'me', 'text': 'Hello, is this car still available for Hub inspection?'},
+        {'from': 'seller', 'text': 'Yes, you can inspect it tomorrow at Lagos Mainland Hub at 10 AM.'},
+      ],
+    },
+    {
+      'id': 'thread-2',
+      'seller': 'Apex Gadgets Global',
+      'itemTitle': 'iPhone 15 Pro Max 256GB',
+      'lastMessage': 'Payment is held safely in Hub Escrow until you inspect the box seal.',
+      'time': 'Yesterday',
+      'unread': 0,
+      'messages': [
+        {'from': 'me', 'text': 'Is this brand new sealed with official warranty?'},
+        {'from': 'seller', 'text': 'Payment is held safely in Hub Escrow until you inspect the box seal.'},
+      ],
+    },
+  ];
+
+  List<Map<String, dynamic>> get _filteredProducts {
+    return _products.where((item) {
+      if (item['status'] != 'approved') return false;
+
+      if (_searchQuery.trim().isNotEmpty) {
+        final q = _searchQuery.toLowerCase();
+        final title = (item['title'] as String).toLowerCase();
+        final desc = (item['description'] as String).toLowerCase();
+        final seller = (item['seller'] as String).toLowerCase();
+        if (!title.contains(q) && !desc.contains(q) && !seller.contains(q)) return false;
+      }
+
+      if (_selectedCategory != 'All' && _selectedCategory != 'trending') {
+        if (item['category'] != _selectedCategory) return false;
+      }
+
+      final priceVal = item['priceValue'] as num;
+      if (priceVal < _priceRange.start || priceVal > _priceRange.end) {
+        return false;
+      }
+
+      return true;
+    }).toList();
+  }
+
+  void _toggleBookmark(String productId) {
+    setState(() {
+      if (_savedProductIds.contains(productId)) {
+        _savedProductIds.remove(productId);
+      } else {
+        _savedProductIds.add(productId);
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(_savedProductIds.contains(productId) ? 'Ad saved to wishlist' : 'Ad removed from wishlist'),
+        duration: const Duration(seconds: 1),
+        backgroundColor: const Color(0xFFFF6600),
+      ),
+    );
+  }
+
+  void _showInfo(String title, String message) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        content: Text(message),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close', style: TextStyle(color: Color(0xFFFF6600)))),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            // Top Green Bar (Logo & Tagline + Location + Search Bar)
-            Container(
-              color: const Color(0xFF00B53F),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Branded Logo & Tagline at Top Left
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 32,
-                          height: 32,
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Icon(Icons.shield, color: Color(0xFF00B53F), size: 22),
-                        ),
-                        const SizedBox(width: 8),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text(
-                              'DIASPORA MALL',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 13,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                            Text(
-                              'Shop African. Sell globally. Trade with trust.',
-                              style: TextStyle(
-                                color: Color(0xFFE8F5E9),
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
+            // Top Diaspora Mall Branded Header Bar
+            _buildTopBar(),
 
-                  Row(
-                    children: [
-                      // Location Pill
-                      GestureDetector(
-                        onTap: _showLocationPicker,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            children: [
-                              Text(
-                                _selectedCity,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black87,
-                                ),
-                              ),
-                              const Icon(Icons.arrow_drop_down, size: 18),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-
-                      // Search Pill
-                      Expanded(
-                        child: Container(
-                          height: 38,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  onChanged: (v) => setState(() => _searchQuery = v),
-                                  decoration: const InputDecoration(
-                                    hintText: 'I am looking for...',
-                                    hintStyle: TextStyle(fontSize: 12, color: Colors.grey),
-                                    border: InputBorder.none,
-                                    isDense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                ),
-                              ),
-                              const Icon(Icons.search, color: Colors.grey, size: 20),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  // 4 Quick Chips
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _buildQuickChip('🔍 Niche Intelligence', () => _selectCategory('Trending')),
-                        const SizedBox(width: 6),
-                        _buildQuickChip('💸 How to sell', () => _showInfo('How to sell', 'Tap SELL or Post ad, enter your product title and price, then publish your listing.')),
-                        const SizedBox(width: 6),
-                        _buildQuickChip('💻 Apply for job', () => _selectCategory('Services')),
-                        const SizedBox(width: 6),
-                        _buildQuickChip('🧺 How to buy', () => _showInfo('How to buy', 'Search for an item, open its listing, and contact the seller to arrange payment and delivery.')),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Content
+            // Screen Body (Switches by BottomNav index)
             Expanded(
-              child: _buildBody(),
+              child: _buildCurrentTab(),
             ),
           ],
         ),
@@ -394,20 +477,210 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         selectedIndex: _currentIndex,
         onDestinationSelected: (idx) {
           if (idx == 2) {
-            _showPostAdDialog();
+            _showPostAdModal();
           } else {
-            setState(() => _currentIndex = idx);
+            setState(() {
+              _currentIndex = idx;
+              _isFullSkillsPageOpen = false;
+            });
           }
         },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.bookmark_outline), label: 'Saved'),
+        destinations: [
+          const NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home, color: Color(0xFFFF6600)),
+            label: 'Home',
+          ),
           NavigationDestination(
-            icon: Icon(Icons.add_circle, color: Color(0xFF00B53F), size: 36),
+            icon: Badge(
+              label: Text('${_savedProductIds.length}'),
+              isLabelVisible: _savedProductIds.isNotEmpty,
+              backgroundColor: const Color(0xFFFF6600),
+              child: const Icon(Icons.bookmark_outline),
+            ),
+            selectedIcon: const Icon(Icons.bookmark, color: Color(0xFFFF6600)),
+            label: 'Saved',
+          ),
+          NavigationDestination(
+            icon: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: const BoxDecoration(
+                color: Color(0xFFFF6600),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.add, color: Colors.white, size: 28),
+            ),
             label: 'SELL',
           ),
-          NavigationDestination(icon: Icon(Icons.chat_outlined), label: 'Messages'),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
+          const NavigationDestination(
+            icon: Icon(Icons.chat_outlined),
+            selectedIcon: Icon(Icons.chat, color: Color(0xFFFF6600)),
+            label: 'Messages',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person, color: Color(0xFFFF6600)),
+            label: 'Profile',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopBar() {
+    return Container(
+      color: const Color(0xFFFF6600),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Logo & Slogan + Admin Quick Switch
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.shield, color: Color(0xFFFF6600), size: 22),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      Text(
+                        'DIASPORA MALL',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 13,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      Text(
+                        'Shop African. Sell globally. Trade with trust.',
+                        style: TextStyle(
+                          color: Color(0xFFFFE0CC),
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              if (_isAdmin)
+                GestureDetector(
+                  onTap: _showAdminModal,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.3),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: const [
+                        Icon(Icons.admin_panel_settings, color: Colors.amber, size: 14),
+                        SizedBox(width: 4),
+                        Text('Admin', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+
+          const SizedBox(height: 8),
+
+          // Location & Search row
+          Row(
+            children: [
+              GestureDetector(
+                onTap: _showLocationPicker,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        _selectedCity,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const Icon(Icons.arrow_drop_down, size: 18),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              Expanded(
+                child: Container(
+                  height: 38,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          onChanged: (v) => setState(() => _searchQuery = v),
+                          decoration: const InputDecoration(
+                            hintText: 'Search cars, fashion, skills...',
+                            hintStyle: TextStyle(fontSize: 12, color: Colors.grey),
+                            border: InputBorder.none,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ),
+                      if (_searchQuery.isNotEmpty)
+                        GestureDetector(
+                          onTap: () => setState(() => _searchQuery = ''),
+                          child: const Icon(Icons.close, color: Colors.grey, size: 18),
+                        )
+                      else
+                        const Icon(Icons.search, color: Colors.grey, size: 20),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 8),
+
+          // Quick Action Chips
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _buildQuickChip('🔥 Trending Ads', () => setState(() { _selectedCategory = 'trending'; _isFullSkillsPageOpen = false; })),
+                const SizedBox(width: 6),
+                _buildQuickChip('🌟 Skills & Portfolios', () => setState(() => _isFullSkillsPageOpen = true)),
+                const SizedBox(width: 6),
+                _buildQuickChip('💸 Post Free Ad', _showPostAdModal),
+                const SizedBox(width: 6),
+                _buildQuickChip('🛡️ Hub Escrow', _showEscrowInfo),
+                const SizedBox(width: 6),
+                _buildQuickChip('💼 Seller Plans', _showUpgradePlansModal),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -418,272 +691,1043 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEDF0F5),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black87),
-      ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.9),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFC04800)),
+        ),
       ),
     );
   }
 
-  Future<void> _simulateRefresh() async {
-    await Future.delayed(const Duration(milliseconds: 1200));
-    setState(() {
-      _products.insert(0, {
-        'id': 'fresh-${DateTime.now().millisecondsSinceEpoch}',
-        'title': 'Toyota Corolla 2020 LE Silver (Just Added)',
-        'price': '₦ 11,500,000',
-        'negotiable': true,
-        'marketPrice': '₦ 12.0 M ~ 13.5 M',
-        'condition': 'Foreign Used',
-        'location': 'Lagos, Ikeja',
-        'sellerTenure': '4+ YEARS ON JIJI',
-        'seller': 'Ikeja Certified Wheels',
-        'phone': '0802 918 3340',
-        'badge': 'crown',
-        'imageUrl': 'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=600',
-        'specs': {
-          'Make': 'Toyota',
-          'Model': 'Corolla LE',
-          'Year': '2020',
-          'Transmission': 'Automatic',
-          'Color': 'Silver',
-        },
-      });
-    });
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('✓ Database refreshed: Fresh listings updated!'),
-          duration: Duration(seconds: 2),
-          backgroundColor: Color(0xFF00B53F),
-        ),
-      );
+  Widget _buildCurrentTab() {
+    switch (_currentIndex) {
+      case 0:
+        return _buildHomeTab();
+      case 1:
+        return _buildSavedTab();
+      case 3:
+        return _buildMessagesTab();
+      case 4:
+        return _buildProfileTab();
+      default:
+        return _buildHomeTab();
     }
   }
 
-  Widget _buildBody() {
-    if (_currentIndex != 0) return _buildNavigationBody();
+  Widget _buildHomeTab() {
+    if (_isFullSkillsPageOpen) {
+      return _buildFullSkillsDirectoryPage();
+    }
+
+    final filtered = _filteredProducts;
+
     return RefreshIndicator(
-      color: const Color(0xFF00B53F),
-      onRefresh: _simulateRefresh,
+      color: const Color(0xFFFF6600),
+      onRefresh: () async {
+        await Future.delayed(const Duration(milliseconds: 1000));
+        setState(() {});
+      },
       child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
         children: [
-        // 4-Column Category Grid (Screenshot 1 match)
-        Container(
-          color: Colors.white,
-          padding: const EdgeInsets.all(12),
-          child: GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 4,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 0.85,
-            ),
-            itemCount: _categories.length,
-            itemBuilder: (context, index) {
-              final cat = _categories[index];
-              return InkWell(
-                onTap: () => _selectCategory(cat['name'] as String),
-                borderRadius: BorderRadius.circular(16),
-                child: Column(
-                children: [
-                  Container(
-                    height: 52,
-                    width: 52,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEBF2F7),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Icon(cat['icon'] as IconData, color: cat['color'] as Color, size: 28),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    cat['name'] as String,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ));
-            },
-          ),
-        ),
-
-        if (_selectedCategory != 'All' || _searchQuery.isNotEmpty)
-          Padding(padding: const EdgeInsets.fromLTRB(14, 8, 14, 0), child: Row(children: [
-            Expanded(child: Text(_searchQuery.isNotEmpty ? 'Search: $_searchQuery' : 'Category: $_selectedCategory', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-            TextButton(onPressed: () => setState(() { _selectedCategory = 'All'; _searchQuery = ''; }), child: const Text('Clear')),
-          ])),
-        // Section Title: Trending ads & Price Filter
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Trending ads',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              Row(
-                children: [
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      foregroundColor: const Color(0xFF00B53F),
-                      side: const BorderSide(color: Color(0xFF00B53F)),
-                    ),
-                    onPressed: () {
-                      setState(() => _showPriceFilter = !_showPriceFilter);
-                    },
-                    icon: const Icon(Icons.tune, size: 14),
-                    label: Text(
-                      _priceRange.start > 0 || _priceRange.end < 70000000
-                          ? '₦${(_priceRange.start / 1000000).toStringAsFixed(0)}M-₦${(_priceRange.end / 1000000).toStringAsFixed(0)}M'
-                          : 'Price Range',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.grid_view, size: 20, color: Colors.grey),
-                ],
-              ),
-            ],
-          ),
-        ),
-
-        // Interactive Price Range Slider Filter Panel
-        if (_showPriceFilter)
+          // 4-Column Category Grid
           Container(
-            margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            color: Colors.white,
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.shade300),
-            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Budget: ₦${(_priceRange.start / 1000000).toStringAsFixed(1)}M - ₦${(_priceRange.end / 1000000).toStringAsFixed(1)}M',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF00B53F)),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        setState(() => _priceRange = const RangeValues(0, 70000000));
-                      },
-                      child: const Text('Reset', style: TextStyle(fontSize: 11, color: Colors.red)),
-                    ),
+                    const Text('Explore Categories', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                    if (_selectedCategory != 'All')
+                      GestureDetector(
+                        onTap: () => setState(() => _selectedCategory = 'All'),
+                        child: const Text('Show All', style: TextStyle(color: Color(0xFFFF6600), fontSize: 11, fontWeight: FontWeight.bold)),
+                      ),
                   ],
                 ),
-                RangeSlider(
-                  values: _priceRange,
-                  min: 0,
-                  max: 70000000,
-                  divisions: 70,
-                  activeColor: const Color(0xFF00B53F),
-                  inactiveColor: Colors.grey.shade200,
-                  labels: RangeLabels(
-                    '₦${(_priceRange.start / 1000000).toStringAsFixed(0)}M',
-                    '₦${(_priceRange.end / 1000000).toStringAsFixed(0)}M',
+                const SizedBox(height: 10),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 0.82,
                   ),
-                  onChanged: (RangeValues values) {
-                    setState(() => _priceRange = values);
+                  itemCount: _categories.length,
+                  itemBuilder: (context, index) {
+                    final cat = _categories[index];
+                    final isSelected = _selectedCategory == cat['id'];
+
+                    return InkWell(
+                      onTap: () {
+                        if (cat['id'] == 'post-ad') {
+                          _showPostAdModal();
+                        } else if (cat['id'] == 'skills-portfolios') {
+                          setState(() => _isFullSkillsPageOpen = true);
+                        } else {
+                          setState(() {
+                            _selectedCategory = isSelected ? 'All' : cat['id'] as String;
+                          });
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(16),
+                      child: Column(
+                        children: [
+                          Container(
+                            height: 50,
+                            width: 50,
+                            decoration: BoxDecoration(
+                              color: isSelected ? const Color(0xFFFF6600) : const Color(0xFFF3F4F6),
+                              borderRadius: BorderRadius.circular(16),
+                              border: isSelected ? Border.all(color: const Color(0xFFE05A00), width: 2) : null,
+                            ),
+                            child: Icon(
+                              cat['icon'] as IconData,
+                              color: isSelected ? Colors.white : cat['color'] as Color,
+                              size: 26,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            cat['name'] as String,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                              color: isSelected ? const Color(0xFFFF6600) : Colors.black87,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
                   },
                 ),
               ],
             ),
           ),
 
-        // 2-Column Products Grid (Screenshot 2 match)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: 0.72,
+          // SPONSORED PARTNER BANNER (AfriCargo Logistics)
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+              borderRadius: BorderRadius.circular(16),
             ),
-            itemCount: _visibleProducts.length,
-            itemBuilder: (context, index) {
-              final item = _visibleProducts[index];
-              return _buildProductCard(item);
-            },
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text('SPONSORED PARTNER', style: TextStyle(color: Colors.amber, fontSize: 8.5, fontWeight: FontWeight.bold)),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text('AfriCargo Direct — Express Cargo to UK, US & Canada', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      const Text('Verified diaspora partner · Real-time container tracking', style: TextStyle(color: Colors.white70, fontSize: 10)),
+                    ],
+                  ),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFF6600),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                  onPressed: () {
+                    _showInfo('AfriCargo Logistics', 'AfriCargo Direct provides verified weekly air cargo and ocean shipping for Diaspora Mall buyers across London, Atlanta, Lagos, and Accra.');
+                  },
+                  child: const Text('Learn More'),
+                ),
+              ],
+            ),
+          ),
+
+          // SKILLS & PORTFOLIOS SECTION (HOMEPAGE PREVIEW: TOP 3 POSTS)
+          _buildSkillsPortfolioHomeSection(),
+
+          // Section Title: Trending ads & Price Filter
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _selectedCategory == 'All' ? 'Trending Ads (${filtered.length})' : 'Filtered Ads (${filtered.length})',
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    foregroundColor: const Color(0xFFFF6600),
+                    side: const BorderSide(color: Color(0xFFFF6600)),
+                  ),
+                  onPressed: () {
+                    setState(() => _showPriceFilter = !_showPriceFilter);
+                  },
+                  icon: const Icon(Icons.tune, size: 14),
+                  label: Text(
+                    _priceRange.start > 0 || _priceRange.end < 70000000
+                        ? '₦${(_priceRange.start / 1000000).toStringAsFixed(0)}M-₦${(_priceRange.end / 1000000).toStringAsFixed(0)}M'
+                        : 'Price Range',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Price Slider Filter Panel
+          if (_showPriceFilter)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Budget: ₦${(_priceRange.start / 1000000).toStringAsFixed(1)}M - ₦${(_priceRange.end / 1000000).toStringAsFixed(1)}M',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFFF6600)),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          setState(() => _priceRange = const RangeValues(0, 70000000));
+                        },
+                        child: const Text('Reset', style: TextStyle(fontSize: 11, color: Colors.red)),
+                      ),
+                    ],
+                  ),
+                  RangeSlider(
+                    values: _priceRange,
+                    min: 0,
+                    max: 70000000,
+                    divisions: 70,
+                    activeColor: const Color(0xFFFF6600),
+                    inactiveColor: Colors.grey.shade200,
+                    onChanged: (RangeValues values) {
+                      setState(() => _priceRange = values);
+                    },
+                  ),
+                ],
+              ),
+            ),
+
+          // Products Grid
+          if (filtered.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 40),
+              child: Column(
+                children: [
+                  const Icon(Icons.search_off, size: 48, color: Colors.grey),
+                  const SizedBox(height: 8),
+                  const Text('No ads match your criteria', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  ElevatedButton(
+                    onPressed: () {
+                      setState(() {
+                        _searchQuery = '';
+                        _selectedCategory = 'All';
+                        _priceRange = const RangeValues(0, 70000000);
+                      });
+                    },
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6600)),
+                    child: const Text('Reset All Filters', style: TextStyle(color: Colors.white)),
+                  ),
+                ],
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                  childAspectRatio: 0.68,
+                ),
+                itemCount: filtered.length,
+                itemBuilder: (context, index) {
+                  final item = filtered[index];
+                  return _buildProductCard(item);
+                },
+              ),
+            ),
+
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  // SKILLS & PORTFOLIOS HOME SECTION (3 posts + View More button on 3rd post)
+  Widget _buildSkillsPortfolioHomeSection() {
+    final previewSkills = _skills.take(3).toList();
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A3D2E),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: const [
+                  Icon(Icons.workspace_premium, color: Color(0xFFD4AF37), size: 22),
+                  SizedBox(width: 8),
+                  Text(
+                    'Skills & Portfolios Directory',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
+                ],
+              ),
+              InkWell(
+                onTap: () => setState(() => _isFullSkillsPageOpen = true),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text('Explore All', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Master tailors, car diagnostic engineers & tech experts with verified diaspora reviews.',
+            style: TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+          const SizedBox(height: 12),
+
+          // 3 Profile Cards
+          ...previewSkills.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final skill = entry.value;
+
+            return Column(
+              children: [
+                _buildSkillCard(skill),
+                // "View More" banner at the footer of 3rd post
+                if (idx == 2)
+                  InkWell(
+                    onTap: () => setState(() => _isFullSkillsPageOpen = true),
+                    child: Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(top: 8, bottom: 4),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD4AF37),
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 4, offset: const Offset(0, 2)),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: const [
+                          Text(
+                            'View More Skills & Portfolios Directory',
+                            style: TextStyle(color: Color(0xFF0A3D2E), fontWeight: FontWeight.w900, fontSize: 13),
+                          ),
+                          SizedBox(width: 6),
+                          Icon(Icons.arrow_forward, color: Color(0xFF0A3D2E), size: 16),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  // FULL SKILLS & PORTFOLIOS DIRECTORY PAGE (with top filter buttons & pagination)
+  Widget _buildFullSkillsDirectoryPage() {
+    List<Map<String, dynamic>> list = _skills;
+    if (_skillsCategoryFilter != 'all') {
+      list = list.where((s) => s['category'] == _skillsCategoryFilter).toList();
+    }
+
+    const itemsPerPage = 10;
+    final totalPages = (list.length / itemsPerPage).ceil().clamp(1, 99);
+    final paginated = list.skip((_skillsCurrentPage - 1) * itemsPerPage).take(itemsPerPage).toList();
+
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Text('Skills & Portfolios', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0A3D2E))),
+                Text('Verified diaspora craftsmen & licensed specialists', style: TextStyle(color: Colors.grey, fontSize: 11)),
+              ],
+            ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6600)),
+              onPressed: _showAddSkillModal,
+              icon: const Icon(Icons.add, size: 16, color: Colors.white),
+              label: const Text('Showcase Skill', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 10),
+
+        // Button Filters at top of page
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _buildSkillFilterButton('all', 'All Skills'),
+              _buildSkillFilterButton('fashion', 'Tailors & Fashion'),
+              _buildSkillFilterButton('vehicles', 'Auto Mechanics'),
+              _buildSkillFilterButton('electronics', 'Tech & Software'),
+              _buildSkillFilterButton('home', 'Interior & Decor'),
+              _buildSkillFilterButton('services', 'Legal & Services'),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        ...paginated.map((skill) => _buildSkillCard(skill, isFullDirectory: true)),
+
+        // Pagination Controls
+        if (totalPages > 1)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                OutlinedButton(
+                  onPressed: _skillsCurrentPage > 1 ? () => setState(() => _skillsCurrentPage--) : null,
+                  child: const Text('Previous'),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text('Page $_skillsCurrentPage of $totalPages', style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+                OutlinedButton(
+                  onPressed: _skillsCurrentPage < totalPages ? () => setState(() => _skillsCurrentPage++) : null,
+                  child: const Text('Next'),
+                ),
+              ],
+            ),
+          ),
+
+        const SizedBox(height: 12),
+        Center(
+          child: TextButton.icon(
+            onPressed: () => setState(() => _isFullSkillsPageOpen = false),
+            icon: const Icon(Icons.arrow_back, color: Color(0xFFFF6600)),
+            label: const Text('Back to Marketplace Home', style: TextStyle(color: Color(0xFFFF6600), fontWeight: FontWeight.bold)),
           ),
         ),
       ],
-    ),
-  );
-}
-
-  Widget _buildNavigationBody() {
-    if (_currentIndex == 1) {
-      final saved = _products.where((p) => _savedProductIds.contains(p['id'])).toList();
-      return _simpleListingPage('Saved items', saved, emptyMessage: 'No saved items yet. Tap the bookmark on any product to save it.');
-    }
-    if (_currentIndex == 3) {
-      return ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('Messages', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 12),
-        Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.store)), title: const Text('Seller conversations'), subtitle: const Text('Your conversations with sellers will appear here.'), onTap: () => _showInfo('Messages', 'Messaging will be available when a seller conversation is started from a product listing.'))),
-      ]);
-    }
-    if (_currentIndex == 4) {
-      return ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('Profile', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 12),
-        const Card(child: ListTile(leading: CircleAvatar(child: Icon(Icons.person)), title: Text('Diaspora Mall account'), subtitle: Text('Manage your seller and buyer activity.'))),
-        Card(child: ListTile(leading: const Icon(Icons.add_box_outlined), title: const Text('My listings'), onTap: () => setState(() => _currentIndex = 0))),
-        Card(child: ListTile(leading: const Icon(Icons.bookmark_outline), title: const Text('Saved items'), onTap: () => setState(() => _currentIndex = 1))),
-        Card(child: ListTile(leading: const Icon(Icons.location_on_outlined), title: const Text('Marketplace location'), subtitle: Text(_selectedCity), onTap: _showLocationPicker)),
-        Card(child: ListTile(leading: const Icon(Icons.help_outline), title: const Text('Help & support'), onTap: () => _showInfo('Help & support', 'Contact Diaspora Mall support for assistance.'))),
-      ]);
-    }
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Sell on Diaspora Mall', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8),
-      const Text('Create a listing and reach buyers across the diaspora.'),
-      const SizedBox(height: 16),
-      FilledButton.icon(onPressed: _showPostAdDialog, icon: const Icon(Icons.add), label: const Text('Post an Ad')),
-    ]);
+    );
   }
 
-  Widget _simpleListingPage(String title, List<Map<String, dynamic>> items, {required String emptyMessage}) {
-    return ListView(padding: const EdgeInsets.all(12), children: [
-      Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 12),
-      if (items.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 48), child: Center(child: Text(emptyMessage, textAlign: TextAlign.center)))
-      else GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 8, mainAxisSpacing: 8, childAspectRatio: 0.72), itemCount: items.length, itemBuilder: (context, index) => _buildProductCard(items[index])),
-    ]);
+  Widget _buildSkillFilterButton(String id, String label) {
+    final isSelected = _skillsCategoryFilter == id;
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: FilterChip(
+        selected: isSelected,
+        label: Text(label),
+        selectedColor: const Color(0xFFFF6600),
+        labelStyle: TextStyle(
+          color: isSelected ? Colors.white : Colors.black87,
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          fontSize: 11,
+        ),
+        onSelected: (val) {
+          setState(() {
+            _skillsCategoryFilter = id;
+            _skillsCurrentPage = 1;
+          });
+        },
+      ),
+    );
+  }
+
+  Widget _buildSkillCard(Map<String, dynamic> skill, {bool isFullDirectory = false}) {
+    return GestureDetector(
+      onTap: () => _showSkillProfileModal(skill),
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.grey.shade200),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 4, offset: const Offset(0, 2)),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  radius: 26,
+                  backgroundImage: NetworkImage(skill['avatar'] as String),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              skill['name'] as String,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (skill['isVerified'] == true)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.green.shade50,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.green.shade300),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: const [
+                                  Icon(Icons.verified, size: 11, color: Colors.green),
+                                  SizedBox(width: 3),
+                                  Text('Verified Pro', style: TextStyle(color: Colors.green, fontSize: 9.5, fontWeight: FontWeight.bold)),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+
+                      // DYNAMIC SKILL LEVEL INDICATOR BADGE
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFF7ED),
+                              border: Border.all(color: const Color(0xFFFDBA74)),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.stars, size: 12, color: Color(0xFFEA580C)),
+                                const SizedBox(width: 3),
+                                Text(
+                                  skill['skillBadge'] as String,
+                                  style: const TextStyle(color: Color(0xFF9A3412), fontSize: 9.5, fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            skill['skillLevel'] as String,
+                            style: const TextStyle(color: Colors.grey, fontSize: 10, fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 3),
+                      Text(
+                        '${skill['profession']} · ${skill['experience']}',
+                        style: const TextStyle(color: Color(0xFF0A3D2E), fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        skill['location'] as String,
+                        style: const TextStyle(color: Colors.grey, fontSize: 10),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_isAdmin)
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.red, size: 18),
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (c) => AlertDialog(
+                          title: const Text('Admin: Remove Post?'),
+                          content: Text('Are you sure you want to delete ${skill['name']} from the Skills directory?'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                              onPressed: () {
+                                setState(() {
+                                  _skills.removeWhere((s) => s['id'] == skill['id']);
+                                });
+                                Navigator.pop(c);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('✓ Skill post removed by Admin.')),
+                                );
+                              },
+                              child: const Text('Delete Post', style: TextStyle(color: Colors.white)),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(skill['bio'] as String, style: const TextStyle(fontSize: 11.5, color: Colors.black87)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Icon(Icons.star, color: Colors.amber, size: 14),
+                const SizedBox(width: 3),
+                Text('${skill['rating']} (${skill['jobs']} verified client reviews)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.amber)),
+                const Spacer(),
+                const Text('View Full Profile →', style: TextStyle(color: Color(0xFFFF6600), fontSize: 11, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // CLICKABLE USER PROFILE DETAIL MODAL (Accreditation Card, WhatsApp, Call, LinkedIn)
+  void _showSkillProfileModal(Map<String, dynamic> skill) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        height: 600,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.all(16),
+        child: ListView(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: const [
+                    Icon(Icons.workspace_premium, color: Color(0xFF0A3D2E)),
+                    SizedBox(width: 6),
+                    Text('Professional Profile & Portfolio', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+                IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+              ],
+            ),
+            const Divider(),
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 32,
+                  backgroundImage: NetworkImage(skill['avatar'] as String),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(skill['name'] as String, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 2),
+                      Text(skill['profession'] as String, style: const TextStyle(color: Color(0xFF0A3D2E), fontWeight: FontWeight.bold, fontSize: 12)),
+                      Text('${skill['location']} · ${skill['experience']}', style: const TextStyle(color: Colors.grey, fontSize: 11)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 12),
+
+            // DEDICATED SKILL LEVEL ACCREDITATION CARD
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.military_tech, color: Color(0xFFB45309), size: 20),
+                          const SizedBox(width: 6),
+                          Text('Accreditation: ${skill['skillBadge']}', style: const TextStyle(color: Color(0xFF92400E), fontWeight: FontWeight.bold, fontSize: 12.5)),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                        child: const Text('Verified Reviews', style: TextStyle(color: Color(0xFFB45309), fontSize: 9.5, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Rated ${skill['rating']}★ based on ${skill['jobs']} completed diaspora client orders with 100% verified craftsmanship.',
+                    style: const TextStyle(fontSize: 11, color: Color(0xFF78350F)),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                          child: Column(
+                            children: [
+                              const Text('Rating', style: TextStyle(fontSize: 9.5, color: Colors.grey)),
+                              Text('★ ${skill['rating']}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.amber, fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                          child: Column(
+                            children: [
+                              const Text('Completed', style: TextStyle(fontSize: 9.5, color: Colors.grey)),
+                              Text('${skill['jobs']}+ jobs', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                          child: Column(
+                            children: [
+                              const Text('Trust Tier', style: TextStyle(fontSize: 9.5, color: Colors.grey)),
+                              const Text('Top 1%', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green, fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // Bio
+            const Text('About the Professional', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text(skill['bio'] as String, style: const TextStyle(fontSize: 12, color: Colors.black87, height: 1.4)),
+
+            const SizedBox(height: 10),
+
+            // Clickable LinkedIn Profile Button
+            if (skill['linkedin'] != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0A66C2),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: skill['linkedin'] as String));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('LinkedIn link copied: ${skill['linkedin']}')),
+                    );
+                  },
+                  icon: const Icon(Icons.link, size: 18),
+                  label: const Text('View LinkedIn Page (Clickable)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                ),
+              ),
+
+            // Portfolio Images
+            const Text('Portfolio Showcase', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 120,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: (skill['portfolio'] as List).length,
+                itemBuilder: (c, i) => Container(
+                  width: 150,
+                  margin: const EdgeInsets.only(right: 8),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    image: DecorationImage(
+                      image: NetworkImage((skill['portfolio'] as List)[i] as String),
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // Direct WhatsApp & Call Buttons
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF25D366),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: () {
+                      final name = skill['name'] as String;
+                      final phone = skill['whatsapp'] as String;
+                      final message = 'Hello $name, I found your verified profile on Diaspora Mall Skills Directory and would like to hire your services.';
+                      Clipboard.setData(ClipboardData(text: message));
+
+                      showDialog(
+                        context: context,
+                        builder: (c) => AlertDialog(
+                          title: Row(
+                            children: const [
+                              Icon(Icons.chat, color: Color(0xFF25D366)),
+                              SizedBox(width: 8),
+                              Text('WhatsApp Chat'),
+                            ],
+                          ),
+                          content: Text('Pre-filled WhatsApp message copied to clipboard for $phone:\n\n"$message"'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close')),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
+                              onPressed: () {
+                                Navigator.pop(c);
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Opening WhatsApp with $name ($phone)...')));
+                              },
+                              child: const Text('Launch WhatsApp', style: TextStyle(color: Colors.white)),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.chat, size: 18),
+                    label: const Text('WhatsApp Chat', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFFF6600),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: skill['phone'] as String));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Phone copied: ${skill['phone']}')),
+                      );
+                    },
+                    icon: const Icon(Icons.phone, size: 18),
+                    label: Text('Call ${skill['phone']}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ADD NEW SKILL FORM MODAL
+  void _showAddSkillModal() {
+    final nameCtrl = TextEditingController();
+    final profCtrl = TextEditingController();
+    final bioCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final linkedinCtrl = TextEditingController();
+    String cat = 'fashion';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            height: 520,
+            padding: const EdgeInsets.all(16),
+            child: ListView(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Showcase Your Skill & Portfolio', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full Name / Studio Name *', border: OutlineInputBorder())),
+                const SizedBox(height: 8),
+                TextField(controller: profCtrl, decoration: const InputDecoration(labelText: 'Profession / Craft *', border: OutlineInputBorder())),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: cat,
+                  decoration: const InputDecoration(labelText: 'Category *', border: OutlineInputBorder()),
+                  items: const [
+                    DropdownMenuItem(value: 'fashion', child: Text('Fashion & Tailoring')),
+                    DropdownMenuItem(value: 'vehicles', child: Text('Auto Mechanics & Diagnostics')),
+                    DropdownMenuItem(value: 'electronics', child: Text('Tech & Software')),
+                    DropdownMenuItem(value: 'home', child: Text('Home & Interior')),
+                    DropdownMenuItem(value: 'services', child: Text('Legal & Consulting')),
+                  ],
+                  onChanged: (v) => setSheetState(() => cat = v!),
+                ),
+                const SizedBox(height: 8),
+                TextField(controller: bioCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Bio & Experience *', border: OutlineInputBorder())),
+                const SizedBox(height: 8),
+                TextField(controller: linkedinCtrl, decoration: const InputDecoration(labelText: 'LinkedIn Profile URL (Clickable)', border: OutlineInputBorder())),
+                const SizedBox(height: 8),
+                TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'WhatsApp / Phone *', border: OutlineInputBorder())),
+                const SizedBox(height: 14),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFF6600),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                  onPressed: () {
+                    if (nameCtrl.text.trim().isEmpty || profCtrl.text.trim().isEmpty) return;
+
+                    final badgeMap = {
+                      'fashion': {'badge': 'Top Rated Tailor', 'level': 'Master Bespoke Artisan (Level 5)'},
+                      'vehicles': {'badge': 'Verified Auto Tech', 'level': 'Master Diagnostic Tech (Level 5)'},
+                      'electronics': {'badge': 'Top Rated Tech Pro', 'level': 'Lead Software Architect (Level 5)'},
+                      'home': {'badge': 'Top Rated Interior Decorator', 'level': 'Master Interior Artisan (Level 5)'},
+                      'services': {'badge': 'Top Rated Consultant', 'level': 'Senior Legal & Trade Consultant (Level 5)'},
+                    };
+                    final assigned = badgeMap[cat] ?? {'badge': 'Verified Professional', 'level': 'Senior Specialist (Level 4)'};
+
+                    setState(() {
+                      _skills.insert(0, {
+                        'id': 'skill-${DateTime.now().millisecondsSinceEpoch}',
+                        'name': nameCtrl.text.trim(),
+                        'profession': profCtrl.text.trim(),
+                        'category': cat,
+                        'experience': '5+ Years Experience',
+                        'rating': 5.0,
+                        'jobs': 1,
+                        'skillBadge': assigned['badge']!,
+                        'skillLevel': assigned['level']!,
+                        'location': _selectedCity,
+                        'bio': bioCtrl.text.trim().isEmpty ? 'Diaspora artisan providing verified professional services.' : bioCtrl.text.trim(),
+                        'phone': phoneCtrl.text.trim().isEmpty ? '+234 803 000 0000' : phoneCtrl.text.trim(),
+                        'whatsapp': phoneCtrl.text.trim().replaceAll(RegExp(r'\D'), ''),
+                        'linkedin': linkedinCtrl.text.trim().isNotEmpty ? linkedinCtrl.text.trim() : null,
+                        'avatar': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+                        'portfolio': ['https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=600'],
+                        'isVerified': true,
+                      });
+                    });
+
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('✓ Your professional skill & portfolio have been published!')),
+                    );
+                  },
+                  child: const Text('Publish Skill Portfolio Now', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildProductCard(Map<String, dynamic> item) {
+    final isSaved = _savedProductIds.contains(item['id']);
+    final isPromoted = item['isPromoted'] == true;
+
     return GestureDetector(
       onTap: () {
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => ProductDetailView(item: item)),
+          MaterialPageRoute(
+            builder: (_) => ProductDetailView(
+              item: item,
+              isSaved: isSaved,
+              onToggleSave: () => _toggleBookmark(item['id'] as String),
+            ),
+          ),
         );
       },
       child: Card(
-        color: Colors.white,
-        elevation: 0.5,
+        elevation: 1,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -696,20 +1740,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   height: 120,
                   width: double.infinity,
                   fit: BoxFit.cover,
-                ),
-                Positioned(
-                  top: 6,
-                  right: 6,
-                  child: Material(
-                    color: Colors.white.withOpacity(0.95),
-                    shape: const CircleBorder(),
-                    child: IconButton(
-                      visualDensity: VisualDensity.compact,
-                      iconSize: 18,
-                      onPressed: () => _toggleSaved(item['id'] as String),
-                      icon: Icon(_savedProductIds.contains(item['id']) ? Icons.bookmark : Icons.bookmark_border,
-                          color: const Color(0xFF00B53F)),
-                    ),
+                  errorBuilder: (_, __, ___) => Container(
+                    height: 120,
+                    color: Colors.grey.shade200,
+                    child: const Icon(Icons.image, color: Colors.grey),
                   ),
                 ),
                 Positioned(
@@ -718,13 +1752,46 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.95),
+                      color: Colors.white.withOpacity(0.9),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
-                      item['sellerTenure'] as String,
-                      style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
+                      item['sellerTenure'] as String? ?? 'VERIFIED',
+                      style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold),
                     ),
+                  ),
+                ),
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: Row(
+                    children: [
+                      if (isPromoted)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                          margin: const EdgeInsets.only(right: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF6600),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text('🔥 PROMOTED', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)),
+                        ),
+                      GestureDetector(
+                        onTap: () => _toggleBookmark(item['id'] as String),
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            isSaved ? Icons.bookmark : Icons.bookmark_outline,
+                            color: isSaved ? const Color(0xFFFF6600) : Colors.grey,
+                            size: 16,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -735,37 +1802,752 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    item['price'] as String,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF00B53F),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
                     item['title'] as String,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
+                  Text(
+                    item['price'] as String,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFFFF6600),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
                   Row(
                     children: [
-                      const Icon(Icons.location_on, size: 12, color: Colors.grey),
+                      const Icon(Icons.location_on, size: 11, color: Colors.grey),
                       const SizedBox(width: 2),
                       Expanded(
                         child: Text(
                           item['location'] as String,
-                          style: const TextStyle(fontSize: 10, color: Colors.grey),
+                          style: const TextStyle(fontSize: 9.5, color: Colors.grey),
                           overflow: TextOverflow.ellipsis,
                         ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      item['condition'] as String? ?? 'Verified',
+                      style: const TextStyle(fontSize: 9, color: Colors.black54, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // TAB 1: SAVED ADS
+  Widget _buildSavedTab() {
+    final savedList = _products.where((p) => _savedProductIds.contains(p['id'])).toList();
+
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Saved Wishlist (${savedList.length})', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              if (savedList.isNotEmpty)
+                TextButton(
+                  onPressed: () {
+                    setState(() => _savedProductIds.clear());
+                  },
+                  child: const Text('Clear all', style: TextStyle(color: Colors.red, fontSize: 12)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (savedList.isEmpty)
+            Expanded(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.bookmark_outline, size: 64, color: Colors.grey),
+                    const SizedBox(height: 12),
+                    const Text('No saved ads yet', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    const Text('Tap the bookmark icon on any item to save it here for quick access.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 12)),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6600)),
+                      onPressed: () => setState(() => _currentIndex = 0),
+                      child: const Text('Browse Marketplace', style: TextStyle(color: Colors.white)),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            Expanded(
+              child: GridView.builder(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                  childAspectRatio: 0.68,
+                ),
+                itemCount: savedList.length,
+                itemBuilder: (context, index) => _buildProductCard(savedList[index]),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // TAB 3: MESSAGES
+  Widget _buildMessagesTab() {
+    return ListView.builder(
+      itemCount: _chatThreads.length,
+      itemBuilder: (context, index) {
+        final thread = _chatThreads[index];
+        return ListTile(
+          leading: CircleAvatar(
+            backgroundColor: const Color(0xFFFF6600),
+            child: Text((thread['seller'] as String)[0], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+          title: Text(thread['seller'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          subtitle: Text('${thread['itemTitle']} · ${thread['lastMessage']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+          trailing: Text(thread['time'] as String, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+          onTap: () => _openChatDialog(thread),
+        );
+      },
+    );
+  }
+
+  void _openChatDialog(Map<String, dynamic> thread) {
+    final textController = TextEditingController();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final messages = thread['messages'] as List;
+
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: Container(
+              height: 450,
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(thread['seller'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                          Text(thread['itemTitle'] as String, style: const TextStyle(color: Colors.grey, fontSize: 11)),
+                        ],
+                      ),
+                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                    ],
+                  ),
+                  const Divider(),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: messages.length,
+                      itemBuilder: (c, i) {
+                        final msg = messages[i];
+                        final isMe = msg['from'] == 'me';
+                        return Align(
+                          alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(vertical: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: isMe ? const Color(0xFFFF6600) : Colors.grey.shade200,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              msg['text'] as String,
+                              style: TextStyle(color: isMe ? Colors.white : Colors.black87, fontSize: 12),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: textController,
+                          decoration: const InputDecoration(
+                            hintText: 'Type your message...',
+                            hintStyle: TextStyle(fontSize: 12),
+                            border: OutlineInputBorder(),
+                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        icon: const Icon(Icons.send, color: Color(0xFFFF6600)),
+                        onPressed: () {
+                          if (textController.text.trim().isNotEmpty) {
+                            setSheetState(() {
+                              messages.add({'from': 'me', 'text': textController.text.trim()});
+                            });
+                            textController.clear();
+                          }
+                        },
                       ),
                     ],
                   ),
                 ],
               ),
             ),
+          );
+        },
+      ),
+    );
+  }
+
+  // TAB 4: PROFILE & SELLER MONETIZATION
+  Widget _buildProfileTab() {
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        // Seller Profile Card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey.shade200),
+          ),
+          child: Row(
+            children: [
+              const CircleAvatar(
+                radius: 28,
+                backgroundColor: Color(0xFFFF6600),
+                child: Icon(Icons.person, color: Colors.white, size: 32),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: const [
+                        Text('Diaspora Trader', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                        SizedBox(width: 4),
+                        Icon(Icons.verified, color: Color(0xFFFF6600), size: 16),
+                      ],
+                    ),
+                    const Text('+234 803 456 7890 · Lekki, Lagos', style: TextStyle(color: Colors.grey, fontSize: 11)),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.orange.shade200),
+                      ),
+                      child: const Text('NIN Verified · Hub Approved Seller', style: TextStyle(color: Color(0xFFFF6600), fontSize: 9.5, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        // Share Storefront Deep Link
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [Colors.orange.shade50, Colors.amber.shade50]),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.orange.shade200),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Share Storefront & Skills Portfolio', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              const SizedBox(height: 2),
+              const Text('Share your unique deep link on WhatsApp, Instagram & X', style: TextStyle(color: Colors.black54, fontSize: 11)),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6600)),
+                  onPressed: () {
+                    Clipboard.setData(const ClipboardData(text: 'https://diasporamall.com/?seller=diaspora-trader'));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('🔗 Storefront deep link copied to clipboard!')),
+                    );
+                  },
+                  icon: const Icon(Icons.share, size: 16, color: Colors.white),
+                  label: const Text('Copy Storefront Deep Link', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        // Seller Monetization Dashboard & Plan Tiers
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0F172A),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.workspace_premium, color: Colors.amber, size: 20),
+                      const SizedBox(width: 6),
+                      Text('Plan: $_currentPlanName', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                    ],
+                  ),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFFF6600),
+                      side: const BorderSide(color: Color(0xFFFF6600)),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    ),
+                    onPressed: _showUpgradePlansModal,
+                    child: const Text('Upgrade Plan', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: const Color(0xFF1E293B), borderRadius: BorderRadius.circular(8)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Capacity', style: TextStyle(color: Colors.grey, fontSize: 10)),
+                          Text('2 / $_listingLimit Ads', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: const Color(0xFF1E293B), borderRadius: BorderRadius.circular(8)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Free Boosts', style: TextStyle(color: Colors.grey, fontSize: 10)),
+                          Text('$_boostsRemaining Credits', style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        // Settings items
+        ListTile(
+          tileColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          leading: const Icon(Icons.language, color: Color(0xFFFF6600)),
+          title: const Text('Pan-African Language Settings', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+          subtitle: const Text('English, Français, Kiswahili, العربية', style: TextStyle(fontSize: 11)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Language set to English (Pan-African default)')));
+          },
+        ),
+        const SizedBox(height: 8),
+        ListTile(
+          tileColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          leading: const Icon(Icons.policy, color: Color(0xFFFF6600)),
+          title: const Text('Terms of Service & Privacy Policy', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: _showLegalSheet,
+        ),
+      ],
+    );
+  }
+
+  // POST AD MODAL
+  void _showPostAdModal() {
+    final titleCtrl = TextEditingController();
+    final priceCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    String selectedCat = 'vehicles';
+    String condition = 'Brand New';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: Container(
+              height: 520,
+              padding: const EdgeInsets.all(16),
+              child: ListView(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Post an Ad (Free Listing)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(8)),
+                    child: Text('Free Listing under $_currentPlanName. Subject to Admin Moderation Review.', style: const TextStyle(fontSize: 11, color: Color(0xFFFF6600), fontWeight: FontWeight.bold)),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: titleCtrl,
+                    decoration: const InputDecoration(labelText: 'Product Title *', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: priceCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Price (₦) *', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: selectedCat,
+                    decoration: const InputDecoration(labelText: 'Category *', border: OutlineInputBorder()),
+                    items: const [
+                      DropdownMenuItem(value: 'vehicles', child: Text('Vehicles')),
+                      DropdownMenuItem(value: 'phones', child: Text('Phones & Tablets')),
+                      DropdownMenuItem(value: 'fashion', child: Text('Fashion')),
+                      DropdownMenuItem(value: 'electronics', child: Text('Electronics')),
+                      DropdownMenuItem(value: 'services', child: Text('Services')),
+                    ],
+                    onChanged: (v) => setSheetState(() => selectedCat = v!),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: condition,
+                    decoration: const InputDecoration(labelText: 'Condition *', border: OutlineInputBorder()),
+                    items: const [
+                      DropdownMenuItem(value: 'Brand New', child: Text('Brand New')),
+                      DropdownMenuItem(value: 'Foreign Used', child: Text('Foreign Used')),
+                      DropdownMenuItem(value: 'Local Used', child: Text('Local Used')),
+                    ],
+                    onChanged: (v) => setSheetState(() => condition = v!),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: descCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(labelText: 'Description *', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFFF6600),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    onPressed: () {
+                      if (titleCtrl.text.trim().isEmpty || priceCtrl.text.trim().isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please fill all required fields.')));
+                        return;
+                      }
+
+                      final newProd = {
+                        'id': 'user-${DateTime.now().millisecondsSinceEpoch}',
+                        'title': titleCtrl.text.trim(),
+                        'price': '₦ ${priceCtrl.text.trim()}',
+                        'priceValue': num.tryParse(priceCtrl.text.trim()) ?? 100000,
+                        'negotiable': true,
+                        'condition': condition,
+                        'location': _selectedCity,
+                        'category': selectedCat,
+                        'sellerTenure': 'NEW SELLER',
+                        'seller': 'Diaspora Trader',
+                        'phone': '+234 803 456 7890',
+                        'whatsapp': '2348034567890',
+                        'badge': 'verified',
+                        'isPromoted': false,
+                        'status': 'pending', // Under review
+                        'isInspected': true,
+                        'imageUrl': 'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=600',
+                        'description': descCtrl.text.trim(),
+                      };
+
+                      setState(() {
+                        _products.insert(0, newProd);
+                      });
+
+                      Navigator.pop(ctx);
+
+                      showDialog(
+                        context: context,
+                        builder: (c) => AlertDialog(
+                          title: Row(
+                            children: const [
+                              Icon(Icons.hourglass_top, color: Colors.orange),
+                              SizedBox(width: 8),
+                              Text('Submitted for Review!'),
+                            ],
+                          ),
+                          content: const Text('Your ad was submitted successfully! It is now pending approval in the Admin Moderation queue before going live on Diaspora Mall.'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK')),
+                          ],
+                        ),
+                      );
+                    },
+                    child: const Text('Submit Ad for Admin Review', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  // ADMIN MODERATION MODAL
+  void _showAdminModal() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final pending = _products.where((p) => p['status'] == 'pending').toList();
+
+          return Container(
+            height: 500,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Admin Moderation Center', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                  ],
+                ),
+                Text('Pending Ads Queue (${pending.length})', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                const Divider(),
+                if (pending.isEmpty)
+                  const Expanded(
+                    child: Center(
+                      child: Text('No pending ads waiting for moderation.'),
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: pending.length,
+                      itemBuilder: (c, i) {
+                        final item = pending[i];
+                        return Card(
+                          margin: const EdgeInsets.symmetric(vertical: 6),
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(item['title'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                Text('${item['price']} · Seller: ${item['seller']}', style: const TextStyle(color: Color(0xFFFF6600), fontSize: 11, fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    ElevatedButton.icon(
+                                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6600)),
+                                      onPressed: () {
+                                        setState(() {
+                                          item['status'] = 'approved';
+                                        });
+                                        setSheetState(() {});
+                                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Ad approved and published live!')));
+                                      },
+                                      icon: const Icon(Icons.check, size: 16, color: Colors.white),
+                                      label: const Text('Approve', style: TextStyle(color: Colors.white, fontSize: 11)),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                                      onPressed: () {
+                                        setState(() {
+                                          _products.removeWhere((p) => p['id'] == item['id']);
+                                        });
+                                        setSheetState(() {});
+                                      },
+                                      icon: const Icon(Icons.close, size: 16),
+                                      label: const Text('Reject', style: TextStyle(fontSize: 11)),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  // SELLER PLANS MODAL
+  void _showUpgradePlansModal() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Container(
+        height: 520,
+        padding: const EdgeInsets.all(16),
+        child: ListView(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Seller Subscription Tiers', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+              ],
+            ),
+            const Text('Upgrade your listing capacity and get free monthly boosts', style: TextStyle(color: Colors.grey, fontSize: 12)),
+            const SizedBox(height: 12),
+            _buildPlanCard('Starter Seller', '₦4,900/mo', 20, 2, () {
+              setState(() {
+                _currentPlanName = 'Starter Seller';
+                _listingLimit = 20;
+                _boostsRemaining = 2;
+              });
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Plan upgraded to Starter Seller!')));
+            }),
+            _buildPlanCard('Business Growth', '₦14,900/mo', 60, 6, () {
+              setState(() {
+                _currentPlanName = 'Business Growth';
+                _listingLimit = 60;
+                _boostsRemaining = 6;
+              });
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Plan upgraded to Business Growth!')));
+            }),
+            _buildPlanCard('VIP Enterprise', '₦34,900/mo', 999, 15, () {
+              setState(() {
+                _currentPlanName = 'VIP Enterprise';
+                _listingLimit = 999;
+                _boostsRemaining = 15;
+              });
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Plan upgraded to VIP Enterprise!')));
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlanCard(String name, String price, int limit, int boosts, VoidCallback onSelect) {
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                Text(price, style: const TextStyle(color: Color(0xFFFF6600), fontWeight: FontWeight.w900, fontSize: 12)),
+                Text('Up to $limit listings · $boosts free boosts/mo', style: const TextStyle(color: Colors.grey, fontSize: 10)),
+              ],
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6600)),
+              onPressed: onSelect,
+              child: const Text('Select', style: TextStyle(color: Colors.white, fontSize: 11)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showEscrowInfo() {
+    showDialog(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Row(
+          children: const [
+            Icon(Icons.shield, color: Color(0xFFFF6600)),
+            SizedBox(width: 8),
+            Text('Hub Escrow Protection'),
+          ],
+        ),
+        content: const Text('All transactions on Diaspora Mall can be inspected at our physical inspection hubs in Lagos, Accra, Nairobi, London, and Atlanta before funds are released to sellers.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Understood')),
+        ],
+      ),
+    );
+  }
+
+  void _showLegalSheet() {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: ListView(
+          children: const [
+            Text('Terms of Service & Privacy Policy', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            SizedBox(height: 12),
+            Text('1. Freemium Marketplace: Basic listings are free for all verified sellers.'),
+            SizedBox(height: 6),
+            Text('2. Escrow Protection: Buyers can opt for Physical Hub inspection before funds release.'),
+            SizedBox(height: 6),
+            Text('3. Transparent Promotions: Promoted placements increase exposure across feeds without false guarantees.'),
+            SizedBox(height: 6),
+            Text('4. Data Privacy: Sellers contact and NIN information are encrypted and protected.'),
           ],
         ),
       ),
@@ -777,37 +2559,122 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       context: context,
       builder: (ctx) => ListView(
         children: [
-          ListTile(title: const Text('All Nigeria 🇳🇬'), onTap: () { setState(() => _selectedCity = 'All Nigeria'); Navigator.pop(ctx); }),
-          ListTile(title: const Text('Lagos 🇳🇬'), onTap: () { setState(() => _selectedCity = 'Lagos'); Navigator.pop(ctx); }),
-          ListTile(title: const Text('Abuja 🇳🇬'), onTap: () { setState(() => _selectedCity = 'Abuja'); Navigator.pop(ctx); }),
-          ListTile(title: const Text('Accra, Ghana 🇬🇭'), onTap: () { setState(() => _selectedCity = 'Accra'); Navigator.pop(ctx); }),
-          ListTile(title: const Text('London, UK 🇬🇧'), onTap: () { setState(() => _selectedCity = 'London'); Navigator.pop(ctx); }),
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('Select Marketplace Hub Country', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ),
+          ListTile(title: const Text('Lagos, Nigeria 🇳🇬 (Ikeja Hub)'), onTap: () { setState(() => _selectedCity = 'Lagos 🇳🇬'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('Abuja, Nigeria 🇳🇬 (Garki Hub)'), onTap: () { setState(() => _selectedCity = 'Abuja 🇳🇬'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('Accra, Ghana 🇬🇭 (Airport City Hub)'), onTap: () { setState(() => _selectedCity = 'Accra 🇬🇭'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('Nairobi, Kenya 🇰🇪 (Westlands Hub)'), onTap: () { setState(() => _selectedCity = 'Nairobi 🇰🇪'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('London, UK 🇬🇧 (Diaspora Logistics Hub)'), onTap: () { setState(() => _selectedCity = 'London 🇬🇧'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('Atlanta, US 🇺🇸 (Global Trade Center)'), onTap: () { setState(() => _selectedCity = 'Atlanta 🇺🇸'); Navigator.pop(ctx); }),
         ],
       ),
     );
   }
 }
 
-class ProductDetailView extends StatelessWidget {
+class ProductDetailView extends StatefulWidget {
   final Map<String, dynamic> item;
+  final bool isSaved;
+  final VoidCallback onToggleSave;
 
-  const ProductDetailView({super.key, required this.item});
+  const ProductDetailView({
+    super.key,
+    required this.item,
+    required this.isSaved,
+    required this.onToggleSave,
+  });
+
+  @override
+  State<ProductDetailView> createState() => _ProductDetailViewState();
+}
+
+class _ProductDetailViewState extends State<ProductDetailView> {
+  bool _showPhone = false;
+  late bool _saved;
+
+  @override
+  void initState() {
+    super.initState();
+    _saved = widget.isSaved;
+  }
+
+  void _chatOnWhatsApp() {
+    final sellerName = widget.item['seller'] as String? ?? 'Seller';
+    final title = widget.item['title'] as String;
+    final price = widget.item['price'] as String;
+    final phone = (widget.item['phone'] as String? ?? '+2348023345590').replaceAll(RegExp(r'\D'), '');
+
+    final prefilledMessage = 'Hello $sellerName, I am interested in buying "$title" ($price) listed on Diaspora Mall.\n\nProduct Link: https://diasporamall.com/?product=${widget.item['id']}\n\nIs this available for Hub inspection?';
+
+    Clipboard.setData(ClipboardData(text: prefilledMessage));
+
+    showDialog(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Row(
+          children: const [
+            Icon(Icons.chat, color: Color(0xFF25D366)),
+            SizedBox(width: 8),
+            Text('Chat on WhatsApp'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Seller WhatsApp: $phone', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            const SizedBox(height: 8),
+            const Text('Pre-filled inquiry message copied to clipboard:', style: TextStyle(color: Colors.grey, fontSize: 11)),
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(8)),
+              child: Text(prefilledMessage, style: const TextStyle(fontSize: 10.5, fontStyle: FontStyle.italic)),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
+            onPressed: () {
+              Navigator.pop(c);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Launching WhatsApp with $sellerName...')),
+              );
+            },
+            child: const Text('Launch WhatsApp', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final item = widget.item;
+
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF00B53F),
-        elevation: 1,
-        title: const Text(
-          'Home page',
-          style: TextStyle(color: Color(0xFF00B53F), fontSize: 15, fontWeight: FontWeight.bold),
-        ),
+        title: Text(item['title'] as String, style: const TextStyle(fontSize: 14)),
         actions: [
-          IconButton(icon: const Icon(Icons.share, color: Colors.black87), onPressed: () {}),
-          IconButton(icon: const Icon(Icons.bookmark_outline, color: Colors.black87), onPressed: () {}),
-          const SizedBox(width: 8),
+          IconButton(
+            icon: const Icon(Icons.share),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: 'https://diasporamall.com/?product=${item['id']}'));
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('🔗 Link copied to clipboard!')));
+            },
+          ),
+          IconButton(
+            icon: Icon(_saved ? Icons.bookmark : Icons.bookmark_outline),
+            onPressed: () {
+              setState(() => _saved = !_saved);
+              widget.onToggleSave();
+            },
+          ),
         ],
       ),
       body: ListView(
@@ -817,6 +2684,7 @@ class ProductDetailView extends StatelessWidget {
             height: 250,
             width: double.infinity,
             fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Container(height: 250, color: Colors.grey.shade200, child: const Icon(Icons.image, size: 48, color: Colors.grey)),
           ),
           Container(
             color: Colors.white,
@@ -828,49 +2696,141 @@ class ProductDetailView extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(item['location'] as String, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(4)),
-                      child: const Text('Promoted', style: TextStyle(fontSize: 10, color: Colors.black54)),
-                    ),
+                    if (item['isPromoted'] == true)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(color: Colors.orange.shade100, borderRadius: BorderRadius.circular(4)),
+                        child: const Text('🔥 Promoted Ad', style: TextStyle(fontSize: 10, color: Color(0xFFFF6600), fontWeight: FontWeight.bold)),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(item['title'] as String, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(item['title'] as String, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
-                Text(item['price'] as String, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF00B53F))),
-                const SizedBox(height: 16),
+                Text(item['price'] as String, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFFFF6600))),
+                const SizedBox(height: 14),
+
+                // Main Contact & WhatsApp Buttons
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF00B53F),
-                          side: const BorderSide(color: Color(0xFF00B53F), width: 1.5),
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF25D366),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
-                        onPressed: () {},
-                        icon: const Icon(Icons.chat),
-                        label: const Text('Chat on WhatsApp'),
+                        onPressed: _chatOnWhatsApp,
+                        icon: const Icon(Icons.chat, size: 18),
+                        label: const Text('Chat on WhatsApp', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF00B53F),
+                          backgroundColor: const Color(0xFFFF6600),
                           foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
-                        onPressed: () {},
-                        icon: const Icon(Icons.phone),
-                        label: const Text('Show contact'),
+                        onPressed: () {
+                          setState(() => _showPhone = !_showPhone);
+                        },
+                        icon: const Icon(Icons.phone, size: 18),
+                        label: Text(_showPhone ? (item['phone'] as String? ?? '+234 802 334 5590') : 'Show Contact', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                       ),
                     ),
                   ],
+                ),
+
+                const SizedBox(height: 16),
+                const Divider(),
+
+                // Escrow Hub Inspection Notice
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.shade50,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.orange.shade200),
+                  ),
+                  child: Row(
+                    children: const [
+                      Icon(Icons.shield_outlined, color: Color(0xFFFF6600), size: 24),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Hub Inspection Guaranteed: Payment is held safely in escrow until you inspect and approve item at any physical hub.',
+                          style: TextStyle(fontSize: 11, color: Colors.black87),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+                const Text('Description', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                Text(item['description'] as String? ?? 'Authentic item on Diaspora Mall.', style: const TextStyle(fontSize: 12, color: Colors.black87, height: 1.4)),
+
+                if (item['specs'] != null) ...[
+                  const SizedBox(height: 16),
+                  const Text('Specifications', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  ...(item['specs'] as Map<String, dynamic>).entries.map((e) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(e.key, style: const TextStyle(color: Colors.grey, fontSize: 11)),
+                        Text('${e.value}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                      ],
+                    ),
+                  )),
+                ],
+
+                const SizedBox(height: 16),
+                const Text('Seller Information', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const CircleAvatar(backgroundColor: Color(0xFFFF6600), child: Icon(Icons.store, color: Colors.white)),
+                  title: Text(item['seller'] as String? ?? 'Verified Seller', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  subtitle: Text('${item['sellerTenure']} · Responsive within 5 mins', style: const TextStyle(fontSize: 11, color: Colors.grey)),
                 ),
               ],
             ),
           ),
         ],
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.all(10),
+        color: Colors.white,
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  setState(() => _showPhone = !_showPhone);
+                },
+                icon: const Icon(Icons.call, size: 16),
+                label: Text(_showPhone ? (item['phone'] as String? ?? 'Call') : 'Call Seller', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white),
+                onPressed: _chatOnWhatsApp,
+                icon: const Icon(Icons.chat, size: 16),
+                label: const Text('Chat on WhatsApp', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

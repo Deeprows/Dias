@@ -1,20 +1,32 @@
 import React from 'react';
-import { MapPin, User, ShieldCheck } from 'lucide-react';
+import { MapPin, User, ShieldCheck, Bookmark } from 'lucide-react';
 import { Product } from '../types';
 
 interface ProductCardProps {
   product: Product;
   onSelectProduct: (product: Product) => void;
+  isBookmarked?: boolean;
+  onToggleBookmark?: (productId: string, e: React.MouseEvent) => void;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   onSelectProduct,
+  isBookmarked = false,
+  onToggleBookmark,
 }) => {
   return (
     <div
       onClick={() => onSelectProduct(product)}
-      className="bg-white rounded-xl overflow-hidden border border-slate-200/90 shadow-2xs hover:shadow-md transition-all flex flex-col cursor-pointer active:scale-[0.98]"
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelectProduct(product);
+        }
+      }}
+      className="bg-white rounded-xl overflow-hidden border border-slate-200/90 shadow-2xs hover:shadow-md transition-all flex flex-col cursor-pointer active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#FF6600]"
     >
       {/* Top Image with Seller Tenure Badge & Verified Badge */}
       <div className="relative w-full aspect-4/3 bg-slate-100 overflow-hidden">
@@ -33,8 +45,27 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </div>
         )}
 
-        {/* Top-Right Verified Hub / Verified ID Badge / Promoted Badge */}
-        <div className="absolute top-2 right-2 flex flex-col gap-1 items-end">
+        {/* Top-Right Bookmark Button & Promoted/Inspected Badges */}
+        <div className="absolute top-2 right-2 flex flex-col gap-1 items-end z-10">
+          {onToggleBookmark && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleBookmark(product.id, e);
+              }}
+              className={`p-1.5 rounded-full shadow-md transition-all cursor-pointer backdrop-blur-xs active:scale-90 ${
+                isBookmarked 
+                  ? 'bg-[#FF6600] text-white' 
+                  : 'bg-white/90 text-slate-600 hover:text-[#FF6600]'
+              }`}
+              title={isBookmarked ? 'Remove from Saved Wishlist' : 'Save to Wishlist'}
+              aria-label={isBookmarked ? 'Remove from Saved Wishlist' : 'Save to Wishlist'}
+            >
+              <Bookmark className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-white text-white' : ''}`} />
+            </button>
+          )}
+
           {(product.isPromoted || (product.promotion && !product.promotion.isExpired)) && (
             <div className="flex items-center gap-1 bg-gradient-to-r from-orange-600 to-amber-500 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full shadow-xs animate-pulse">
               <span className="text-yellow-200 text-[10px]">🔥</span>
