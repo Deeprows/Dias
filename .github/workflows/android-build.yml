@@ -1,4 +1,4 @@
-name: Diaspora Mall - Single Android APK Build & GitHub Release
+name: Diaspora Mall - Native Flutter Android APK
 
 on:
   push:
@@ -11,46 +11,29 @@ on:
 
 jobs:
   build-android:
-    name: Build One Universal Android APK
+    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js for Web App
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Install Web Dependencies
-        run: npm install --legacy-peer-deps
-
-      - name: Build Web App (Vite & TypeScript)
-        run: npm run build
-
-      - name: Bundle Web App into Flutter APK Assets
-        run: |
-          rm -rf android_flutter/assets/webapp
-          mkdir -p android_flutter/assets/webapp
-          cp -r dist/. android_flutter/assets/webapp/
-          test -f android_flutter/assets/webapp/index.html
-          echo "Bundled $(find android_flutter/assets/webapp -type f | wc -l) web files into Flutter APK assets."
-
-      - name: Set up Java Development Kit (JDK 17)
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
           cache: 'gradle'
 
-      - name: Set up Flutter Environment
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.x'
           channel: 'stable'
           cache: true
 
+      # Restore the Android Gradle scaffold (wrapper, launcher PNGs) without
+      # overwriting this project's own manifest, styles, icon and Kotlin files.
       - name: Restore missing Android project scaffold
         working-directory: ./android_flutter
         run: |
@@ -58,27 +41,18 @@ jobs:
           flutter create --platforms=android --org com.diasporamall --project-name diaspora_mall "$scaffold_dir/diaspora_mall"
           mkdir -p android
           cp -a -n "$scaffold_dir/diaspora_mall/android/." android/
-          test -f android/build.gradle
-          test -f android/settings.gradle
-          test -f android/gradle/wrapper/gradle-wrapper.properties
-          test -f android/gradlew
           chmod +x android/gradlew
           sed -i 's#^distributionUrl=.*#distributionUrl=https\\://services.gradle.org/distributions/gradle-8.4-all.zip#' android/gradle/wrapper/gradle-wrapper.properties
-          grep -q 'gradle-8.4-all.zip' android/gradle/wrapper/gradle-wrapper.properties
-          echo "Android Gradle scaffold restored with Gradle 8.4."
 
-      - name: Verify Flutter Installation
-        run: flutter doctor -v
-
-      - name: Install Dependencies
+      - name: Install dependencies
         working-directory: ./android_flutter
         run: flutter pub get
 
-      - name: Build Android Release APK
+      - name: Build release APK
         working-directory: ./android_flutter
         run: flutter build apk --release
 
-      - name: Upload Single Universal APK as Artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: diaspora-mall-android
@@ -86,14 +60,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Create GitHub Release (On Version Tag)
+      - name: Create GitHub Release (on version tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            ./android_flutter/build/app/outputs/flutter-apk/app-release.apk
-          draft: false
-          prerelease: false
+          files: ./android_flutter/build/app/outputs/flutter-apk/app-release.apk
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
