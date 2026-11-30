@@ -3641,7 +3641,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
               right: 10,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: Colors.black75, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: Colors.black.withOpacity(0.75), borderRadius: BorderRadius.circular(12)),
                 child: Row(
                   children: const [
                     Icon(Icons.zoom_in, color: Color(0xFFFF6600), size: 14),
