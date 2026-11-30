@@ -3575,7 +3575,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 label('Price (₦ NGN) *'),
                 TextField(controller: priceCtrl, keyboardType: TextInputType.number,
                   decoration: field('e.g. 5500000', prefix: const Padding(
-                    padding: EdgeInsets.all(13), child: Text('₦', style: TextStyle(fontWeight: FontWeight.w800, color: muted)))),
+                    padding: EdgeInsets.all(13), child: Text('₦', style: TextStyle(fontWeight: FontWeight.w800, color: muted))))),
               ])),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
