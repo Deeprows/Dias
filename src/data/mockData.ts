@@ -248,6 +248,8 @@ export const MOCK_PRODUCTS: Product[] = [
       'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=900&auto=format&fit=crop&q=80',
       'https://images.unsplash.com/photo-1563720223185-11003d516935?w=900&auto=format&fit=crop&q=80',
       'https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=900&auto=format&fit=crop&q=80',
+      'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=900&auto=format&fit=crop&q=80',
+      'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?w=900&auto=format&fit=crop&q=80',
     ],
     seller: {
       id: 'seller-solam-energy',

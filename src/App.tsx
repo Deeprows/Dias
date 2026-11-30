@@ -613,14 +613,22 @@ export default function App() {
 
   const pendingCount = products.filter(p => p.status === 'pending').length;
   const isRtl = currentLanguage === 'ar';
+  const isNativeApk = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('native_apk') === '1' || Boolean((window as unknown as { DiasporaNative?: unknown }).DiasporaNative);
+  }, []);
 
   return (
-    <div className="min-h-screen bg-slate-900 flex justify-center selection:bg-[#FF6600] selection:text-white">
+    <div className={isNativeApk ? 'min-h-screen bg-[#FAF8F5] selection:bg-[#FF6600] selection:text-white' : 'min-h-screen bg-slate-900 flex justify-center selection:bg-[#FF6600] selection:text-white'}>
       <div 
         dir={isRtl ? 'rtl' : 'ltr'}
-        className="w-full max-w-[430px] bg-[#FAF8F5] min-h-screen flex flex-col shadow-2xl relative border-x border-slate-800"
+        className={isNativeApk
+          ? 'w-full bg-[#FAF8F5] min-h-screen flex flex-col relative'
+          : 'w-full max-w-[430px] bg-[#FAF8F5] min-h-screen flex flex-col shadow-2xl relative border-x border-slate-800'}
       >
-        <div className="bg-[#FF6600] text-white px-4 pt-1.5 pb-1 flex items-center justify-between text-[11px] font-semibold tracking-tight select-none">
+        {!isNativeApk && (
+          <div className="bg-[#FF6600] text-white px-4 pt-1.5 pb-1 flex items-center justify-between text-[11px] font-semibold tracking-tight select-none">
           <div className="flex items-center gap-1.5">
             <span>{currentTime}</span>
             <span className="text-[10px] opacity-80">P</span>
@@ -636,7 +644,8 @@ export default function App() {
               <Battery className="w-3.5 h-3.5" />
             </div>
           </div>
-        </div>
+          </div>
+        )}
 
         {/* Account Status Review Banner */}
         {accountStatus === 'pending_review' && (
@@ -1643,11 +1652,13 @@ export default function App() {
           onClose={() => setLegalModalType(null)}
         />
 
-        <AndroidAppModal
-          isOpen={isAndroidModalOpen}
-          onClose={() => setIsAndroidModalOpen(false)}
-          onToggleAndroidView={() => {}}
-        />
+        {!isNativeApk && (
+          <AndroidAppModal
+            isOpen={isAndroidModalOpen}
+            onClose={() => setIsAndroidModalOpen(false)}
+            onToggleAndroidView={() => {}}
+          />
+        )}
       </div>
     </div>
   );

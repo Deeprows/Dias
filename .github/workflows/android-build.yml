@@ -29,6 +29,14 @@ jobs:
       - name: Build Web App (Vite & TypeScript)
         run: npm run build
 
+      - name: Bundle Web App into Flutter APK Assets
+        run: |
+          rm -rf android_flutter/assets/webapp
+          mkdir -p android_flutter/assets/webapp
+          cp -r dist/. android_flutter/assets/webapp/
+          test -f android_flutter/assets/webapp/index.html
+          echo "Bundled $(find android_flutter/assets/webapp -type f | wc -l) web files into Flutter APK assets."
+
       - name: Set up Java Development Kit (JDK 17)
         uses: actions/setup-java@v4
         with:

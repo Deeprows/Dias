@@ -128,9 +128,18 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   const [reportDetails, setReportDetails] = useState('');
   const [reportSubmitted, setReportSubmitted] = useState(false);
 
+  useEffect(() => {
+    setActivePhotoIndex(0);
+  }, [product.id]);
+
   const images = product.images.length > 0 ? product.images : [
     'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=900'
   ];
+
+  const safeActiveIndex = activePhotoIndex < images.length ? activePhotoIndex : 0;
+  const sidePhotos = images
+    .map((url, idx) => ({ url, idx }))
+    .filter((item) => item.idx !== safeActiveIndex);
 
   const similarProducts = allProducts
     .filter(p => p.id !== product.id && (p.categoryId === product.categoryId || p.seller.storeName === product.seller.storeName))
@@ -152,12 +161,28 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   };
 
   const handleNativeShare = async () => {
+    const shareTitle = product.title;
+    const shareText = `Check out ${product.title} on Diaspora Mall for ${product.priceFormatted || product.price}`;
+    const shareUrl = window.location.href;
+    const nativeBridge = (window as unknown as { DiasporaNative?: { postMessage: (msg: string) => void } }).DiasporaNative;
+
+    if (nativeBridge) {
+      nativeBridge.postMessage(JSON.stringify({
+        type: 'share',
+        title: shareTitle,
+        text: shareText,
+        url: shareUrl,
+      }));
+      setShowShareModal(false);
+      return;
+    }
+
     if (navigator.share) {
       try {
         await navigator.share({
-          title: product.title,
-          text: `Check out ${product.title} on Diaspora Mall for ${product.priceFormatted || product.price}`,
-          url: window.location.href,
+          title: shareTitle,
+          text: shareText,
+          url: shareUrl,
         });
         setShowShareModal(false);
       } catch (err) {
@@ -353,21 +378,21 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
             </div>
           ) : (
             /* Masonry / Asymmetric Grid for 3+ images */
-            <div className="grid grid-cols-3 gap-1 h-[360px]">
+            <div className="grid grid-cols-3 gap-1 h-[340px]">
               {/* Main Large Featured Photo */}
               <div 
                 className="col-span-2 relative h-full bg-black overflow-hidden cursor-zoom-in group"
                 onClick={() => {
-                  setActivePhotoIndex(0);
+                  setActivePhotoIndex(safeActiveIndex);
                   setZoomScale(1);
                   setZoomPosition({ x: 0, y: 0 });
                   setIsZoomModalOpen(true);
                 }}
               >
-                <img src={images[0]} alt={product.title} className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300" />
+                <img src={images[safeActiveIndex]} alt={`${product.title} ${safeActiveIndex + 1}`} className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300" />
                 <div className="absolute top-3 left-3 bg-[#FF6600] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1">
                   <Camera className="w-3 h-3" />
-                  <span>Featured View</span>
+                  <span>{safeActiveIndex === 0 ? 'Featured View' : `Photo ${safeActiveIndex + 1} of ${images.length}`}</span>
                 </div>
                 <div className="absolute top-3 right-3 bg-black/70 backdrop-blur-xs text-white text-[10px] font-bold px-2.5 py-1 rounded-md flex items-center gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
                   <Maximize2 className="w-3.5 h-3.5 text-[#FF6600]" />
@@ -377,43 +402,47 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
 
               {/* Side Stack of Smaller Photos */}
               <div className="col-span-1 grid grid-rows-2 gap-1 h-full">
-                <div 
-                  className="relative h-full bg-black overflow-hidden cursor-zoom-in group"
-                  onClick={() => {
-                    setActivePhotoIndex(1);
-                    setZoomScale(1);
-                    setZoomPosition({ x: 0, y: 0 });
-                    setIsZoomModalOpen(true);
-                  }}
-                >
-                  <img src={images[1]} alt={`${product.title} 2`} className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300" />
-                  <div className="absolute top-2 right-2 bg-black/70 backdrop-blur-xs text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
-                    2/{images.length}
-                  </div>
-                </div>
-
-                <div 
-                  className="relative h-full bg-black overflow-hidden cursor-zoom-in group"
-                  onClick={() => {
-                    setActivePhotoIndex(images.length > 2 ? 2 : 1);
-                    setZoomScale(1);
-                    setZoomPosition({ x: 0, y: 0 });
-                    setIsZoomModalOpen(true);
-                  }}
-                >
-                  <img src={images[images.length > 2 ? 2 : 1]} alt={`${product.title} 3`} className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300" />
-                  {images.length > 3 ? (
-                    <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center text-white text-center p-1 cursor-pointer group-hover:bg-black/50 transition-colors">
-                      <Camera className="w-5 h-5 text-[#FF6600] mb-0.5" />
-                      <span className="text-xs font-black">+{images.length - 3} Photos</span>
-                      <span className="text-[9px] text-slate-300">View All</span>
-                    </div>
-                  ) : (
+                {sidePhotos[0] && (
+                  <div 
+                    className="relative h-full bg-black overflow-hidden cursor-zoom-in group"
+                    onClick={() => {
+                      setActivePhotoIndex(sidePhotos[0].idx);
+                      setZoomScale(1);
+                      setZoomPosition({ x: 0, y: 0 });
+                      setIsZoomModalOpen(true);
+                    }}
+                  >
+                    <img src={sidePhotos[0].url} alt={`${product.title} ${sidePhotos[0].idx + 1}`} className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300" />
                     <div className="absolute top-2 right-2 bg-black/70 backdrop-blur-xs text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
-                      3/{images.length}
+                      {sidePhotos[0].idx + 1}/{images.length}
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
+
+                {sidePhotos[1] && (
+                  <div 
+                    className="relative h-full bg-black overflow-hidden cursor-zoom-in group"
+                    onClick={() => {
+                      setActivePhotoIndex(sidePhotos[1].idx);
+                      setZoomScale(1);
+                      setZoomPosition({ x: 0, y: 0 });
+                      setIsZoomModalOpen(true);
+                    }}
+                  >
+                    <img src={sidePhotos[1].url} alt={`${product.title} ${sidePhotos[1].idx + 1}`} className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300" />
+                    {images.length > 3 ? (
+                      <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center text-white text-center p-1 cursor-pointer group-hover:bg-black/50 transition-colors">
+                        <Camera className="w-5 h-5 text-[#FF6600] mb-0.5" />
+                        <span className="text-xs font-black">+{images.length - 3} Photos</span>
+                        <span className="text-[9px] text-slate-300">View All</span>
+                      </div>
+                    ) : (
+                      <div className="absolute top-2 right-2 bg-black/70 backdrop-blur-xs text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
+                        {sidePhotos[1].idx + 1}/{images.length}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -424,6 +453,55 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
             <span>{images.length} Photos · Tap any to open Masonry Lightbox</span>
           </div>
         </div>
+
+        {/* Thumbnail Strip beneath the main image when product has more than 3 photos */}
+        {images.length > 3 && (
+          <div className="bg-slate-900 border-t border-slate-800 px-3 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
+            {images.map((imgUrl, idx) => {
+              const isActive = safeActiveIndex === idx;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setActivePhotoIndex(idx)}
+                  aria-label={`Select photo ${idx + 1} of ${images.length}`}
+                  className={`relative w-14 h-14 rounded-lg overflow-hidden shrink-0 transition-all cursor-pointer ${
+                    isActive
+                      ? 'border-2 border-[#FF6600] ring-2 ring-[#FF6600]/30 scale-105 opacity-100 shadow-md'
+                      : 'border border-white/20 opacity-65 hover:opacity-100'
+                  }`}
+                >
+                  <img
+                    src={imgUrl}
+                    alt={`${product.title} thumbnail ${idx + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                  <span
+                    className={`absolute bottom-0.5 right-0.5 text-[9px] font-bold px-1 rounded ${
+                      isActive ? 'bg-[#FF6600] text-white' : 'bg-black/70 text-slate-200'
+                    }`}
+                  >
+                    {idx + 1}
+                  </span>
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => {
+                setActivePhotoIndex(safeActiveIndex);
+                setZoomScale(1);
+                setZoomPosition({ x: 0, y: 0 });
+                setIsZoomModalOpen(true);
+              }}
+              className="shrink-0 h-14 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors"
+            >
+              <Maximize2 className="w-3.5 h-3.5 text-[#FF6600]" />
+              <span className="text-[10px] font-bold whitespace-nowrap">Zoom All</span>
+            </button>
+          </div>
+        )}
 
         {/* Primary Details Card */}
         <div className="bg-white p-4 border-b border-slate-200">

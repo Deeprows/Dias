@@ -10,10 +10,8 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  http: ^1.2.2
-  intl: ^0.19.0
-  cached_network_image: ^3.4.1
-  shared_preferences: ^2.3.2
+  webview_flutter: ">=4.8.0 <4.10.0"
+  webview_flutter_android: ">=3.16.0 <3.17.0"
 
 dev_dependencies:
   flutter_test:
@@ -24,3 +22,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    - assets/webapp/
+    - assets/webapp/assets/
+    - assets/webapp/assets/aistudio/
+    - assets/webapp/src/assets/images/

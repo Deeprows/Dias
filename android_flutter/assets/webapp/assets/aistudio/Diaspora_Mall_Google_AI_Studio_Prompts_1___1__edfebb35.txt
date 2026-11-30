@@ -1,0 +1,243 @@
+DIASPORA MALL — GOOGLE AI STUDIO IMPLEMENTATION PROMPTS Jiji-Style
+Freemium Marketplace Monetization
+
+PROJECT GOAL Update the existing Diaspora Mall application to use a
+freemium marketplace business model similar to Jiji. Sellers should be
+able to publish basic listings for free. Diaspora Mall should generate
+revenue through optional listing promotion, paid seller plans,
+advertising placements, and premium business tools.
+
+IMPORTANT RULES — APPLY TO EVERY PROMPT - Inspect the existing Diaspora
+Mall project before making changes. - Modify the existing application;
+do not create a new app or replace its architecture. - Preserve the
+current branding, navigation, features, database records,
+authentication, and working user flows. - Reuse existing components,
+services, APIs, and payment integrations wherever possible. - Do not
+remove or redesign unrelated screens. - Do not use fake payment
+confirmations, simulated transactions, or hardcoded premium status. -
+Never expose payment-provider secret keys in frontend code. - Enforce
+payment status, permissions, plan limits, and promotion expiry on the
+backend. - Add appropriate loading, empty, success, and error states. -
+Make all screens responsive and consistent with the existing Diaspora
+Mall UI. - Before finishing, test the complete seller and buyer journeys
+and report every file changed.
+
+PROMPT 1 — INSPECT AND PLAN Inspect the complete Diaspora Mall codebase
+and identify: 1. The frontend framework and app architecture. 2.
+Authentication and seller-account structure. 3. Product/listing database
+models and APIs. 4. Existing seller dashboard and product-upload flow.
+5. Existing payment provider and transaction-verification flow, if any.
+6. Admin dashboard and permission system. 7. Existing advertising,
+notification, analytics, and subscription features.
+
+Then provide a concise implementation plan showing which existing files,
+components, database tables, APIs, and screens need changes. Do not
+start unrelated refactoring. Preserve all existing functionality.
+
+PROMPT 2 — FREE PRODUCT LISTINGS Implement free basic product listings
+for registered sellers.
+
+Each listing should support: - Product title and detailed description. -
+Category and subcategory. - Price and currency. - Multiple product
+images. - New/used condition, where relevant. - Country, city, and
+seller location. - Delivery, shipping, or collection information. -
+Seller profile and available contact method. - Stock or availability
+status, where relevant. - Listing creation and expiry dates, if the
+existing product model supports expiry. - Draft, pending review, active,
+rejected, sold, and archived statuses.
+
+Requirements: - Let eligible sellers publish basic listings without
+payment. - Validate required fields and image uploads. - Add listing
+editing, deletion, pausing, and marking as sold. - Prevent duplicate or
+abusive submissions where practical. - Apply existing moderation and
+safety rules. - Keep buyer browsing and product-detail experiences
+working. - Do not impose arbitrary limits without making them
+configurable by the admin.
+
+PROMPT 3 — PAID PRODUCT PROMOTION Add optional paid promotion so sellers
+can pay to increase product visibility.
+
+Create configurable promotion options such as: - Boosted Listing:
+improve visibility in relevant search and category results. - Featured
+Listing: display in clearly labelled featured placements. - Top
+Placement: give a listing priority placement in selected relevant
+results. - Homepage Feature: show a listing in a designated homepage
+promotional area, subject to availability.
+
+Requirements: - Promotion duration and price must be configurable by an
+authorized admin. - Show sellers the price, duration, placement, and
+benefits before purchase. - Clearly label paid placements as “Sponsored”
+or “Promoted”. - Promotion must not falsely guarantee a sale, buyer
+contact, or a specific number of views. - Start the promotion only after
+the backend verifies successful payment. - Automatically expire
+promotions at the correct time. - Allow sellers to see promotion status,
+start/end dates, and performance. - Prevent expired or unpaid promotions
+from receiving paid-placement benefits. - Keep organic search results
+available and relevant.
+
+PROMPT 4 — SELLER SUBSCRIPTION PLANS Build an optional seller
+subscription system with configurable tiers.
+
+Suggested plan structure: - Free Seller: basic product listings and
+standard seller tools. - Starter Seller: higher listing allowance and
+basic performance insights. - Business Seller: larger listing allowance,
+enhanced storefront, and additional analytics. - Premium Seller: highest
+configurable limits, advanced business tools, and priority support
+benefits if the business can provide them.
+
+Requirements: - Do not hardcode prices or plan benefits. Store them in
+admin-managed configuration. - Display plan comparison, price, billing
+interval, and included benefits. - Support monthly and annual billing
+only if the payment provider supports them. - Show current plan, renewal
+date, payment status, and subscription history. - Support upgrade,
+downgrade, cancellation, and expiry. - Explain when a plan change takes
+effect. - Handle failed, pending, refunded, and cancelled payments
+correctly. - Enforce plan limits on the backend, not only in the UI. -
+Do not delete a seller’s products when a subscription expires. Apply a
+clear, configurable policy such as preventing new listings or marking
+excess listings inactive, with seller notification and an opportunity to
+manage listings.
+
+PROMPT 5 — PAY-PER-CLICK PROMOTIONAL CAMPAIGNS If technically supported
+by the current architecture, implement an optional pay-per-click
+campaign feature for sellers.
+
+Requirements: - Sellers can create a campaign for an eligible product or
+listing. - Sellers can set a budget and maximum cost per click within
+admin-defined limits. - Display the estimated campaign settings before
+confirmation. - Record valid clicks server-side and protect against
+obvious repeated, automated, or fraudulent clicks. - Charge only for
+clicks that meet the platform’s defined validity rules. - Do not charge
+for impressions. - Show campaign spend, remaining budget, valid clicks,
+and campaign status. - Stop the campaign when its budget is exhausted or
+its scheduled period ends. - Provide transaction records and
+downloadable reports where supported. - Do not launch this feature
+unless reliable server-side click validation and payment/accounting are
+available.
+
+PROMPT 6 — ADVERTISING REVENUE Create advertising placements for
+third-party advertisers and approved business campaigns.
+
+Possible placements: - Homepage banner. - Category-page banner. -
+Search-result sponsored placement. - Product-detail page advertising
+area. - Seller dashboard promotional area.
+
+Requirements: - Keep ads visually distinct from ordinary product
+listings. - Label advertisements clearly. - Create admin controls to
+add, edit, schedule, pause, and remove campaigns. - Support image,
+destination URL, campaign dates, placement, and campaign status. - Track
+impressions and clicks using reliable analytics. - Do not allow ads to
+cover essential controls or disrupt the shopping experience. - Apply
+moderation and destination-link safety checks. - If an external ad
+network is already integrated, preserve it and use its existing approved
+integration rather than duplicating it.
+
+PROMPT 7 — SELLER DASHBOARD AND ANALYTICS Upgrade the existing seller
+dashboard with a monetization and performance area.
+
+Show: - Total active listings. - Listing views. - Product enquiries or
+contacts, where trackable. - Promoted listings and their expiry dates. -
+Current subscription plan. - Campaign spending and remaining budget, if
+campaigns are enabled. - Recent transactions and invoices. - Listing
+performance over time. - Clear calls to action to promote a listing or
+compare plans.
+
+Requirements: - Use real data from the app’s backend. - Do not invent or
+display fabricated analytics. - Clearly distinguish views, clicks,
+enquiries, and completed sales. - Include helpful empty states for new
+sellers. - Respect seller-level data permissions so sellers cannot view
+another seller’s private analytics.
+
+PROMPT 8 — ADMIN MONETIZATION DASHBOARD Add monetization controls to the
+existing admin dashboard. Only authorized administrators should access
+these controls.
+
+Admin should be able to: - Create, edit, activate, deactivate, and
+reorder seller plans. - Configure plan prices, billing periods, listing
+allowances, and benefits. - Configure promotion types, prices,
+durations, and eligible placements. - Manage advertising campaigns and
+placements. - Review seller subscriptions and payment records. - View
+revenue summaries by source. - Review refunds and failed transactions. -
+Configure campaign budgets and click-pricing limits, if pay-per-click is
+enabled. - Manage promotional labels and placement availability.
+
+Provide audit logs for important administrative actions. Never let
+ordinary sellers alter pricing, payment status, plan benefits, or their
+own privileged permissions.
+
+PROMPT 9 — PAYMENTS, SECURITY, AND ACCOUNTING Integrate the monetization
+features with the payment system already used by Diaspora Mall.
+
+Requirements: - Inspect the existing provider integration first. -
+Support the payment methods and currencies actually available through
+the configured provider. - Create payment orders securely on the
+backend. - Verify payment status using trusted provider
+callbacks/webhooks or server-to-server verification. - Verify webhook
+signatures where supported. - Make payment processing idempotent so
+duplicate callbacks do not create duplicate purchases. - Record
+transaction ID, seller ID, amount, currency, product/service purchased,
+status, and timestamps. - Handle pending, successful, failed, cancelled,
+refunded, and disputed transactions where supported. - Never grant a
+paid feature based only on a frontend redirect or client-side
+response. - Never store raw card details. - Protect endpoints with
+authentication, authorization, validation, rate limits, and appropriate
+logging. - Keep an auditable transaction history. - If no payment
+provider is configured, build a clean provider abstraction and identify
+the exact backend configuration and credentials required. Do not pretend
+payments are live.
+
+PROMPT 10 — BUYER EXPERIENCE AND MARKETPLACE FAIRNESS Make sure
+monetization does not damage the buyer experience.
+
+Requirements: - Buyers can continue browsing and contacting sellers
+without paying Diaspora Mall for ordinary access, unless an existing
+business rule explicitly says otherwise. - Clearly label promoted
+products. - Keep search relevance, category relevance, location, and
+product availability important. - Do not allow paid listings to bypass
+moderation or safety checks. - Do not allow promotion to make sold,
+expired, rejected, or unavailable products appear as available. -
+Provide reporting tools for suspicious listings and advertisements. -
+Keep product pages fast and mobile-friendly.
+
+PROMPT 11 — NOTIFICATIONS AND SELLER COMMUNICATION Add notifications for
+relevant monetization events: - Promotion successfully activated. -
+Promotion approaching expiry. - Promotion expired. - Subscription
+payment successful or failed. - Subscription renewal approaching. -
+Subscription cancelled or expired. - Campaign budget running low or
+exhausted. - Listing rejected or requiring changes.
+
+Use the notification channels already supported by Diaspora Mall. Avoid
+duplicate notifications and provide appropriate notification
+preferences.
+
+PROMPT 12 — TESTING AND FINAL INTEGRATION Test the complete
+implementation without disrupting existing features.
+
+Test cases: 1. A new seller registers and publishes a free listing. 2. A
+seller edits, pauses, and marks a listing as sold. 3. A seller views
+available promotion options. 4. A seller purchases a promotion and
+receives benefits only after verified payment. 5. A promotion expires
+and loses its paid placement. 6. A seller subscribes, upgrades,
+downgrades, and cancels where supported. 7. Failed and duplicate payment
+callbacks do not grant duplicate benefits. 8. A seller cannot access
+another seller’s listings, transactions, or analytics. 9. An ordinary
+user cannot access admin monetization controls. 10. Admin changes to
+plan prices and promotion settings take effect correctly. 11. Sponsored
+placements are clearly labelled. 12. Existing Diaspora Mall features
+continue to work.
+
+After implementation: - Run the project’s available tests, lint checks,
+and build. - Fix errors introduced by the changes. - List every file
+added, modified, or deleted. - Summarize database migrations and
+environment variables required. - Identify any payment-provider or
+backend configuration still needed. - Clearly separate completed,
+partially completed, and unavailable features. - Do not claim a feature
+is complete if it has not been implemented and tested.
+
+FINAL PRODUCT PRINCIPLE Diaspora Mall should use a freemium marketplace
+model: free basic listings attract sellers and expand product selection;
+optional paid promotions and seller plans monetize sellers who want
+additional exposure or business tools; advertising provides another
+potential revenue stream. Keep the marketplace useful and trustworthy
+for buyers, affordable and transparent for sellers, and manageable by
+administrators.
