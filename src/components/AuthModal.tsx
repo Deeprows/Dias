@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
-import { X, ShieldCheck, Mail, Lock, UserRound, ArrowRight, CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import {
+  X, ShieldCheck, Mail, Lock, UserRound, ArrowRight, CheckCircle2,
+  Eye, EyeOff, ShoppingBag, Sparkles, Globe2,
+} from 'lucide-react';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -45,43 +48,52 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/65 backdrop-blur-sm overflow-y-auto">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/70 p-3 backdrop-blur-md sm:p-5"
+      onClick={onClose}
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"
-        className="relative my-auto flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_28px_90px_rgba(15,23,42,0.30)]"
+        className="relative my-auto flex max-h-[94dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-[30px] border border-white/70 bg-white shadow-[0_32px_100px_rgba(2,6,23,0.38)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-center justify-between bg-[#FF6600] px-5 py-5 text-white sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/35 bg-white/15 shadow-inner">
-              <ShieldCheck className="h-6 w-6" />
+        <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-[#FF790A] via-[#FF6600] to-[#E94D00] px-6 pb-7 pt-6 text-white sm:px-7">
+          <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full border-[28px] border-white/10" />
+          <div className="pointer-events-none absolute -bottom-20 right-20 h-36 w-36 rounded-full bg-white/10 blur-2xl" />
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/30 bg-white/15 shadow-inner backdrop-blur-sm">
+                <ShoppingBag className="h-6 w-6" strokeWidth={2.2} />
+              </div>
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-[0.19em] text-orange-100">Diaspora Mall</p>
+                <h3 id="auth-modal-title" className="mt-1 text-lg font-extrabold tracking-tight sm:text-xl">
+                  {isRegister ? 'Create your account' : 'Welcome back'}
+                </h3>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h3 id="auth-modal-title" className="text-base font-extrabold tracking-tight sm:text-lg">
-                {isRegister ? 'Create your Diaspora Mall account' : 'Sign in to Diaspora Mall'}
-              </h3>
-              <p className="mt-0.5 text-xs font-medium text-orange-100 sm:text-sm">
-                {isRegister ? 'Join a trusted global marketplace' : 'Access your account and storefront'}
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close sign in"
+              className="rounded-full border border-white/20 bg-white/10 p-2 text-white/90 transition hover:bg-white/20"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close sign in"
-            className="ml-3 rounded-full p-2 text-white/85 transition hover:bg-white/15 hover:text-white"
-          >
-            <X className="h-6 w-6" />
-          </button>
+          <div className="relative mt-6 flex items-center gap-2 text-sm font-medium text-orange-50">
+            <Globe2 className="h-4 w-4 shrink-0" />
+            <p>{isRegister ? 'One account. A world of opportunities.' : 'Your global marketplace, all in one place.'}</p>
+          </div>
         </div>
 
         <div className="min-h-0 overflow-y-auto px-5 py-6 sm:px-7 sm:py-7">
           {successMsg ? (
-            <div className="flex min-h-[320px] flex-col items-center justify-center space-y-3 text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-orange-50 text-[#FF6600]">
-                <CheckCircle2 className="h-10 w-10" />
+            <div className="flex min-h-[330px] flex-col items-center justify-center space-y-3 text-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-8 ring-emerald-50/70">
+                <CheckCircle2 className="h-9 w-9" />
               </div>
               <h4 className="text-xl font-extrabold text-slate-900">
                 {isRegister ? 'Welcome to Diaspora Mall' : 'Welcome back'}
@@ -92,21 +104,40 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
           ) : (
             <div className="space-y-5">
-              <div className="space-y-1 text-center">
-                <h4 className="text-xl font-extrabold tracking-tight text-slate-900">
-                  {isRegister ? 'Start your journey' : 'Welcome back'}
+              <div className="rounded-2xl bg-slate-100 p-1">
+                <div className="grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsRegister(false)}
+                    className={`rounded-xl px-3 py-2.5 text-sm font-bold transition-all ${!isRegister ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                  >
+                    Sign in
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsRegister(true)}
+                    className={`rounded-xl px-3 py-2.5 text-sm font-bold transition-all ${isRegister ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                  >
+                    Create account
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <h4 className="text-[22px] font-extrabold tracking-tight text-slate-950">
+                  {isRegister ? 'Join the community' : 'Sign in to your account'}
                 </h4>
                 <p className="text-sm leading-5 text-slate-500">
                   {isRegister
-                    ? 'Create an account to discover, connect and trade globally.'
-                    : 'Sign in to continue shopping and connecting globally.'}
+                    ? 'Discover products, connect with sellers and grow your business.'
+                    : 'Continue shopping, managing your listings and connecting globally.'}
                 </p>
               </div>
 
               <button
                 type="button"
                 onClick={handleGmailLogin}
-                className="flex min-h-[54px] w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 active:scale-[0.99]"
+                className="group flex min-h-[54px] w-full items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition hover:border-orange-200 hover:bg-orange-50/40 active:scale-[0.99]"
               >
                 <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/>
@@ -115,22 +146,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.27 0 3.19 2.65 1.15 6.62l4.12 3.14c.95-2.85 3.6-4.96 6.73-4.96z"/>
                 </svg>
                 <span>Continue with Google</span>
+                <ArrowRight className="ml-auto h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#FF6600]" />
               </button>
 
               <div className="flex items-center gap-3">
                 <div className="h-px flex-1 bg-slate-200" />
-                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Or continue with email</span>
+                <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">Or use email</span>
                 <div className="h-px flex-1 bg-slate-200" />
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 {isRegister && (
                   <div>
-                    <label htmlFor="auth-full-name" className="mb-1.5 block text-sm font-semibold text-slate-700">
-                      Full Name
-                    </label>
+                    <label htmlFor="auth-full-name" className="mb-1.5 block text-xs font-bold text-slate-700">Full name</label>
                     <div className="relative">
-                      <UserRound className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                      <UserRound className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
                       <input
                         id="auth-full-name"
                         type="text"
@@ -138,7 +168,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Enter your full name"
-                        className="h-[54px] w-full rounded-xl border border-slate-300 bg-slate-50 pl-12 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:bg-white focus:ring-4 focus:ring-orange-100"
+                        className="h-[54px] w-full rounded-2xl border border-slate-200 bg-slate-50/80 pl-11 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#FF790A] focus:bg-white focus:ring-4 focus:ring-orange-100/80"
                         required
                       />
                     </div>
@@ -146,77 +176,79 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 )}
 
                 <div>
-                  <label htmlFor="auth-email" className="mb-1.5 block text-sm font-semibold text-slate-700">
-                    Email Address
-                  </label>
+                  <label htmlFor="auth-email" className="mb-1.5 block text-xs font-bold text-slate-700">Email address</label>
                   <div className="relative">
-                    <Mail className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                    <Mail className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
                     <input
                       id="auth-email"
                       type="email"
                       autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="name@example.com"
-                      className="h-[54px] w-full rounded-xl border border-slate-300 bg-slate-50 pl-12 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:bg-white focus:ring-4 focus:ring-orange-100"
+                      placeholder="you@example.com"
+                      className="h-[54px] w-full rounded-2xl border border-slate-200 bg-slate-50/80 pl-11 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#FF790A] focus:bg-white focus:ring-4 focus:ring-orange-100/80"
                       required
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="auth-password" className="mb-1.5 block text-sm font-semibold text-slate-700">
-                    Password
-                  </label>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label htmlFor="auth-password" className="block text-xs font-bold text-slate-700">Password</label>
+                    {!isRegister && <span className="text-[11px] font-semibold text-slate-400">Keep it private</span>}
+                  </div>
                   <div className="relative">
-                    <Lock className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                    <Lock className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
                     <input
                       id="auth-password"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete={isRegister ? 'new-password' : 'current-password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder={isRegister ? 'Create a secure password' : 'Enter your password'}
-                      className="h-[54px] w-full rounded-xl border border-slate-300 bg-slate-50 pl-12 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:bg-white focus:ring-4 focus:ring-orange-100"
+                      placeholder={isRegister ? 'Create a password' : 'Enter your password'}
+                      className="h-[54px] w-full rounded-2xl border border-slate-200 bg-slate-50/80 pl-11 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#FF790A] focus:bg-white focus:ring-4 focus:ring-orange-100/80"
                       required
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((visible) => !visible)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
                     >
-                      {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                      {showPassword ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
                     </button>
                   </div>
                 </div>
 
                 <button
                   type="submit"
-                  className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF6600] px-5 text-sm font-extrabold text-white shadow-lg shadow-orange-200/70 transition hover:bg-[#E85A00] active:scale-[0.99]"
+                  className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF790A] to-[#F45B00] px-5 text-sm font-extrabold text-white shadow-[0_9px_20px_rgba(255,102,0,0.23)] transition hover:brightness-[0.97] active:scale-[0.99]"
                 >
-                  <span>{isRegister ? 'Create Account' : 'Sign In'}</span>
+                  <span>{isRegister ? 'Create my account' : 'Sign in'}</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </form>
 
-              <div className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-center text-xs font-medium text-slate-500">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-amber-600" />
-                <span>Protected with secure sign-in and SSL encryption</span>
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50/70 px-3 py-3 text-center text-[11px] font-semibold text-slate-600">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>Your account details are handled securely</span>
               </div>
 
-              <div className="border-t border-slate-100 pt-4 text-center">
-                <p className="text-sm text-slate-500">
-                  {isRegister ? 'Already have an account?' : "Don't have an account?"}
-                  <button
-                    type="button"
-                    onClick={switchMode}
-                    className="ml-1.5 font-bold text-[#E85A00] transition hover:text-[#C94B00] hover:underline"
-                  >
-                    {isRegister ? 'Sign in' : 'Create an account'}
-                  </button>
-                </p>
+              <div className="flex items-center justify-center gap-1.5 border-t border-slate-100 pt-4 text-sm">
+                <span className="text-slate-500">
+                  {isRegister ? 'Already have an account?' : 'New to Diaspora Mall?'}
+                </span>
+                <button
+                  type="button"
+                  onClick={switchMode}
+                  className="font-extrabold text-[#E85A00] transition hover:text-[#C94B00] hover:underline"
+                >
+                  {isRegister ? 'Sign in' : 'Create account'}
+                </button>
               </div>
+              <p className="flex items-center justify-center gap-1 text-center text-[10px] text-slate-400">
+                <Sparkles className="h-3 w-3" /> Shop, sell and connect across borders
+              </p>
             </div>
           )}
         </div>
