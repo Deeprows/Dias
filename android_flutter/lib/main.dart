@@ -3745,6 +3745,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             }
             if (submitting) return;
             refresh(() => submitting = true);
+            final submittedTitle = titleCtrl.text.trim();
             final seller = _isLoggedIn ? (_currentUser['name'] as String? ?? 'Diaspora Trader') : 'Diaspora Trader';
             final phone = _isLoggedIn ? (_currentUser['phone'] as String? ?? '') : '';
             final paid = placement == 'paid_homepage';
@@ -3752,7 +3753,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
             final listing = <String, dynamic>{
               'id': 'user-' + DateTime.now().millisecondsSinceEpoch.toString(),
-              'title': titleCtrl.text.trim(), 'price': '₦ ' + formatted, 'priceValue': amount,
+              'title': submittedTitle, 'price': '₦ ' + formatted, 'priceValue': amount,
               'negotiable': true, 'condition': condition,
               'location': cityCtrl.text.trim() + ', ' + country + ' ' + flag,
               'country': country, 'city': cityCtrl.text.trim(), 'category': category,
@@ -3781,7 +3782,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 const SizedBox(height: 16),
                 const Text('Submitted for review', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
                 const SizedBox(height: 8),
-                Text('Your listing "' + titleCtrl.text.trim() + '" has been sent to the moderation team. It will appear in the marketplace only after approval.',
+                Text('Your listing "' + submittedTitle + '" has been sent to the moderation team. It will appear in the marketplace only after approval.',
                   textAlign: TextAlign.center, style: const TextStyle(color: muted, height: 1.45, fontSize: 13)),
                 const SizedBox(height: 16),
                 SizedBox(width: double.infinity, child: FilledButton(
