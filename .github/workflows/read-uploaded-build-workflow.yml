@@ -1,0 +1,29 @@
+name: Read uploaded Android build workflow
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/read-uploaded-build-workflow.yml"
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Print uploaded workflow content
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://raw.githubusercontent.com/Deeprows/Dias/c34d402e6c76db03c605baf8c0ee520fa30eed20/My%20upload/Dias-updated-files2.zip" -o /tmp/upload.zip
+          python3 - <<'PY'
+          import base64, zipfile
+          with zipfile.ZipFile("/tmp/upload.zip") as z:
+              matches = [n for n in z.namelist() if n.endswith(".github/workflows/android-build.yml")]
+              if len(matches) != 1:
+                  raise SystemExit(f"Expected one uploaded android-build.yml, found: {matches}")
+              data = z.read(matches[0])
+          print("UPLOADED_ANDROID_BUILD_B64_BEGIN")
+          print(base64.b64encode(data).decode())
+          print("UPLOADED_ANDROID_BUILD_B64_END")
+          PY
