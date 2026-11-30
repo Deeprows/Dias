@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Search, ChevronDown, Mic, History, X, Bell } from 'lucide-react';
+import { Search, ChevronDown, Mic, History, X, Bell, User } from 'lucide-react';
 import { CountryHub } from '../types';
 import { LanguageCode } from '../utils/i18n';
 
@@ -19,6 +19,7 @@ interface HeaderProps {
   searchPlaceholder: string;
   unreadNotificationsCount: number;
   onOpenNotifications: () => void;
+  onOpenAuth: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -36,6 +37,7 @@ export const Header: React.FC<HeaderProps> = ({
   searchPlaceholder,
   unreadNotificationsCount,
   onOpenNotifications,
+  onOpenAuth,
 }) => {
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -148,6 +150,16 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Sign In / Register Button */}
+          <button
+            onClick={onOpenAuth}
+            className="flex items-center gap-1 bg-white text-[#FF6600] hover:bg-orange-50 px-2.5 py-1.5 rounded-lg text-xs font-extrabold shadow-xs transition-all cursor-pointer shrink-0"
+            title="Sign In or Register"
+          >
+            <User className="w-3.5 h-3.5" />
+            <span>Sign In</span>
+          </button>
+
           {/* Notification Bell Icon */}
           <button
             onClick={onOpenNotifications}

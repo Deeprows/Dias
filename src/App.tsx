@@ -700,6 +700,7 @@ export default function App() {
               searchPlaceholder={t.searchPlaceholder}
               unreadNotificationsCount={unreadNotificationsCount}
               onOpenNotifications={() => setIsNotificationsOpen(true)}
+              onOpenAuth={() => setIsAuthOpen(true)}
             />
 
             <div 

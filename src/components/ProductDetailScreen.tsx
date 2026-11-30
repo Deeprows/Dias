@@ -23,7 +23,9 @@ import {
   UserCheck,
   Bell,
   BellRing,
-  Clock
+  Clock,
+  Maximize2,
+  X
 } from 'lucide-react';
 import { Product } from '../types';
 import { ProductCard } from './ProductCard';
@@ -65,6 +67,11 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   const [chatSent, setChatSent] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+
+  // Tap-to-Zoom Lightbox State
+  const [isZoomModalOpen, setIsZoomModalOpen] = useState(false);
+  const [zoomScale, setZoomScale] = useState<number>(1);
+  const [zoomPosition, setZoomPosition] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   // Escrow / Trust Tracker & Inspection Window Countdown State
   const [escrowStatus, setEscrowStatus] = useState<'none' | 'held_in_escrow' | 'released_to_seller'>('none');
@@ -301,35 +308,121 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
           </span>
         </div>
 
-        {/* Full-Width Image Slider */}
-        <div className="relative w-full aspect-4/3 bg-black overflow-hidden select-none">
-          <img
-            src={images[activePhotoIndex]}
-            alt={product.title}
-            className="w-full h-full object-cover"
-          />
-
-          <div className="absolute bottom-3 left-3 bg-black/75 backdrop-blur-xs text-white text-xs font-bold px-2.5 py-1 rounded-md flex items-center gap-1.5">
-            <Camera className="w-3.5 h-3.5" />
-            <span>{activePhotoIndex + 1}/{images.length}</span>
-          </div>
-
-          {images.length > 1 && (
-            <>
-              <button
-                onClick={() => setActivePhotoIndex((prev) => (prev > 0 ? prev - 1 : images.length - 1))}
-                className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-black/60 cursor-pointer"
+        {/* Immersive Masonry Grid Layout for Product Photos */}
+        <div className="relative w-full bg-slate-950 select-none">
+          {images.length === 1 ? (
+            <div 
+              className="relative w-full aspect-4/3 bg-black overflow-hidden cursor-zoom-in group"
+              onClick={() => {
+                setActivePhotoIndex(0);
+                setZoomScale(1);
+                setZoomPosition({ x: 0, y: 0 });
+                setIsZoomModalOpen(true);
+              }}
+            >
+              <img
+                src={images[0]}
+                alt={product.title}
+                className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
+              />
+              <div className="absolute top-3 right-3 bg-black/70 backdrop-blur-xs text-white text-[10px] font-bold px-2.5 py-1 rounded-md flex items-center gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity shadow-sm z-10">
+                <Maximize2 className="w-3.5 h-3.5 text-[#FF6600]" />
+                <span>Tap to Zoom</span>
+              </div>
+            </div>
+          ) : images.length === 2 ? (
+            <div className="grid grid-cols-2 gap-1 h-[320px]">
+              {images.map((img, idx) => (
+                <div
+                  key={idx}
+                  className="relative h-full bg-black overflow-hidden cursor-zoom-in group"
+                  onClick={() => {
+                    setActivePhotoIndex(idx);
+                    setZoomScale(1);
+                    setZoomPosition({ x: 0, y: 0 });
+                    setIsZoomModalOpen(true);
+                  }}
+                >
+                  <img src={img} alt={`${product.title} ${idx + 1}`} className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300" />
+                  <div className="absolute top-2 right-2 bg-black/70 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1 opacity-80 group-hover:opacity-100">
+                    <Maximize2 className="w-3 h-3 text-[#FF6600]" />
+                    <span>{idx + 1}/{images.length}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            /* Masonry / Asymmetric Grid for 3+ images */
+            <div className="grid grid-cols-3 gap-1 h-[360px]">
+              {/* Main Large Featured Photo */}
+              <div 
+                className="col-span-2 relative h-full bg-black overflow-hidden cursor-zoom-in group"
+                onClick={() => {
+                  setActivePhotoIndex(0);
+                  setZoomScale(1);
+                  setZoomPosition({ x: 0, y: 0 });
+                  setIsZoomModalOpen(true);
+                }}
               >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <button
-                onClick={() => setActivePhotoIndex((prev) => (prev < images.length - 1 ? prev + 1 : 0))}
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-black/60 cursor-pointer"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </>
+                <img src={images[0]} alt={product.title} className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300" />
+                <div className="absolute top-3 left-3 bg-[#FF6600] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1">
+                  <Camera className="w-3 h-3" />
+                  <span>Featured View</span>
+                </div>
+                <div className="absolute top-3 right-3 bg-black/70 backdrop-blur-xs text-white text-[10px] font-bold px-2.5 py-1 rounded-md flex items-center gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
+                  <Maximize2 className="w-3.5 h-3.5 text-[#FF6600]" />
+                  <span>Tap to Zoom</span>
+                </div>
+              </div>
+
+              {/* Side Stack of Smaller Photos */}
+              <div className="col-span-1 grid grid-rows-2 gap-1 h-full">
+                <div 
+                  className="relative h-full bg-black overflow-hidden cursor-zoom-in group"
+                  onClick={() => {
+                    setActivePhotoIndex(1);
+                    setZoomScale(1);
+                    setZoomPosition({ x: 0, y: 0 });
+                    setIsZoomModalOpen(true);
+                  }}
+                >
+                  <img src={images[1]} alt={`${product.title} 2`} className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300" />
+                  <div className="absolute top-2 right-2 bg-black/70 backdrop-blur-xs text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
+                    2/{images.length}
+                  </div>
+                </div>
+
+                <div 
+                  className="relative h-full bg-black overflow-hidden cursor-zoom-in group"
+                  onClick={() => {
+                    setActivePhotoIndex(images.length > 2 ? 2 : 1);
+                    setZoomScale(1);
+                    setZoomPosition({ x: 0, y: 0 });
+                    setIsZoomModalOpen(true);
+                  }}
+                >
+                  <img src={images[images.length > 2 ? 2 : 1]} alt={`${product.title} 3`} className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300" />
+                  {images.length > 3 ? (
+                    <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center text-white text-center p-1 cursor-pointer group-hover:bg-black/50 transition-colors">
+                      <Camera className="w-5 h-5 text-[#FF6600] mb-0.5" />
+                      <span className="text-xs font-black">+{images.length - 3} Photos</span>
+                      <span className="text-[9px] text-slate-300">View All</span>
+                    </div>
+                  ) : (
+                    <div className="absolute top-2 right-2 bg-black/70 backdrop-blur-xs text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
+                      3/{images.length}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
           )}
+
+          {/* Bottom badge showing total photos */}
+          <div className="absolute bottom-3 left-3 bg-black/75 backdrop-blur-xs text-white text-xs font-bold px-2.5 py-1 rounded-md flex items-center gap-1.5 z-10 pointer-events-none">
+            <Camera className="w-3.5 h-3.5 text-[#FF6600]" />
+            <span>{images.length} Photos · Tap any to open Masonry Lightbox</span>
+          </div>
         </div>
 
         {/* Primary Details Card */}
@@ -885,6 +978,142 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
                 </button>
               </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Full-Screen Tap-to-Zoom Lightbox Modal */}
+      {isZoomModalOpen && (
+        <div 
+          className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col items-center justify-center select-none overflow-hidden animate-in fade-in"
+          onClick={() => setIsZoomModalOpen(false)}
+        >
+          {/* Top Bar */}
+          <div 
+            className="absolute top-0 left-0 right-0 p-4 flex items-center justify-between text-white z-50 bg-gradient-to-b from-black/80 to-transparent"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold bg-white/20 px-2.5 py-1 rounded-full">
+                {activePhotoIndex + 1} of {images.length}
+              </span>
+              <span className="text-xs text-slate-300 hidden sm:inline">Pinch, wheel or buttons to zoom</span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setZoomScale(prev => Math.max(1, prev - 0.5))}
+                className="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center font-bold text-lg cursor-pointer transition-colors"
+                title="Zoom Out"
+              >
+                -
+              </button>
+              <span className="text-xs font-bold w-12 text-center">{Math.round(zoomScale * 100)}%</span>
+              <button
+                onClick={() => setZoomScale(prev => Math.min(4, prev + 0.5))}
+                className="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center font-bold text-lg cursor-pointer transition-colors"
+                title="Zoom In"
+              >
+                +
+              </button>
+              <button
+                onClick={() => { setZoomScale(1); setZoomPosition({ x: 0, y: 0 }); }}
+                className="px-3 h-9 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold cursor-pointer transition-colors ml-1"
+                title="Reset Zoom"
+              >
+                Reset
+              </button>
+              <button
+                onClick={() => setIsZoomModalOpen(false)}
+                className="w-9 h-9 rounded-full bg-red-600/80 hover:bg-red-600 text-white flex items-center justify-center cursor-pointer transition-colors ml-2"
+                title="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Zoomable Image Container */}
+          <div 
+            className="relative w-full h-full flex items-center justify-center p-4 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+            onWheel={(e) => {
+              e.preventDefault();
+              const delta = e.deltaY < 0 ? 0.25 : -0.25;
+              setZoomScale(prev => Math.max(1, Math.min(4, prev + delta)));
+            }}
+          >
+            <img
+              src={images[activePhotoIndex]}
+              alt={product.title}
+              style={{
+                transform: `scale(${zoomScale}) translate(${zoomPosition.x}px, ${zoomPosition.y}px)`,
+                transition: zoomScale === 1 ? 'transform 0.2s ease-out' : 'none',
+              }}
+              className="max-w-full max-h-[85vh] object-contain cursor-grab active:cursor-grabbing select-none"
+              onClick={() => {
+                if (zoomScale === 1) {
+                  setZoomScale(2.5);
+                } else {
+                  setZoomScale(1);
+                  setZoomPosition({ x: 0, y: 0 });
+                }
+              }}
+            />
+          </div>
+
+          {/* Navigation Arrows in Lightbox */}
+          {images.length > 1 && (
+            <div 
+              className="absolute inset-x-4 top-1/2 -translate-y-1/2 flex items-center justify-between pointer-events-none z-40"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={() => {
+                  setActivePhotoIndex((prev) => (prev > 0 ? prev - 1 : images.length - 1));
+                  setZoomScale(1);
+                  setZoomPosition({ x: 0, y: 0 });
+                }}
+                className="w-11 h-11 rounded-full bg-black/60 hover:bg-black text-white flex items-center justify-center pointer-events-auto cursor-pointer border border-white/20 transition-all shadow-lg"
+                title="Previous Image"
+              >
+                <ChevronLeft className="w-6 h-6" />
+              </button>
+
+              <button
+                onClick={() => {
+                  setActivePhotoIndex((prev) => (prev < images.length - 1 ? prev + 1 : 0));
+                  setZoomScale(1);
+                  setZoomPosition({ x: 0, y: 0 });
+                }}
+                className="w-11 h-11 rounded-full bg-black/60 hover:bg-black text-white flex items-center justify-center pointer-events-auto cursor-pointer border border-white/20 transition-all shadow-lg"
+                title="Next Image"
+              >
+                <ChevronRight className="w-6 h-6" />
+              </button>
+            </div>
+          )}
+
+          {/* Thumbnail bar at bottom of lightbox */}
+          <div 
+            className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/70 backdrop-blur-md px-3 py-2 rounded-2xl border border-white/10 z-50 max-w-[90vw] overflow-x-auto no-scrollbar"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {images.map((imgUrl, idx) => (
+              <button
+                key={idx}
+                onClick={() => {
+                  setActivePhotoIndex(idx);
+                  setZoomScale(1);
+                  setZoomPosition({ x: 0, y: 0 });
+                }}
+                className={`w-12 h-12 rounded-lg overflow-hidden border-2 shrink-0 transition-all cursor-pointer ${
+                  activePhotoIndex === idx ? 'border-[#FF6600] scale-105 shadow-md' : 'border-white/30 opacity-60 hover:opacity-100'
+                }`}
+              >
+                <img src={imgUrl} alt="Thumbnail" className="w-full h-full object-cover" />
+              </button>
+            ))}
           </div>
         </div>
       )}
