@@ -1,0 +1,107 @@
+import {
+  createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+  type User,
+} from 'firebase/auth';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { auth, db, isFirebaseConfigured, firebaseSetupMessage } from './firebase';
+
+function requireFirebase() {
+  if (!isFirebaseConfigured || !auth || !db) {
+    throw new Error(firebaseSetupMessage);
+  }
+  return { auth, db };
+}
+
+export type DiasporaAccountProfile = {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL: string | null;
+  role: 'buyer' | 'seller' | 'admin';
+  profileCompleted: boolean;
+  sellerVerificationStatus: 'not_submitted' | 'pending_review' | 'approved' | 'rejected';
+};
+
+async function createOrLoadAccount(user: User): Promise<DiasporaAccountProfile> {
+  const { db } = requireFirebase();
+  const profileRef = doc(db, 'users', user.uid);
+  const snapshot = await getDoc(profileRef);
+
+  if (!snapshot.exists()) {
+    const initialProfile: DiasporaAccountProfile = {
+      uid: user.uid,
+      email: user.email || '',
+      displayName: user.displayName || '',
+      photoURL: user.photoURL,
+      role: 'buyer',
+      profileCompleted: false,
+      sellerVerificationStatus: 'not_submitted',
+    };
+
+    await setDoc(profileRef, {
+      ...initialProfile,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return initialProfile;
+  }
+
+  const saved = snapshot.data();
+  return {
+    uid: user.uid,
+    email: user.email || saved.email || '',
+    displayName: saved.displayName || user.displayName || '',
+    photoURL: saved.photoURL ?? user.photoURL,
+    role: saved.role === 'admin' ? 'buyer' : (saved.role || 'buyer'),
+    profileCompleted: saved.profileCompleted === true,
+    sellerVerificationStatus: saved.sellerVerificationStatus || 'not_submitted',
+  };
+}
+
+export async function registerWithEmail(
+  fullName: string,
+  email: string,
+  password: string,
+) {
+  const { auth } = requireFirebase();
+  const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  if (fullName.trim()) {
+    await updateProfile(credential.user, { displayName: fullName.trim() });
+  }
+  await sendEmailVerification(credential.user);
+  const profile = await createOrLoadAccount(credential.user);
+  return { user: credential.user, profile, emailVerificationSent: true };
+}
+
+export async function loginWithEmail(email: string, password: string) {
+  const { auth } = requireFirebase();
+  const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+  const profile = await createOrLoadAccount(credential.user);
+  return { user: credential.user, profile };
+}
+
+export async function loginWithGoogle() {
+  const { auth } = requireFirebase();
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const credential = await signInWithPopup(auth, provider);
+  const profile = await createOrLoadAccount(credential.user);
+  return { user: credential.user, profile };
+}
+
+export async function logoutFromDiasporaMall() {
+  const { auth } = requireFirebase();
+  await signOut(auth);
+}
+
+export async function getDiasporaAccountProfile(uid: string) {
+  const { db } = requireFirebase();
+  const snapshot = await getDoc(doc(db, 'users', uid));
+  return snapshot.exists() ? snapshot.data() : null;
+}
