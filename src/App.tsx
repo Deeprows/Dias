@@ -62,7 +62,11 @@ import {
   Clock,
   Globe,
   Share2,
-  Copy
+  Copy,
+  Crown,
+  Sparkles,
+  ChevronRight,
+  Info
 } from 'lucide-react';
 
 export default function App() {
@@ -344,6 +348,41 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
+  const isFrontPage = !selectedCategoryId || selectedCategoryId === 'trending';
+
+  // Extract unique paid promoted advertisers whose profiles get showcased at the top of the front page
+  const paidPromotedAdvertisers = useMemo(() => {
+    const sellersMap = new Map<string, {
+      id: string;
+      seller: NonNullable<Product['seller']>;
+      promotedCount: number;
+      topProduct: Product;
+      categoryNames: string[];
+    }>();
+
+    products.forEach((p) => {
+      if ((p.isPromoted || p.isPaidPromotion) && p.seller && (p.status === 'approved' || !p.status)) {
+        const existing = sellersMap.get(p.seller.id);
+        if (existing) {
+          existing.promotedCount += 1;
+          if (!existing.categoryNames.includes(p.categoryName)) {
+            existing.categoryNames.push(p.categoryName);
+          }
+        } else {
+          sellersMap.set(p.seller.id, {
+            id: p.seller.id,
+            seller: p.seller,
+            promotedCount: 1,
+            topProduct: p,
+            categoryNames: [p.categoryName],
+          });
+        }
+      }
+    });
+
+    return Array.from(sellersMap.values());
+  }, [products]);
+
   const filteredProducts = useMemo(() => {
     return products.filter((item) => {
       if (item.status && item.status !== 'approved') return false;
@@ -357,7 +396,13 @@ export default function App() {
       }
 
       if (selectedCategoryId && selectedCategoryId !== 'trending' && selectedCategoryId !== 'post-ad') {
+        // In category view: show all ads belonging to this category
         if (item.categoryId !== selectedCategoryId) return false;
+      } else {
+        // On Front Page: STRICTLY paid promotional advertisements only!
+        // Free user advertisements are kept in their respective categories.
+        const isPaid = item.isPromoted || item.isPaidPromotion;
+        if (!isPaid) return false;
       }
 
       if (item.price < minPrice || item.price > maxPrice) {
@@ -365,6 +410,11 @@ export default function App() {
       }
 
       return true;
+    }).sort((a, b) => {
+      // Prioritize promoted items at top
+      const aScore = (a.isPromoted || a.isPaidPromotion) ? 1 : 0;
+      const bScore = (b.isPromoted || b.isPaidPromotion) ? 1 : 0;
+      return bScore - aScore;
     });
   }, [products, searchQuery, selectedCategoryId, minPrice, maxPrice]);
 
@@ -726,6 +776,109 @@ export default function App() {
 
             {activeTab === 'home' && (
               <>
+                {/* Top of Front Page: Featured Promoted Advertisers Profile Spotlight */}
+                {isFrontPage && paidPromotedAdvertisers.length > 0 && (
+                  <div className="mx-3.5 mt-2.5 mb-2 bg-gradient-to-br from-amber-50 via-orange-50/50 to-amber-50/80 border border-amber-200/90 rounded-2xl p-3 shadow-xs">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-1.5">
+                        <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-[#FF6600] to-amber-500 flex items-center justify-center text-white shadow-2xs">
+                          <Crown className="w-3.5 h-3.5 fill-white/20" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <h3 className="text-xs font-black text-slate-900 tracking-tight">
+                              Promoted Advertisers
+                            </h3>
+                            <span className="bg-gradient-to-r from-amber-500 to-[#FF6600] text-white text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider shadow-2xs">
+                              VIP Top
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-slate-600 font-medium">
+                            Verified profiles with active front-page promotional ads
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-extrabold text-[#FF6600] bg-orange-100/80 px-2 py-0.5 rounded-full">
+                        {paidPromotedAdvertisers.length} Featured
+                      </span>
+                    </div>
+
+                    {/* Horizontal Profile Carousel */}
+                    <div className="flex gap-2.5 overflow-x-auto pb-1 pt-0.5 no-scrollbar">
+                      {paidPromotedAdvertisers.map((advertiser) => (
+                        <div
+                          key={advertiser.id}
+                          onClick={() => setSelectedProduct(advertiser.topProduct)}
+                          className="shrink-0 w-32 bg-white rounded-xl p-2.5 border border-amber-200/90 shadow-2xs hover:shadow-md hover:border-[#FF6600] transition-all cursor-pointer flex flex-col items-center text-center group"
+                        >
+                          <div className="relative mb-1">
+                            <img
+                              src={advertiser.seller.logo}
+                              alt={advertiser.seller.storeName}
+                              className="w-11 h-11 rounded-full object-cover ring-2 ring-amber-400 p-0.5"
+                            />
+                            <span className="absolute -bottom-1 -right-1 bg-amber-500 text-white p-0.5 rounded-full shadow-2xs ring-1 ring-white">
+                              <Crown className="w-2.5 h-2.5" />
+                            </span>
+                          </div>
+
+                          <h4 className="text-[11px] font-bold text-slate-900 truncate w-full group-hover:text-[#FF6600] transition-colors">
+                            {advertiser.seller.storeName}
+                          </h4>
+
+                          <div className="flex items-center gap-1 text-[10px] text-slate-500 my-0.5">
+                            <span className="text-amber-500 font-bold">★ {advertiser.seller.rating}</span>
+                            <span>•</span>
+                            <span>{advertiser.seller.location.countryCode === 'NG' ? '🇳🇬' : '🌍'}</span>
+                          </div>
+
+                          <span className="text-[9px] font-bold text-amber-800 bg-amber-100/70 px-1.5 py-0.5 rounded-md mt-0.5 truncate max-w-full">
+                            {advertiser.categoryNames[0] || 'Top Seller'}
+                          </span>
+
+                          <button
+                            type="button"
+                            className="mt-2 w-full py-1 bg-[#FF6600] group-hover:bg-[#E05A00] text-white text-[10px] font-bold rounded-lg shadow-2xs cursor-pointer flex items-center justify-center gap-0.5 transition-colors"
+                          >
+                            <span>View Ad</span>
+                            <ChevronRight className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Front Page Paid Policy Notice Banner */}
+                {isFrontPage && (
+                  <div className="mx-3.5 mb-2 px-3 py-2 bg-slate-900 text-white rounded-xl flex items-center justify-between text-[11px] shadow-xs">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span className="text-slate-200">
+                        <strong className="text-amber-300">Front Page Showcase</strong>: Reserved exclusively for paid promotions. Free listings reside in their categories below.
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* In Category View Notice Banner */}
+                {!isFrontPage && (
+                  <div className="mx-3.5 mb-2 px-3 py-2 bg-orange-50 border border-orange-200 rounded-xl flex items-center justify-between text-[11px] text-slate-800 shadow-2xs">
+                    <div className="flex items-center gap-2">
+                      <Info className="w-4 h-4 text-[#FF6600] shrink-0" />
+                      <span>
+                        Showing all community listings in <strong>{CATEGORIES.find(c => c.id === selectedCategoryId)?.name || 'Category'}</strong> (free & promoted).
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => setSelectedCategoryId('')}
+                      className="text-[10px] font-bold text-[#FF6600] hover:underline cursor-pointer ml-2 shrink-0"
+                    >
+                      Show Front Page
+                    </button>
+                  </div>
+                )}
+
                 <CategoryGrid
                   categories={CATEGORIES}
                   selectedCategoryId={selectedCategoryId}
@@ -757,8 +910,17 @@ export default function App() {
 
                 <div className="px-3.5 py-3 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
-                      {selectedCategoryId ? 'Category Ads' : t.trendingAds}
+                    <h2 className="text-base font-extrabold text-slate-900 tracking-tight flex items-center gap-1.5">
+                      {isFrontPage ? (
+                        <>
+                          <span>Front Page Showcase</span>
+                          <span className="text-[10px] font-black text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300">
+                            Paid Only
+                          </span>
+                        </>
+                      ) : (
+                        <span>{CATEGORIES.find(c => c.id === selectedCategoryId)?.name || 'Category'} Ads</span>
+                      )}
                     </h2>
                     {isRefreshing && (
                       <span className="text-[10px] font-bold text-[#FF6600] animate-pulse">

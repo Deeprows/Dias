@@ -64,6 +64,8 @@ export interface Product {
   conditionBadge?: string; // e.g. "Local Used", "Brand New", "Foreign Used"
   badgeType?: 'crown' | 'diamond' | 'verified';
   isPromoted?: boolean;
+  isPaidPromotion?: boolean;
+  promoType?: string;
   postedTime?: string; // e.g. "2 hours ago"
   specs?: { [key: string]: string };
   categoryId: string;

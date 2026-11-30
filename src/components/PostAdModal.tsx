@@ -8,7 +8,9 @@ import {
   Building2,
   Sparkles,
   Trash2,
-  Clock
+  Clock,
+  Crown,
+  Zap
 } from 'lucide-react';
 import { Category, CountryHub, ProductCondition, Product, SellerSubscription } from '../types';
 
@@ -52,6 +54,7 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
     'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800',
   ]);
   const [customImageUrl, setCustomImageUrl] = useState('');
+  const [promotionTier, setPromotionTier] = useState<'free' | 'paid_homepage'>('free');
   const [submitted, setSubmitted] = useState(false);
 
   if (!isOpen) return null;
@@ -120,7 +123,10 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
       },
       sellerTenure: 'NEW SELLER',
       conditionBadge: condition,
-      badgeType: 'verified',
+      badgeType: promotionTier === 'paid_homepage' ? 'crown' : 'verified',
+      isPromoted: promotionTier === 'paid_homepage',
+      isPaidPromotion: promotionTier === 'paid_homepage',
+      promoType: promotionTier === 'paid_homepage' ? 'Homepage Showcase' : undefined,
       postedTime: 'Just now',
       isNewlyListed: true,
       viewsCount: 1,
@@ -431,6 +437,61 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add Photo</span>
                       </button>
+                    </div>
+                  </div>
+
+                  {/* Visibility & Placement Tier Selector */}
+                  <div className="space-y-2 pt-1">
+                    <label className="block text-xs font-bold text-slate-800">
+                      Visibility & Front Page Placement *
+                    </label>
+                    <div className="grid grid-cols-1 gap-2.5">
+                      <div
+                        onClick={() => setPromotionTier('free')}
+                        className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                          promotionTier === 'free'
+                            ? 'bg-slate-50 border-slate-900 ring-2 ring-slate-800/10'
+                            : 'bg-white border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <div className="flex items-center gap-1.5 font-bold text-slate-900 text-xs">
+                            <span className="w-2 h-2 rounded-full bg-slate-400"></span>
+                            <span>Standard Free Ad</span>
+                          </div>
+                          <span className="px-2 py-0.5 bg-slate-100 text-slate-700 text-[10px] font-bold rounded-full">
+                            Free (₦0)
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 leading-relaxed">
+                          Published directly inside its specific category. <strong className="text-slate-800">Does not appear on the front page</strong>, which is reserved exclusively for paid promotions.
+                        </p>
+                      </div>
+
+                      <div
+                        onClick={() => setPromotionTier('paid_homepage')}
+                        className={`p-3 rounded-xl border text-left cursor-pointer transition-all relative overflow-hidden ${
+                          promotionTier === 'paid_homepage'
+                            ? 'bg-orange-50/90 border-[#FF6600] ring-2 ring-[#FF6600]/30'
+                            : 'bg-white border-orange-200 hover:border-orange-300'
+                        }`}
+                      >
+                        <div className="absolute top-0 right-0 bg-[#FF6600] text-white text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-bl-lg">
+                          Recommended
+                        </div>
+                        <div className="flex items-center justify-between mb-1">
+                          <div className="flex items-center gap-1.5 font-bold text-slate-900 text-xs">
+                            <Crown className="w-4 h-4 text-amber-500 fill-amber-400" />
+                            <span>Paid Front Page Promotion & VIP Spotlight</span>
+                          </div>
+                          <span className="px-2 py-0.5 bg-orange-100 text-[#FF6600] text-[10px] font-extrabold rounded-full mr-16">
+                            ₦3,500 / wk
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-700 leading-relaxed">
+                          ⚡ <strong>Guaranteed Front Page placement</strong>: Featured directly on the homepage feed and showcases your <strong>seller profile at the top of the front page</strong> for 10x diaspora visibility.
+                        </p>
+                      </div>
                     </div>
                   </div>
 
