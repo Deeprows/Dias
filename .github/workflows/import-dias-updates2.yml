@@ -61,7 +61,11 @@ jobs:
                   dest.parent.mkdir(parents=True, exist_ok=True)
                   with z.open(info) as src, open(dest, "wb") as out:
                       out.write(src.read())
-                  if rel.as_posix().startswith(".github/workflows/"):\n                  print(f"Skipped workflow file requiring elevated workflow permissions: {rel.as_posix()}")\n                  dest.unlink(missing_ok=True)\n                  continue\n              applied.append(rel.as_posix())
+                  if rel.as_posix().startswith(".github/workflows/"):
+                      print(f"Skipped workflow file requiring elevated workflow permissions: {rel.as_posix()}")
+                      dest.unlink(missing_ok=True)
+                      continue
+                  applied.append(rel.as_posix())
           print("Imported files:")
           print("\\n".join(applied))
           if not applied:
