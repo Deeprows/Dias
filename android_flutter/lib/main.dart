@@ -1,5 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'home_widgets.dart';
+import 'i18n.dart';
+import 'profile_widgets.dart';
 
 void main() {
   runApp(const DiasporaMallApp());
@@ -68,6 +75,281 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   String _currentPlanName = 'Starter Seller';
   int _listingLimit = 20;
   int _boostsRemaining = 2;
+
+  // Language, toasts, notifications & profile state
+  String _lang = 'en';
+  bool _notifyInteractedSellers = true;
+  bool _isListView = false;
+  bool _freshAdded = false;
+  String _sortBy = 'recommended';
+  Map<String, dynamic>? _pushToast;
+  Timer? _toastTimer;
+  Timer? _autoToastTimer;
+
+  final List<AppNotification> _notifications = [
+    AppNotification(
+      id: 'notif-1',
+      title: 'Diaspora Hub Escrow Secured',
+      message: 'Your payment for Mercedes-Benz G-Class is held in escrow until physical hub inspection.',
+      time: '2 hours ago',
+      type: 'order',
+      productId: '1',
+    ),
+    AppNotification(
+      id: 'notif-2',
+      title: 'Seller ID Verified',
+      message: 'Ikeja Certified Wheels has successfully passed NIN and physical storefront verification.',
+      time: '1 day ago',
+      type: 'verification',
+      read: true,
+    ),
+  ];
+
+  Map<String, String> _profile = {
+    'name': 'Diaspora Trader',
+    'phone': '+234 803 456 7890',
+    'idType': 'National Identity Card (NIN)',
+    'idNumber': 'NIN-89482910248',
+    'address': '14 Admiralty Way, Lekki Phase 1, Lagos (Hidden to public)',
+    'gps': '6.4474° N, 3.4723° E (Hub Verified)',
+  };
+
+  String _tr(String key) => AppStrings.of(_lang, key);
+  int get _unreadCount => _notifications.where((n) => !n.read).length;
+  bool get _isFrontPage => _selectedCategory == 'All' || _selectedCategory == 'trending';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPrefs();
+    // Live price-drop push toast shortly after launch (as in the web build)
+    _autoToastTimer = Timer(const Duration(seconds: 5), () {
+      if (!mounted) return;
+      _showToast(
+        title: '📉 Price Drop Alert!',
+        body: 'Mercedes-Benz G-Class price dropped by ₦2,000,000 in your Saved Ads!',
+        isPriceDrop: true,
+        productId: '1',
+      );
+      _addNotification(
+        title: 'Price Drop Alert',
+        message: 'Mercedes-Benz G-Class price dropped by ₦2,000,000 in your Saved Ads!',
+        type: 'price',
+        productId: '1',
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _toastTimer?.cancel();
+    _autoToastTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('dm_lang');
+      final notify = prefs.getBool('dm_notify_sellers');
+      final device = WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+      if (!mounted) return;
+      setState(() {
+        _lang = saved ?? detectDeviceLanguage(device);
+        _notifyInteractedSellers = notify ?? true;
+      });
+    } catch (_) {
+      // Preferences are optional; keep defaults.
+    }
+  }
+
+  Future<void> _setLanguage(String code) async {
+    setState(() => _lang = code);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('dm_lang', code);
+    } catch (_) {}
+  }
+
+  Future<void> _setNotifySellers(bool v) async {
+    setState(() => _notifyInteractedSellers = v);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('dm_notify_sellers', v);
+    } catch (_) {}
+  }
+
+  void _showToast({
+    required String title,
+    required String body,
+    bool isPriceDrop = false,
+    String? productId,
+  }) {
+    _toastTimer?.cancel();
+    setState(() {
+      _pushToast = {
+        'title': title,
+        'body': body,
+        'isPriceDrop': isPriceDrop,
+        'productId': productId,
+      };
+    });
+    _toastTimer = Timer(const Duration(seconds: 7), () {
+      if (mounted) setState(() => _pushToast = null);
+    });
+  }
+
+  void _dismissToast() {
+    _toastTimer?.cancel();
+    setState(() => _pushToast = null);
+  }
+
+  void _addNotification({
+    required String title,
+    required String message,
+    required String type,
+    String? productId,
+  }) {
+    setState(() {
+      _notifications.insert(
+        0,
+        AppNotification(
+          id: 'n-${DateTime.now().microsecondsSinceEpoch}',
+          title: title,
+          message: message,
+          time: 'Just now',
+          type: type,
+          productId: productId,
+        ),
+      );
+    });
+  }
+
+  Map<String, dynamic>? _findProduct(String? id) {
+    if (id == null) return null;
+    for (final p in _products) {
+      if (p['id'] == id) return p;
+    }
+    return null;
+  }
+
+  void _openProduct(Map<String, dynamic> item) {
+    final id = item['id'] as String;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductDetailView(
+          item: item,
+          isSaved: _savedProductIds.contains(id),
+          onToggleSave: () => _toggleBookmark(id),
+        ),
+      ),
+    );
+  }
+
+  void _openNotifications() {
+    showNotificationsSheet(
+      context,
+      notifications: List<AppNotification>.from(_notifications),
+      onMarkAllRead: () => setState(() {
+        for (final n in _notifications) {
+          n.read = true;
+        }
+      }),
+      onOpen: (n) {
+        setState(() => n.read = true);
+        final product = _findProduct(n.productId);
+        if (product != null) _openProduct(product);
+      },
+    );
+  }
+
+  Future<void> _refreshListings() async {
+    await Future.delayed(const Duration(milliseconds: 1000));
+    if (!mounted) return;
+    setState(() {
+      if (!_freshAdded) {
+        _freshAdded = true;
+        _products.insert(0, {
+          'id': 'fresh-${DateTime.now().millisecondsSinceEpoch}',
+          'title': 'Toyota Corolla 2020 LE Silver (Just Added)',
+          'price': '₦ 11,500,000',
+          'priceValue': 11500000,
+          'negotiable': true,
+          'marketPrice': '₦ 12.0 M ~ 13.5 M',
+          'condition': 'Foreign Used',
+          'location': 'Lagos, Ikeja 🇳🇬',
+          'category': 'vehicles',
+          'sellerTenure': '4+ YEARS ON DIASPORA MALL',
+          'seller': 'Ikeja Certified Wheels',
+          'phone': '+234 802 918 3340',
+          'whatsapp': '2348029183340',
+          'badge': 'crown',
+          'isPromoted': true,
+          'promoType': 'Homepage Showcase',
+          'status': 'approved',
+          'isInspected': true,
+          'imageUrl': 'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=800&auto=format&fit=crop&q=80',
+          'images': [
+            'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=800&auto=format&fit=crop&q=80',
+            'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800&auto=format&fit=crop&q=80',
+          ],
+          'description': 'Direct Foreign Used 2020 Toyota Corolla LE. Keyless entry, reverse camera, chilling AC, sound engine and transmission. 100% customs duty certified in Ikeja.',
+          'specs': {
+            'Make': 'Toyota',
+            'Model': 'Corolla LE',
+            'Year': '2020',
+            'Transmission': 'Automatic',
+            'Color': 'Silver',
+          },
+        });
+      }
+    });
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('✓ Database refreshed: Fresh listings updated!'),
+          backgroundColor: Color(0xFFFF6600),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  void _boostListing(Map<String, dynamic> item) {
+    if (_boostsRemaining <= 0) {
+      _showInfo('No boost credits left', 'Upgrade your seller plan to get more free monthly boosts.');
+      return;
+    }
+    setState(() {
+      item['isPromoted'] = true;
+      item['promoType'] = 'Boosted Listing';
+      _boostsRemaining -= 1;
+    });
+    _addNotification(
+      title: '🚀 Listing Promotion Live!',
+      message: '"${item['title']}" is now boosted on the Front Page Showcase.',
+      type: 'promo',
+      productId: item['id'] as String?,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('🚀 Listing boosted to the Front Page!')),
+    );
+  }
+
+  List<Map<String, dynamic>> _applySort(List<Map<String, dynamic>> list) {
+    final result = List<Map<String, dynamic>>.from(list);
+    if (_sortBy == 'price_asc') {
+      result.sort((a, b) => (a['priceValue'] as num).compareTo(b['priceValue'] as num));
+    } else if (_sortBy == 'price_desc') {
+      result.sort((a, b) => (b['priceValue'] as num).compareTo(a['priceValue'] as num));
+    } else {
+      final promoted = result.where((p) => p['isPromoted'] == true).toList();
+      final others = result.where((p) => p['isPromoted'] != true).toList();
+      return [...promoted, ...others];
+    }
+    return result;
+  }
 
   final List<Map<String, dynamic>> _categories = [
     {'id': 'post-ad', 'name': 'Post ad', 'icon': Icons.add_circle, 'color': Color(0xFFFF6600)},
@@ -445,7 +727,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   ];
 
   List<Map<String, dynamic>> get _filteredProducts {
-    return _products.where((item) {
+    final list = _products.where((item) {
       if (item['status'] != 'approved') return false;
 
       if (_searchQuery.trim().isNotEmpty) {
@@ -458,6 +740,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
       if (_selectedCategory != 'All' && _selectedCategory != 'trending') {
         if (item['category'] != _selectedCategory) return false;
+      } else if (_searchQuery.trim().isEmpty && item['isPromoted'] != true) {
+        // Front page showcase is reserved for paid promotions;
+        // free listings live in their categories (or appear in search).
+        return false;
       }
 
       final priceVal = item['priceValue'] as num;
@@ -467,6 +753,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
       return true;
     }).toList();
+    return _applySort(list);
   }
 
   void _toggleBookmark(String productId) {
@@ -501,17 +788,47 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: _lang == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
+    final toast = _pushToast;
     return Scaffold(
       body: SafeArea(
-        child: Column(
+        child: Stack(
           children: [
-            // Top Diaspora Mall Branded Header Bar
-            _buildTopBar(),
+            Column(
+              children: [
+                // Top Diaspora Mall Branded Header Bar
+                _buildTopBar(),
 
-            // Screen Body (Switches by BottomNav index)
-            Expanded(
-              child: _buildCurrentTab(),
+                // Screen Body (Switches by BottomNav index)
+                Expanded(
+                  child: _buildCurrentTab(),
+                ),
+              ],
             ),
+            if (toast != null)
+              Positioned(
+                top: 8,
+                left: 10,
+                right: 10,
+                child: PushToastCard(
+                  title: toast['title'] as String,
+                  body: toast['body'] as String,
+                  isPriceDrop: toast['isPriceDrop'] == true,
+                  canViewAd: _findProduct(toast['productId'] as String?) != null,
+                  onView: () {
+                    final target = _findProduct(toast['productId'] as String?);
+                    _dismissToast();
+                    if (target != null) _openProduct(target);
+                  },
+                  onDismiss: _dismissToast,
+                ),
+              ),
           ],
         ),
       ),
@@ -528,10 +845,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           }
         },
         destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home, color: Color(0xFFFF6600)),
-            label: 'Home',
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home, color: Color(0xFFFF6600)),
+            label: _tr('home'),
           ),
           NavigationDestination(
             icon: Badge(
@@ -541,7 +858,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               child: const Icon(Icons.bookmark_outline),
             ),
             selectedIcon: const Icon(Icons.bookmark, color: Color(0xFFFF6600)),
-            label: 'Saved',
+            label: _tr('saved'),
           ),
           NavigationDestination(
             icon: Container(
@@ -552,17 +869,21 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               ),
               child: const Icon(Icons.add, color: Colors.white, size: 28),
             ),
-            label: 'SELL',
+            label: _tr('sell'),
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.chat_outlined),
-            selectedIcon: Icon(Icons.chat, color: Color(0xFFFF6600)),
-            label: 'Messages',
+          NavigationDestination(
+            icon: Badge(
+              label: const Text('2'),
+              backgroundColor: const Color(0xFFFF6600),
+              child: const Icon(Icons.chat_outlined),
+            ),
+            selectedIcon: const Icon(Icons.chat, color: Color(0xFFFF6600)),
+            label: _tr('messages'),
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person, color: Color(0xFFFF6600)),
-            label: 'Profile',
+          NavigationDestination(
+            icon: const Icon(Icons.person_outline),
+            selectedIcon: const Icon(Icons.person, color: Color(0xFFFF6600)),
+            label: _tr('profile'),
           ),
         ],
       ),
@@ -576,98 +897,118 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Logo & Slogan + Admin Quick Switch
+          // Logo, tagline, Sign In, notification bell
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(8),
+              Container(
+                width: 34,
+                height: 34,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.lightbulb, color: Color(0xFFFF6600), size: 22),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Flexible(
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(text: 'DIASPORA ', style: TextStyle(color: Colors.white)),
+                                TextSpan(text: 'MALL', style: TextStyle(color: Color(0xFFFFD27A))),
+                              ],
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, letterSpacing: 0.3),
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.28),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                          child: const Text('OFFICIAL',
+                              style: TextStyle(color: Colors.white, fontSize: 7.5, fontWeight: FontWeight.bold)),
+                        ),
+                      ],
                     ),
-                    child: const Icon(Icons.shield, color: Color(0xFFFF6600), size: 22),
+                    const Text(
+                      'Shop African. Sell globally. Trade with trust.',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Color(0xFFFFE0CC), fontSize: 9.5, fontWeight: FontWeight.w500),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              GestureDetector(
+                onTap: () => _showAuthModal(),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text(
-                        'DIASPORA MALL',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13,
-                          letterSpacing: 0.5,
-                        ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _isLoggedIn ? Icons.verified : Icons.person_outline,
+                        color: const Color(0xFFFF6600),
+                        size: 15,
                       ),
+                      const SizedBox(width: 4),
                       Text(
-                        'Shop African. Sell globally. Trade with trust.',
-                        style: TextStyle(
-                          color: Color(0xFFFFE0CC),
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w500,
-                        ),
+                        _isLoggedIn ? (_currentUser['name'] as String).split(' ').first : 'Sign In',
+                        style: const TextStyle(color: Color(0xFFFF6600), fontSize: 11.5, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
-              Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => _showAuthModal(),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: _isLoggedIn ? Colors.white : Colors.black.withOpacity(0.35),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _isLoggedIn ? Icons.verified : Icons.person_outline,
-                            color: _isLoggedIn ? const Color(0xFFFF6600) : Colors.white,
-                            size: 14,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            _isLoggedIn ? (_currentUser['name'] as String).split(' ').first : 'Sign In',
-                            style: TextStyle(
-                              color: _isLoggedIn ? const Color(0xFFFF6600) : Colors.white,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+              const SizedBox(width: 6),
+              GestureDetector(
+                onTap: _openNotifications,
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.22),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  const SizedBox(width: 5),
-                  if (_isAdmin)
-                    GestureDetector(
-                      onTap: _showAdminModal,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.3),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: const [
-                            Icon(Icons.admin_panel_settings, color: Colors.amber, size: 14),
-                            SizedBox(width: 3),
-                            Text('Admin', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
+                  child: Badge(
+                    isLabelVisible: _unreadCount > 0,
+                    label: Text('$_unreadCount'),
+                    backgroundColor: Colors.red,
+                    child: const Icon(Icons.notifications_none, color: Colors.white, size: 21),
+                  ),
+                ),
               ),
+              if (_isAdmin) ...[
+                const SizedBox(width: 6),
+                GestureDetector(
+                  onTap: _showAdminModal,
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.22),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.admin_panel_settings, color: Colors.amber, size: 20),
+                  ),
+                ),
+              ],
             ],
           ),
 
@@ -679,20 +1020,16 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               GestureDetector(
                 onTap: _showLocationPicker,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     children: [
                       Text(
                         _selectedCity,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
-                        ),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black87),
                       ),
                       const Icon(Icons.arrow_drop_down, size: 18),
                     ],
@@ -700,23 +1037,22 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-
               Expanded(
                 child: Container(
                   height: 38,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     children: [
                       Expanded(
                         child: TextField(
                           onChanged: (v) => setState(() => _searchQuery = v),
-                          decoration: const InputDecoration(
-                            hintText: 'Search cars, fashion, skills...',
-                            hintStyle: TextStyle(fontSize: 12, color: Colors.grey),
+                          decoration: InputDecoration(
+                            hintText: _tr('search'),
+                            hintStyle: const TextStyle(fontSize: 12, color: Colors.grey),
                             border: InputBorder.none,
                             isDense: true,
                             contentPadding: EdgeInsets.zero,
@@ -728,8 +1064,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                           onTap: () => setState(() => _searchQuery = ''),
                           child: const Icon(Icons.close, color: Colors.grey, size: 18),
                         )
-                      else
+                      else ...[
+                        const Icon(Icons.mic_none, color: Colors.black87, size: 19),
+                        const SizedBox(width: 6),
                         const Icon(Icons.search, color: Colors.grey, size: 20),
+                      ],
                     ],
                   ),
                 ),
@@ -739,22 +1078,24 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
           const SizedBox(height: 8),
 
-          // Quick Action Chips
+          // Quick action chips
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _buildQuickChip(_isLoggedIn ? '👤 My Profile' : '🔑 Sign In / Register', _isLoggedIn ? () => setState(() => _currentIndex = 4) : () => _showAuthModal()),
+                _buildQuickChip('🔍 ${_tr('niche')}', () => setState(() { _selectedCategory = 'trending'; _isFullSkillsPageOpen = false; _currentIndex = 0; })),
                 const SizedBox(width: 6),
-                _buildQuickChip('🔥 Trending Ads', () => setState(() { _selectedCategory = 'trending'; _isFullSkillsPageOpen = false; })),
+                _buildQuickChip('💸 ${_tr('howToSell')}', _showPostAdModal),
                 const SizedBox(width: 6),
-                _buildQuickChip('🌟 Skills & Portfolios', () => setState(() => _isFullSkillsPageOpen = true)),
+                _buildQuickChip('💻 ${_tr('applyJob')}', () => setState(() { _selectedCategory = 'services'; _isFullSkillsPageOpen = false; _currentIndex = 0; })),
                 const SizedBox(width: 6),
-                _buildQuickChip('💸 Post Free Ad', _showPostAdModal),
+                _buildQuickChip('🛒 ${_tr('howToBuy')}', () => _showInfo('How to buy', 'Search items, chat on WhatsApp or call the seller directly, and inspect items at Hubs before paying!')),
                 const SizedBox(width: 6),
-                _buildQuickChip('🛡️ Hub Escrow', _showEscrowInfo),
+                _buildQuickChip('🌟 ${_tr('skills')}', () => setState(() { _isFullSkillsPageOpen = true; _currentIndex = 0; })),
                 const SizedBox(width: 6),
-                _buildQuickChip('💼 Seller Plans', _showUpgradePlansModal),
+                _buildQuickChip('🛡️ ${_tr('escrow')}', _showEscrowInfo),
+                const SizedBox(width: 6),
+                _buildQuickChip('💼 ${_tr('plans')}', _showUpgradePlansModal),
               ],
             ),
           ),
@@ -806,11 +1147,27 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     return RefreshIndicator(
       color: const Color(0xFFFF6600),
       onRefresh: () async {
-        await Future.delayed(const Duration(milliseconds: 1000));
-        setState(() {});
+        await _refreshListings();
       },
       child: ListView(
         children: [
+          // Promoted advertisers spotlight + paid-only policy notice (front page)
+          if (_isFrontPage && _searchQuery.trim().isEmpty) ...[
+            PromotedAdvertisersSection(
+              products: _products,
+              onOpenProduct: _openProduct,
+            ),
+            const FrontPageNotice(),
+          ],
+          if (!_isFrontPage)
+            CategoryViewNotice(
+              categoryName: (_categories.firstWhere(
+                (c) => c['id'] == _selectedCategory,
+                orElse: () => {'name': 'Category'},
+              )['name']) as String,
+              onShowFrontPage: () => setState(() => _selectedCategory = 'All'),
+            ),
+
           // 4-Column Category Grid
           Container(
             color: Colors.white,
@@ -942,32 +1299,102 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           // SKILLS & PORTFOLIOS SECTION (HOMEPAGE PREVIEW: TOP 3 POSTS)
           _buildSkillsPortfolioHomeSection(),
 
-          // Section Title: Trending ads & Price Filter
+          // Section title, sort, price filter & grid/list toggle
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  _selectedCategory == 'All' ? 'Trending Ads (${filtered.length})' : 'Filtered Ads (${filtered.length})',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        (_isFrontPage && _searchQuery.trim().isEmpty)
+                            ? _tr('frontPage')
+                            : (_searchQuery.trim().isNotEmpty
+                                ? 'Results (${filtered.length})'
+                                : '${(_categories.firstWhere((c) => c['id'] == _selectedCategory, orElse: () => {'name': 'Category'})['name']) as String} ${_tr('adsSuffix')} (${filtered.length})'),
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    if (_isFrontPage && _searchQuery.trim().isEmpty) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.shade100,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.amber.shade300),
+                        ),
+                        child: Text(_tr('paidOnly'),
+                            style: TextStyle(color: Colors.amber.shade800, fontSize: 10, fontWeight: FontWeight.w900)),
+                      ),
+                    ],
+                  ],
                 ),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    foregroundColor: const Color(0xFFFF6600),
-                    side: const BorderSide(color: Color(0xFFFF6600)),
-                  ),
-                  onPressed: () {
-                    setState(() => _showPriceFilter = !_showPriceFilter);
-                  },
-                  icon: const Icon(Icons.tune, size: 14),
-                  label: Text(
-                    _priceRange.start > 0 || _priceRange.end < 70000000
-                        ? '₦${(_priceRange.start / 1000000).toStringAsFixed(0)}M-₦${(_priceRange.end / 1000000).toStringAsFixed(0)}M'
-                        : 'Price Range',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                  ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    PopupMenuButton<String>(
+                      initialValue: _sortBy,
+                      onSelected: (v) => setState(() => _sortBy = v),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(value: 'recommended', child: Text(_tr('recommended'))),
+                        PopupMenuItem(value: 'price_asc', child: Text(_tr('priceLow'))),
+                        PopupMenuItem(value: 'price_desc', child: Text(_tr('priceHigh'))),
+                      ],
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.swap_vert, size: 15, color: Colors.black87),
+                            const SizedBox(width: 4),
+                            Text(_tr('sort'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        minimumSize: const Size(0, 32),
+                        foregroundColor: const Color(0xFFFF6600),
+                        side: const BorderSide(color: Color(0xFFFF6600)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () {
+                        setState(() => _showPriceFilter = !_showPriceFilter);
+                      },
+                      icon: const Icon(Icons.tune, size: 14),
+                      label: Text(
+                        _priceRange.start > 0 || _priceRange.end < 70000000
+                            ? '₦${(_priceRange.start / 1000000).toStringAsFixed(0)}M-₦${(_priceRange.end / 1000000).toStringAsFixed(0)}M'
+                            : _tr('price'),
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: () => setState(() => _isListView = !_isListView),
+                      child: Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: Icon(_isListView ? Icons.grid_view : Icons.view_list, size: 18, color: Colors.black87),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1024,7 +1451,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 children: [
                   const Icon(Icons.search_off, size: 48, color: Colors.grey),
                   const SizedBox(height: 8),
-                  const Text('No ads match your criteria', style: TextStyle(fontWeight: FontWeight.bold)),
+                  Text(_tr('noAds'), style: const TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   ElevatedButton(
                     onPressed: () {
@@ -1040,6 +1467,16 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 ],
               ),
             )
+          else if (_isListView)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: filtered.length,
+                itemBuilder: (context, index) => _buildProductListTile(filtered[index]),
+              ),
+            )
           else
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -1050,7 +1487,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   crossAxisCount: 2,
                   crossAxisSpacing: 8,
                   mainAxisSpacing: 8,
-                  childAspectRatio: 0.68,
+                  childAspectRatio: 0.6,
                 ),
                 itemCount: filtered.length,
                 itemBuilder: (context, index) {
@@ -1908,21 +2345,131 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade100,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      item['condition'] as String? ?? 'Verified',
-                      style: const TextStyle(fontSize: 9, color: Colors.black54, fontWeight: FontWeight.bold),
-                    ),
-                  ),
+                  _buildCardChips(item),
                 ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCardChips(Map<String, dynamic> item) {
+    Widget chip(String text, Color bg, Color fg, {IconData? icon}) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[Icon(icon, size: 9, color: fg), const SizedBox(width: 2)],
+            Text(text, style: TextStyle(fontSize: 9, color: fg, fontWeight: FontWeight.bold)),
+          ],
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: 4,
+      runSpacing: 3,
+      children: [
+        chip(item['condition'] as String? ?? 'Verified', Colors.grey.shade100, Colors.black54),
+        if (item['negotiable'] == true) chip('Negotiable', Colors.green.shade50, Colors.green.shade700),
+        if (item['isInspected'] == true)
+          chip('Hub Inspected', Colors.orange.shade50, const Color(0xFFE05A00), icon: Icons.verified),
+      ],
+    );
+  }
+
+  Widget _buildProductListTile(Map<String, dynamic> item) {
+    final isSaved = _savedProductIds.contains(item['id']);
+    final isPromoted = item['isPromoted'] == true;
+
+    return GestureDetector(
+      onTap: () => _openProduct(item),
+      child: Card(
+        elevation: 1,
+        margin: const EdgeInsets.only(bottom: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          height: 118,
+          child: Row(
+            children: [
+              Stack(
+                children: [
+                  Image.network(
+                    item['imageUrl'] as String,
+                    width: 118,
+                    height: 118,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 118,
+                      height: 118,
+                      color: Colors.grey.shade200,
+                      child: const Icon(Icons.image, color: Colors.grey),
+                    ),
+                  ),
+                  if (isPromoted)
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                        decoration: BoxDecoration(color: const Color(0xFFFF6600), borderRadius: BorderRadius.circular(8)),
+                        child: const Text('🔥 PROMOTED', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                ],
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item['title'] as String,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 3),
+                      Text(item['price'] as String,
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFFFF6600))),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          const Icon(Icons.location_on, size: 11, color: Colors.grey),
+                          const SizedBox(width: 2),
+                          Expanded(
+                            child: Text(item['location'] as String,
+                                style: const TextStyle(fontSize: 10, color: Colors.grey),
+                                overflow: TextOverflow.ellipsis),
+                          ),
+                        ],
+                      ),
+                      const Spacer(),
+                      _buildCardChips(item),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(6),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: GestureDetector(
+                    onTap: () => _toggleBookmark(item['id'] as String),
+                    child: Icon(
+                      isSaved ? Icons.bookmark : Icons.bookmark_outline,
+                      color: isSaved ? const Color(0xFFFF6600) : Colors.grey,
+                      size: 22,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2106,6 +2653,18 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        // My Sales & Escrow Analytics dashboard
+        SalesAnalyticsCard(traderName: _profile['name'] ?? 'Diaspora Trader'),
+        const SizedBox(height: 12),
+
+        if (_isAdmin) ...[
+          AdminEntryCard(
+            pendingCount: _products.where((p) => p['status'] == 'pending').length,
+            onTap: _showAdminModal,
+          ),
+          const SizedBox(height: 12),
+        ],
+
         // Seller Profile Card or Auth Prompt Card
         Container(
           padding: const EdgeInsets.all(16),
@@ -2315,7 +2874,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text('Capacity', style: TextStyle(color: Colors.grey, fontSize: 10)),
-                          Text('2 / $_listingLimit Ads', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                          Text('${_products.where((p) => p['mine'] == true && p['status'] != 'sold').length} / $_listingLimit Ads', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
                         ],
                       ),
                     ),
@@ -2342,19 +2901,117 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
         const SizedBox(height: 12),
 
-        // Settings items
-        ListTile(
-          tileColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          leading: const Icon(Icons.language, color: Color(0xFFFF6600)),
-          title: const Text('Pan-African Language Settings', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-          subtitle: const Text('English, Français, Kiswahili, العربية', style: TextStyle(fontSize: 11)),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Language set to English (Pan-African default)')));
+        // My listings manager
+        MyListingsCard(
+          listings: _products.where((p) => p['mine'] == true).toList(),
+          boostsRemaining: _boostsRemaining,
+          onPostAd: _showPostAdModal,
+          onBoost: _boostListing,
+          onTogglePause: (item) => setState(() {
+            item['status'] = item['status'] == 'paused' ? 'approved' : 'paused';
+          }),
+          onMarkSold: (item) => setState(() => item['status'] = 'sold'),
+          onDelete: (item) => setState(() => _products.remove(item)),
+        ),
+        const SizedBox(height: 12),
+
+        // Pan-African language settings
+        LanguageSettingsCard(currentLang: _lang, onChanged: _setLanguage),
+        const SizedBox(height: 12),
+
+        // Seller retention alerts
+        RetentionAlertsCard(enabled: _notifyInteractedSellers, onChanged: _setNotifySellers),
+        const SizedBox(height: 12),
+
+        // CloudFlare secured account
+        SecureAccountCard(
+          isLoggedIn: _isLoggedIn,
+          userName: _currentUser['name'] as String?,
+          onTap: () => _showAuthModal(),
+        ),
+        const SizedBox(height: 12),
+
+        // Simulated push notification system
+        PushSimulatorCard(
+          onPriceDrop: () {
+            _showToast(
+              title: '📉 Price Drop Alert!',
+              body: 'Mercedes-Benz G-Class price dropped by ₦2,000,000!',
+              isPriceDrop: true,
+              productId: '1',
+            );
+            _addNotification(
+              title: 'Price Drop Alert',
+              message: 'Mercedes-Benz G-Class price dropped by ₦2,000,000!',
+              type: 'price',
+              productId: '1',
+            );
+          },
+          onNewMessage: () {
+            _showToast(
+              title: '💬 New Message from Seller',
+              body: 'Master G Autos sent you a message about Peugeot 508 2016.',
+              isPriceDrop: false,
+              productId: '2',
+            );
+            _addNotification(
+              title: 'New Message from Seller',
+              message: 'Master G Autos sent you a message about Peugeot 508 2016.',
+              type: 'message',
+              productId: '2',
+            );
           },
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
+
+        // Valid ID, secured address & GPS tracker
+        IdentityCard(
+          profile: _profile,
+          onSave: (updated) {
+            setState(() => _profile = updated);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Profile successfully updated and identity verified!')),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+
+        // Region / post / saved shortcuts
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey.shade200),
+          ),
+          child: Column(
+            children: [
+              ListTile(
+                title: Text(_tr('changeRegion'), style: const TextStyle(fontSize: 13)),
+                trailing: Text(_selectedCity, style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w600, fontSize: 12)),
+                onTap: _showLocationPicker,
+              ),
+              const Divider(height: 1),
+              ListTile(
+                title: Text(_tr('postNewAd'), style: const TextStyle(fontSize: 13)),
+                trailing: const Text('+ SELL', style: TextStyle(color: Color(0xFFFF6600), fontWeight: FontWeight.bold, fontSize: 12)),
+                onTap: _showPostAdModal,
+              ),
+              const Divider(height: 1),
+              ListTile(
+                title: Text(_tr('savedAds'), style: const TextStyle(fontSize: 13)),
+                trailing: Text('${_savedProductIds.length}', style: const TextStyle(color: Colors.grey)),
+                onTap: () => setState(() => _currentIndex = 1),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                title: Text(_tr('trustPolicy'), style: const TextStyle(fontSize: 13, color: Color(0xFFC2410C), fontWeight: FontWeight.bold)),
+                trailing: const Text('🛡️'),
+                onTap: () => _showInfo('Diaspora Mall Trust & Hub Verification', 'All items are physically inspected before payments are captured.'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         ListTile(
           tileColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -3069,6 +3726,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                         'phone': _isLoggedIn ? _currentUser['phone'] : '+234 803 456 7890',
                         'whatsapp': (_isLoggedIn ? _currentUser['phone'] as String : '2348034567890').replaceAll(RegExp(r'\D'), ''),
                         'badge': 'verified',
+                        'mine': true,
                         'isPromoted': false,
                         'status': 'approved',
                         'isInspected': hubInspection,
@@ -3081,7 +3739,19 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
                       setState(() {
                         _products.insert(0, newProd);
+                        _selectedCategory = selectedCat;
+                        _currentIndex = 0;
+                        _isFullSkillsPageOpen = false;
                       });
+
+                      if (_notifyInteractedSellers) {
+                        _addNotification(
+                          title: '🔔 Seller Alert: ${newProd['seller']}',
+                          message: 'A seller you previously interacted with just posted a new product: "${newProd['title']}".',
+                          type: 'promo',
+                          productId: newProd['id'] as String?,
+                        );
+                      }
 
                       Navigator.pop(ctx);
 
