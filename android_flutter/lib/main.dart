@@ -3453,478 +3453,420 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     );
   }
 
-  // POST AD MODAL WITH MULTI-PHOTO UPLOADING & PICTURE ADDING
+  // Guided three-step seller listing flow based on the Diaspora Mall web prototype.
   void _showPostAdModal() {
     final titleCtrl = TextEditingController();
     final priceCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    String selectedCat = 'vehicles';
-    String condition = 'Brand New';
-    bool isNegotiable = true;
-    bool hubInspection = true;
+    final descriptionCtrl = TextEditingController();
+    final cityCtrl = TextEditingController(text: _selectedCity.replaceAll(RegExp(r'\s*🇳🇬|\s*🇬🇭|\s*🇰🇪'), '').trim());
+    int step = 1;
+    String category = 'vehicles', condition = 'Brand New', country = 'Nigeria';
+    String flag = '🇳🇬', verification = 'physical_hub', placement = 'free';
+    bool submitting = false;
+    final photos = <String>[];
+    const orange = Color(0xFFFF6600), ink = Color(0xFF172033);
+    const muted = Color(0xFF778294), line = Color(0xFFE3E8EF);
+    final categories = _categories.where((c) =>
+      !['post-ad', 'trending', 'skills-portfolios'].contains(c['id'])).toList();
 
-    // Photos state with initial default photo
-    List<String> uploadedImages = [
-      'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-      'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800',
-    ];
+    InputDecoration field(String hint, {Widget? prefix}) => InputDecoration(
+      hintText: hint, prefixIcon: prefix, filled: true, fillColor: const Color(0xFFF8FAFC),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+      hintStyle: const TextStyle(color: Color(0xFF9AA3AF), fontSize: 13),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: line)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: line)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: orange, width: 1.5)),
+    );
+    Widget label(String value) => Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Text(value, style: const TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w800)),
+    );
 
-    // Sample presets by category for quick realistic picture addition
-    final Map<String, List<String>> photoPresets = {
-      'vehicles': [
-        'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-        'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800',
-        'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=800',
-        'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?w=800',
-      ],
-      'phones': [
-        'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800',
-        'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800',
-        'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?w=800',
-        'https://images.unsplash.com/photo-1580910051074-3eb694886505?w=800',
-      ],
-      'fashion': [
-        'https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=800',
-        'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800',
-        'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-      ],
-      'electronics': [
-        'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=800',
-        'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800',
-      ],
-      'home': [
-        'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=800',
-        'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=800',
-      ],
-    };
-
-    void showAddPhotoDialog(StateSetter setModalState) {
-      final urlController = TextEditingController();
-      showDialog(
-        context: context,
-        builder: (dialogCtx) => AlertDialog(
-          title: Row(
-            children: const [
-              Icon(Icons.add_a_photo, color: Color(0xFFFF6600)),
-              SizedBox(width: 8),
-              Text('Add Product Photo', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Choose from Photo Presets:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    ActionChip(
-                      label: const Text('🚗 Car Exterior', style: TextStyle(fontSize: 11)),
-                      onPressed: () {
-                        setModalState(() {
-                          uploadedImages.add('https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800');
-                        });
-                        Navigator.pop(dialogCtx);
-                      },
-                    ),
-                    ActionChip(
-                      label: const Text('🚗 Car Interior / Leather', style: TextStyle(fontSize: 11)),
-                      onPressed: () {
-                        setModalState(() {
-                          uploadedImages.add('https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=800');
-                        });
-                        Navigator.pop(dialogCtx);
-                      },
-                    ),
-                    ActionChip(
-                      label: const Text('📱 Titanium Phone Front', style: TextStyle(fontSize: 11)),
-                      onPressed: () {
-                        setModalState(() {
-                          uploadedImages.add('https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800');
-                        });
-                        Navigator.pop(dialogCtx);
-                      },
-                    ),
-                    ActionChip(
-                      label: const Text('📱 Phone Box / Warranty', style: TextStyle(fontSize: 11)),
-                      onPressed: () {
-                        setModalState(() {
-                          uploadedImages.add('https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800');
-                        });
-                        Navigator.pop(dialogCtx);
-                      },
-                    ),
-                    ActionChip(
-                      label: const Text('👗 Kente Agbada Weave', style: TextStyle(fontSize: 11)),
-                      onPressed: () {
-                        setModalState(() {
-                          uploadedImages.add('https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=800');
-                        });
-                        Navigator.pop(dialogCtx);
-                      },
-                    ),
-                    ActionChip(
-                      label: const Text('🛋️ Custom Furniture', style: TextStyle(fontSize: 11)),
-                      onPressed: () {
-                        setModalState(() {
-                          uploadedImages.add('https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=800');
-                        });
-                        Navigator.pop(dialogCtx);
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                const Divider(),
-                const Text('Or Enter Image URL:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: urlController,
-                  decoration: const InputDecoration(
-                    hintText: 'https://images.unsplash.com/...',
-                    border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6600)),
-              onPressed: () {
-                final url = urlController.text.trim();
-                if (url.isNotEmpty && url.startsWith('http')) {
-                  setModalState(() {
-                    uploadedImages.add(url);
-                  });
-                  Navigator.pop(dialogCtx);
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Please enter a valid https image URL or select a preset.')),
-                  );
-                }
-              },
-              child: const Text('Add Image', style: TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
-      );
-    }
-
-    showModalBottomSheet(
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          return Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-            child: Container(
-              height: 620,
-              padding: const EdgeInsets.all(16),
-              child: ListView(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Post an Ad (With Multi-Photos)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
-                    ],
-                  ),
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(8)),
-                    child: Text('Free Listing under $_currentPlanName. Photos with Hub inspection badge get 5x more clicks.', style: const TextStyle(fontSize: 11, color: Color(0xFFFF6600), fontWeight: FontWeight.bold)),
-                  ),
-                  const SizedBox(height: 12),
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, refresh) {
+          final used = _products.where((p) => p['mine'] == true &&
+            (p['status'] == 'pending' || p['status'] == 'approved')).length;
 
-                  // MULTI-PHOTO UPLOAD & PICTURE PICKER SECTION
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade50,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey.shade200),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(Icons.photo_library, color: Color(0xFFFF6600), size: 18),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'Product Photos (${uploadedImages.length}/10) *',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                ),
-                              ],
-                            ),
-                            TextButton.icon(
-                              style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(50, 24)),
-                              onPressed: () => showAddPhotoDialog(setSheetState),
-                              icon: const Icon(Icons.add_photo_alternate, size: 14, color: Color(0xFFFF6600)),
-                              label: const Text('+ Add Photo', style: TextStyle(color: Color(0xFFFF6600), fontWeight: FontWeight.bold, fontSize: 12)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        if (uploadedImages.isEmpty)
-                          GestureDetector(
-                            onTap: () => showAddPhotoDialog(setSheetState),
-                            child: Container(
-                              height: 90,
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                border: Border.all(color: const Color(0xFFFF6600), style: BorderStyle.solid),
-                                borderRadius: BorderRadius.circular(10),
-                                color: Colors.orange.shade50,
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: const [
-                                  Icon(Icons.camera_alt, color: Color(0xFFFF6600), size: 28),
-                                  SizedBox(height: 4),
-                                  Text('Tap to add photos for this listing', style: TextStyle(color: Color(0xFFFF6600), fontSize: 11, fontWeight: FontWeight.bold)),
-                                ],
-                              ),
-                            ),
-                          )
-                        else
-                          SizedBox(
-                            height: 85,
-                            child: ListView.builder(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: uploadedImages.length + 1,
-                              itemBuilder: (c, idx) {
-                                if (idx == uploadedImages.length) {
-                                  return GestureDetector(
-                                    onTap: () => showAddPhotoDialog(setSheetState),
-                                    child: Container(
-                                      width: 80,
-                                      margin: const EdgeInsets.only(right: 8),
-                                      decoration: BoxDecoration(
-                                        color: Colors.orange.shade50,
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(color: const Color(0xFFFF6600)),
-                                      ),
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: const [
-                                          Icon(Icons.add, color: Color(0xFFFF6600), size: 22),
-                                          Text('Add More', style: TextStyle(color: Color(0xFFFF6600), fontSize: 9.5, fontWeight: FontWeight.bold)),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                }
-
-                                final imgUrl = uploadedImages[idx];
-                                return Stack(
-                                  children: [
-                                    Container(
-                                      width: 80,
-                                      margin: const EdgeInsets.only(right: 8),
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(color: idx == 0 ? const Color(0xFFFF6600) : Colors.grey.shade300, width: idx == 0 ? 2 : 1),
-                                        image: DecorationImage(image: NetworkImage(imgUrl), fit: BoxFit.cover),
-                                      ),
-                                    ),
-                                    if (idx == 0)
-                                      Positioned(
-                                        bottom: 4,
-                                        left: 4,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                          decoration: BoxDecoration(color: const Color(0xFFFF6600), borderRadius: BorderRadius.circular(4)),
-                                          child: const Text('COVER', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)),
-                                        ),
-                                      ),
-                                    Positioned(
-                                      top: 2,
-                                      right: 10,
-                                      child: GestureDetector(
-                                        onTap: () {
-                                          setSheetState(() {
-                                            uploadedImages.removeAt(idx);
-                                          });
-                                        },
-                                        child: Container(
-                                          padding: const EdgeInsets.all(2),
-                                          decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                                          child: const Icon(Icons.close, color: Colors.white, size: 12),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: titleCtrl,
-                    decoration: const InputDecoration(labelText: 'Product Title *', border: OutlineInputBorder()),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: priceCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Price (₦) *', border: OutlineInputBorder()),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    value: selectedCat,
-                    decoration: const InputDecoration(labelText: 'Category *', border: OutlineInputBorder()),
-                    items: const [
-                      DropdownMenuItem(value: 'vehicles', child: Text('Vehicles')),
-                      DropdownMenuItem(value: 'phones', child: Text('Phones & Tablets')),
-                      DropdownMenuItem(value: 'fashion', child: Text('Fashion')),
-                      DropdownMenuItem(value: 'electronics', child: Text('Electronics')),
-                      DropdownMenuItem(value: 'home', child: Text('Home & Furniture')),
-                      DropdownMenuItem(value: 'services', child: Text('Services')),
-                    ],
-                    onChanged: (v) {
-                      setSheetState(() {
-                        selectedCat = v!;
-                        // Add preset image if none uploaded
-                        if (uploadedImages.isEmpty && photoPresets.containsKey(selectedCat)) {
-                          uploadedImages.addAll(photoPresets[selectedCat]!.take(2));
-                        }
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    value: condition,
-                    decoration: const InputDecoration(labelText: 'Condition *', border: OutlineInputBorder()),
-                    items: const [
-                      DropdownMenuItem(value: 'Brand New', child: Text('Brand New')),
-                      DropdownMenuItem(value: 'Foreign Used', child: Text('Foreign Used')),
-                      DropdownMenuItem(value: 'Local Used', child: Text('Local Used')),
-                    ],
-                    onChanged: (v) => setSheetState(() => condition = v!),
-                  ),
-                  const SizedBox(height: 10),
-
-                  // Escrow and Negotiable Checkboxes
-                  CheckboxListTile(
-                    dense: true,
-                    title: const Text('Price is Negotiable', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    value: isNegotiable,
-                    onChanged: (v) => setSheetState(() => isNegotiable = v ?? true),
-                  ),
-                  CheckboxListTile(
-                    dense: true,
-                    title: const Text('Enable Diaspora Hub Escrow Inspection Guarantee', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0A3D2E))),
-                    subtitle: const Text('Buyer funds remain protected until physical hub verification.', style: TextStyle(fontSize: 10)),
-                    value: hubInspection,
-                    onChanged: (v) => setSheetState(() => hubInspection = v ?? true),
-                  ),
-
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: descCtrl,
-                    maxLines: 2,
-                    decoration: const InputDecoration(labelText: 'Description *', border: OutlineInputBorder()),
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFFF6600),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                    onPressed: () {
-                      if (titleCtrl.text.trim().isEmpty || priceCtrl.text.trim().isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please fill all required title & price fields.')));
-                        return;
-                      }
-
-                      if (uploadedImages.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please add at least 1 product photo.')));
-                        return;
-                      }
-
-                      final newProd = {
-                        'id': 'user-${DateTime.now().millisecondsSinceEpoch}',
-                        'title': titleCtrl.text.trim(),
-                        'price': '₦ ${priceCtrl.text.trim()}',
-                        'priceValue': num.tryParse(priceCtrl.text.trim().replaceAll(',', '')) ?? 100000,
-                        'negotiable': isNegotiable,
-                        'condition': condition,
-                        'location': _selectedCity,
-                        'category': selectedCat,
-                        'sellerTenure': 'VERIFIED SELLER',
-                        'seller': _isLoggedIn ? _currentUser['name'] : 'Diaspora Trader',
-                        'phone': _isLoggedIn ? _currentUser['phone'] : '+234 803 456 7890',
-                        'whatsapp': (_isLoggedIn ? _currentUser['phone'] as String : '2348034567890').replaceAll(RegExp(r'\D'), ''),
-                        'badge': 'verified',
-                        'mine': true,
-                        'isPromoted': false,
-                        'status': 'approved',
-                        'isInspected': hubInspection,
-                        'imageUrl': uploadedImages.first,
-                        'images': List<String>.from(uploadedImages),
-                        'description': descCtrl.text.trim().isNotEmpty
-                            ? descCtrl.text.trim()
-                            : 'Authentic listing posted on Diaspora Mall. Available for hub escrow inspection.',
-                      };
-
-                      setState(() {
-                        _products.insert(0, newProd);
-                        _selectedCategory = selectedCat;
-                        _currentIndex = 0;
-                        _isFullSkillsPageOpen = false;
-                      });
-
-                      if (_notifyInteractedSellers) {
-                        _addNotification(
-                          title: '🔔 Seller Alert: ${newProd['seller']}',
-                          message: 'A seller you previously interacted with just posted a new product: "${newProd['title']}".',
-                          type: 'promo',
-                          productId: newProd['id'] as String?,
-                        );
-                      }
-
-                      Navigator.pop(ctx);
-
-                      showDialog(
-                        context: context,
-                        builder: (c) => AlertDialog(
-                          title: Row(
-                            children: const [
-                              Icon(Icons.check_circle, color: Colors.green),
-                              SizedBox(width: 8),
-                              Text('Ad Published!'),
-                            ],
-                          ),
-                          content: Text('Your ad "${newProd['title']}" with ${uploadedImages.length} photos has been added to Diaspora Mall!'),
-                          actions: [
-                            TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK')),
-                          ],
-                        ),
-                      );
-                    },
-                    child: Text('Publish Ad with ${uploadedImages.length} Photos', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  ),
+          Future<void> addPhoto() async {
+            final controller = TextEditingController();
+            final url = await showDialog<String>(
+              context: dialogContext,
+              builder: (ctx) => AlertDialog(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                title: const Text('Add product photo', style: TextStyle(fontWeight: FontWeight.w800)),
+                content: TextField(controller: controller, keyboardType: TextInputType.url, autofocus: true,
+                  decoration: field('Paste image URL (https://...)', prefix: const Icon(Icons.link_rounded))),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                  FilledButton(style: FilledButton.styleFrom(backgroundColor: orange),
+                    onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Add photo')),
                 ],
               ),
-            ),
+            );
+            controller.dispose();
+            if (url == null || url.isEmpty) return;
+            final parsed = Uri.tryParse(url);
+            if (parsed == null || !['http', 'https'].contains(parsed.scheme) || parsed.host.isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid image URL.')));
+              return;
+            }
+            if (photos.length >= 10) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You can add up to 10 photos.')));
+              return;
+            }
+            refresh(() => photos.add(url));
+          }
+
+          void advance() {
+            if (step == 1) {
+              final amount = num.tryParse(priceCtrl.text.replaceAll(',', '').trim()) ?? 0;
+              if (titleCtrl.text.trim().isEmpty || amount <= 0) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a product title and valid price.')));
+                return;
+              }
+            }
+            if (step == 2 && cityCtrl.text.trim().isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter the city or region.')));
+              return;
+            }
+            refresh(() => step++);
+          }
+
+          Widget progress() => Row(children: List.generate(3, (i) => Expanded(child: Container(
+            height: 4, margin: EdgeInsets.only(right: i == 2 ? 0 : 6),
+            decoration: BoxDecoration(color: step > i ? orange : const Color(0xFFE7EBF0),
+              borderRadius: BorderRadius.circular(9)),
+          ))));
+
+          Widget planBanner() => Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
+            decoration: BoxDecoration(color: const Color(0xFFFFF9EF),
+              border: Border.all(color: const Color(0xFFF3DDB7)), borderRadius: BorderRadius.circular(14)),
+            child: Row(children: [
+              const Icon(Icons.workspace_premium_rounded, color: Color(0xFFD58A22), size: 19),
+              const SizedBox(width: 9),
+              Expanded(child: Text.rich(TextSpan(children: [
+                TextSpan(text: '$_currentPlanName: ', style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
+                TextSpan(text: used.toString() + ' of $_listingLimit free listings used', style: const TextStyle(color: muted)),
+              ]), style: const TextStyle(fontSize: 12))),
+              if (used >= _listingLimit) TextButton(onPressed: () {
+                Navigator.pop(dialogContext); _showUpgradePlansModal();
+              }, child: const Text('Upgrade', style: TextStyle(color: orange, fontWeight: FontWeight.w800))),
+            ]),
+          );
+
+          Widget stepOne() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            label('Product title *'),
+            TextField(controller: titleCtrl, textCapitalization: TextCapitalization.sentences,
+              decoration: field('e.g. Toyota Corolla 2021 or Kente ceremonial cloth')),
+            const SizedBox(height: 18),
+            label('Category *'),
+            DropdownButtonFormField<String>(
+              value: category, isExpanded: true, decoration: field('Choose a category'),
+              items: categories.map((c) => DropdownMenuItem<String>(
+                value: c['id'] as String, child: Text(c['name'] as String, overflow: TextOverflow.ellipsis))).toList(),
+              onChanged: (v) => refresh(() => category = v ?? category)),
+            const SizedBox(height: 18),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                label('Price (₦ NGN) *'),
+                TextField(controller: priceCtrl, keyboardType: TextInputType.number,
+                  decoration: field('e.g. 5500000', prefix: const Padding(
+                    padding: EdgeInsets.all(13), child: Text('₦', style: TextStyle(fontWeight: FontWeight.w800, color: muted)))),
+              ])),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                label('Condition *'),
+                DropdownButtonFormField<String>(
+                  value: condition, isExpanded: true, decoration: field('Condition'),
+                  items: const [
+                    DropdownMenuItem(value: 'Brand New', child: Text('Brand New')),
+                    DropdownMenuItem(value: 'Foreign Used', child: Text('Foreign Used')),
+                    DropdownMenuItem(value: 'Local Used', child: Text('Local Used')),
+                    DropdownMenuItem(value: 'Refurbished', child: Text('Refurbished')),
+                  ], onChanged: (v) => refresh(() => condition = v ?? condition)),
+              ])),
+            ]),
+          ]);
+
+          Widget selectCard(String value, String title, String detail, IconData icon) {
+            final selected = verification == value;
+            return InkWell(
+              borderRadius: BorderRadius.circular(15), onTap: () => refresh(() => verification = value),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160), padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: selected ? const Color(0xFFFFF8F1) : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: selected ? orange : line, width: selected ? 1.6 : 1)),
+                child: Row(children: [
+                  Icon(icon, color: orange, size: 22), const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: ink)),
+                    const SizedBox(height: 3), Text(detail, style: const TextStyle(fontSize: 11, color: muted)),
+                  ])),
+                  Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                    color: selected ? orange : muted, size: 19),
+                ]),
+              ),
+            );
+          }
+
+          Widget stepTwo() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                label('Country *'),
+                DropdownButtonFormField<String>(
+                  value: country, isExpanded: true, decoration: field('Country'),
+                  items: const [
+                    DropdownMenuItem(value: 'Nigeria', child: Text('🇳🇬 Nigeria')),
+                    DropdownMenuItem(value: 'Ghana', child: Text('🇬🇭 Ghana')),
+                    DropdownMenuItem(value: 'Kenya', child: Text('🇰🇪 Kenya')),
+                    DropdownMenuItem(value: 'United Kingdom', child: Text('🇬🇧 United Kingdom')),
+                    DropdownMenuItem(value: 'United States', child: Text('🇺🇸 United States')),
+                    DropdownMenuItem(value: 'Canada', child: Text('🇨🇦 Canada')),
+                  ],
+                  onChanged: (v) {
+                    const flags = {'Nigeria':'🇳🇬','Ghana':'🇬🇭','Kenya':'🇰🇪','United Kingdom':'🇬🇧','United States':'🇺🇸','Canada':'🇨🇦'};
+                    refresh(() { country = v ?? country; flag = flags[country] ?? '🌍'; });
+                  }),
+              ])),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                label('City / Region *'),
+                TextField(controller: cityCtrl, textCapitalization: TextCapitalization.words,
+                  decoration: field('e.g. Lagos, Ikeja')),
+              ])),
+            ]),
+            const SizedBox(height: 22), label('Trust & verification method *'),
+            selectCard('physical_hub', 'Physical Hub Check',
+              'Inspection at a regional Diaspora Mall hub', Icons.business_rounded),
+            const SizedBox(height: 10),
+            selectCard('remote_reviewed', 'Remote Review',
+              'Identity and listing documents reviewed remotely', Icons.verified_user_outlined),
+            const SizedBox(height: 12),
+            Container(padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(color: const Color(0xFFF5F8FC), borderRadius: BorderRadius.circular(13)),
+              child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.info_outline_rounded, color: Color(0xFF64748B), size: 18), SizedBox(width: 9),
+                Expanded(child: Text('Your choice is a verification preference. Verification is not granted until moderation completes its checks.',
+                  style: TextStyle(fontSize: 11, color: Color(0xFF64748B), height: 1.4))),
+              ])),
+          ]);
+
+          Widget promotionCard(String value, String title, String price, String details, {bool recommended = false}) {
+            final selected = placement == value;
+            return InkWell(
+              borderRadius: BorderRadius.circular(15), onTap: () => refresh(() => placement = value),
+              child: Container(padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: selected ? const Color(0xFFF8FAFC) : Colors.white,
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: selected ? ink : (recommended ? const Color(0xFFF1D7B1) : line),
+                    width: selected ? 1.5 : 1)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Icon(value == 'free' ? Icons.circle_outlined : Icons.workspace_premium_rounded,
+                      color: value == 'free' ? muted : const Color(0xFFD59A27), size: 19),
+                    const SizedBox(width: 9),
+                    Expanded(child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: ink))),
+                    Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(color: value == 'free' ? const Color(0xFFF1F4F8) : const Color(0xFFFFF0DA),
+                        borderRadius: BorderRadius.circular(20)),
+                      child: Text(price, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800,
+                        color: value == 'free' ? ink : const Color(0xFFC87913)))),
+                  ]),
+                  const SizedBox(height: 8), Text(details, style: const TextStyle(fontSize: 11.5, color: muted, height: 1.45)),
+                  if (recommended) const Padding(padding: EdgeInsets.only(top: 8),
+                    child: Text('RECOMMENDED', style: TextStyle(color: orange, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7))),
+                ]),
+              ),
+            );
+          }
+
+          Widget stepThree() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            label('Description & details'),
+            TextField(controller: descriptionCtrl, minLines: 3, maxLines: 5,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: field('Describe the product, specifications and condition...')),
+            const SizedBox(height: 20),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              label('Product images *'),
+              Text(photos.length.toString() + '/10 added', style: const TextStyle(fontSize: 11, color: muted, fontWeight: FontWeight.w700)),
+            ]),
+            if (photos.isNotEmpty) Wrap(spacing: 9, runSpacing: 9, children: photos.asMap().entries.map((e) => Stack(children: [
+              Container(width: 88, height: 88, clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(13), border: Border.all(color: line)),
+                child: Image.network(e.value, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined, color: muted)))),
+              Positioned(top: 4, right: 4, child: InkWell(onTap: () => refresh(() => photos.removeAt(e.key)),
+                child: Container(padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(color: Color(0xFFE53935), shape: BoxShape.circle),
+                  child: const Icon(Icons.delete_outline, color: Colors.white, size: 14)))),
+              if (e.key == 0) const Positioned(left: 4, bottom: 4, child: DecoratedBox(
+                decoration: BoxDecoration(color: orange, borderRadius: BorderRadius.all(Radius.circular(5))),
+                child: Padding(padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  child: Text('COVER', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900))))),
+            ])).toList()),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(onPressed: photos.length >= 10 ? null : addPhoto,
+              icon: const Icon(Icons.add_photo_alternate_outlined, size: 18), label: const Text('Add photo URL'),
+              style: OutlinedButton.styleFrom(foregroundColor: ink, side: const BorderSide(color: line),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)))),
+            const SizedBox(height: 22), label('Visibility & front page placement *'),
+            promotionCard('free', 'Standard Free Ad', 'Free (₦0)',
+              'Listed in its selected category. Standard free listings are not placed in the homepage promotion feed.'),
+            const SizedBox(height: 10),
+            promotionCard('paid_homepage', 'Paid Front Page Promotion & VIP Spotlight', '₦3,500 / wk',
+              'Request premium homepage placement and a featured seller profile for increased diaspora visibility.',
+              recommended: true),
+            const SizedBox(height: 14),
+            Container(padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(color: const Color(0xFFFFFBEB),
+                border: Border.all(color: const Color(0xFFF5E6A8)), borderRadius: BorderRadius.circular(13)),
+              child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.schedule_rounded, color: Color(0xFFB7791F), size: 19), SizedBox(width: 9),
+                Expanded(child: Text('Every listing goes to Admin Moderation and stays unpublished until approved. Paid promotion requests also require payment confirmation.',
+                  style: TextStyle(color: Color(0xFF8A5A18), fontSize: 11.5, height: 1.4))),
+              ])),
+          ]);
+
+          void submit() {
+            final amount = num.tryParse(priceCtrl.text.replaceAll(',', '').trim()) ?? 0;
+            if (titleCtrl.text.trim().isEmpty || amount <= 0 || cityCtrl.text.trim().isEmpty || photos.isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: Text('Complete the required details and add at least one product photo.')));
+              return;
+            }
+            if (used >= _listingLimit) {
+              Navigator.pop(dialogContext); _showUpgradePlansModal(); return;
+            }
+            if (submitting) return;
+            refresh(() => submitting = true);
+            final seller = _isLoggedIn ? (_currentUser['name'] as String? ?? 'Diaspora Trader') : 'Diaspora Trader';
+            final phone = _isLoggedIn ? (_currentUser['phone'] as String? ?? '') : '';
+            final paid = placement == 'paid_homepage';
+            final formatted = amount.toStringAsFixed(0).replaceAllMapped(
+              RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
+            final listing = <String, dynamic>{
+              'id': 'user-' + DateTime.now().millisecondsSinceEpoch.toString(),
+              'title': titleCtrl.text.trim(), 'price': '₦ ' + formatted, 'priceValue': amount,
+              'negotiable': true, 'condition': condition,
+              'location': cityCtrl.text.trim() + ', ' + country + ' ' + flag,
+              'country': country, 'city': cityCtrl.text.trim(), 'category': category,
+              'sellerTenure': 'NEW SELLER', 'seller': seller, 'phone': phone,
+              'whatsapp': phone.replaceAll(RegExp(r'\D'), ''), 'badge': 'pending', 'mine': true,
+              'isPromoted': false, 'isPaidPromotion': paid, 'promotionTier': placement,
+              'promotionFee': paid ? 3500 : 0,
+              'promotionPaymentStatus': paid ? 'awaiting_payment' : 'not_required',
+              'promoType': paid ? 'Paid Front Page Promotion & VIP Spotlight' : null,
+              'status': 'pending', 'isInspected': false, 'inspectionType': verification,
+              'imageUrl': photos.first, 'images': List<String>.from(photos),
+              'description': descriptionCtrl.text.trim(), 'createdAt': DateTime.now().toIso8601String(),
+            };
+            setState(() {
+              _products.insert(0, listing); _selectedCategory = category;
+              _currentIndex = 0; _isFullSkillsPageOpen = false;
+            });
+            Navigator.pop(dialogContext);
+            showDialog<void>(context: context, builder: (successContext) => AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+              contentPadding: const EdgeInsets.fromLTRB(24, 26, 24, 18),
+              content: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 64, height: 64,
+                  decoration: const BoxDecoration(color: Color(0xFFFFF2E8), shape: BoxShape.circle),
+                  child: const Icon(Icons.hourglass_top_rounded, color: orange, size: 32)),
+                const SizedBox(height: 16),
+                const Text('Submitted for review', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
+                const SizedBox(height: 8),
+                Text('Your listing "' + titleCtrl.text.trim() + '" has been sent to the moderation team. It will appear in the marketplace only after approval.',
+                  textAlign: TextAlign.center, style: const TextStyle(color: muted, height: 1.45, fontSize: 13)),
+                const SizedBox(height: 16),
+                SizedBox(width: double.infinity, child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: orange, padding: const EdgeInsets.symmetric(vertical: 13)),
+                  onPressed: () => Navigator.pop(successContext),
+                  child: const Text('Done', style: TextStyle(fontWeight: FontWeight.w800)))),
+              ]),
+            ));
+          }
+
+          final height = MediaQuery.of(dialogContext).size.height;
+          return Dialog(
+            insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+            backgroundColor: Colors.transparent,
+            child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 560, maxHeight: height * .92),
+              child: Container(
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(25),
+                  boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 30, offset: Offset(0, 14))]),
+                clipBehavior: Clip.antiAlias,
+                child: Column(children: [
+                  Container(padding: const EdgeInsets.fromLTRB(19, 17, 12, 15),
+                    color: const Color(0xFFFAF8F5),
+                    child: Column(children: [
+                      Row(children: [
+                        Container(width: 38, height: 38,
+                          decoration: BoxDecoration(color: const Color(0xFFFFEFE3), borderRadius: BorderRadius.circular(12)),
+                          child: const Icon(Icons.auto_awesome_rounded, color: orange, size: 21)),
+                        const SizedBox(width: 11),
+                        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Post an Ad / List Product', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: ink)),
+                          SizedBox(height: 3), Text('Create a listing in three simple steps', style: TextStyle(fontSize: 11.5, color: muted)),
+                        ])),
+                        IconButton(onPressed: () => Navigator.pop(dialogContext),
+                          icon: const Icon(Icons.close_rounded, color: muted), tooltip: 'Close'),
+                      ]),
+                      const SizedBox(height: 14), progress(), const SizedBox(height: 8),
+                      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                        Text('STEP $step OF 3', style: const TextStyle(color: orange, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                        const Text('SUBJECT TO ADMIN REVIEW', style: TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: .5)),
+                      ]),
+                    ])),
+                  Expanded(child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(18, 17, 18, 18),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      planBanner(), const SizedBox(height: 20),
+                      if (step == 1) stepOne(),
+                      if (step == 2) stepTwo(),
+                      if (step == 3) stepThree(),
+                    ]))),
+                  Container(padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+                    decoration: const BoxDecoration(color: Colors.white,
+                      border: Border(top: BorderSide(color: Color(0xFFEFF1F4)))),
+                    child: Row(children: [
+                      if (step > 1) ...[
+                        Expanded(flex: 2, child: OutlinedButton(
+                          onPressed: submitting ? null : () => refresh(() => step--),
+                          style: OutlinedButton.styleFrom(foregroundColor: ink, side: const BorderSide(color: line),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
+                          child: const Text('Back', style: TextStyle(fontWeight: FontWeight.w800)))),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(flex: step == 1 ? 1 : 3, child: FilledButton(
+                        onPressed: submitting ? null : (step < 3 ? advance : submit),
+                        style: FilledButton.styleFrom(backgroundColor: orange, foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
+                        child: submitting
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+                              Flexible(child: Text(step == 1 ? 'Continue to Location & Hubs' :
+                                step == 2 ? 'Next: Product Images' : 'Submit for Admin Review',
+                                overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12))),
+                              const SizedBox(width: 7),
+                              Icon(step == 3 ? Icons.check_circle_outline_rounded : Icons.arrow_forward_rounded, size: 17),
+                            ]))),
+                    ])),
+                ]),
+              )),
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      titleCtrl.dispose(); priceCtrl.dispose(); descriptionCtrl.dispose(); cityCtrl.dispose();
+    });
   }
 
   // ADMIN MODERATION MODAL
