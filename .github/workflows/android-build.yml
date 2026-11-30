@@ -43,9 +43,7 @@ jobs:
           channel: 'stable'
           cache: true
 
-      # The checked-in Android folder was incomplete: it only contained app/build.gradle
-      # and the app manifest. Without the root Gradle files, Flutter treats the app as
-      # a legacy non-Gradle project and incorrectly reports v1 embedding.
+      # Restore the Android Gradle scaffold while preserving the app-specific files.
       - name: Restore missing Android project scaffold
         working-directory: ./android_flutter
         run: |
@@ -58,7 +56,11 @@ jobs:
           test -f android/gradle/wrapper/gradle-wrapper.properties
           test -f android/gradlew
           chmod +x android/gradlew
-          echo "Missing Android Gradle scaffold restored; existing app files preserved."
+          # Android Gradle Plugin requires Gradle 8.4 or newer; Flutter's
+          # generated wrapper may default to 8.3, so pin the compatible version.
+          sed -i 's#^distributionUrl=.*#distributionUrl=https\\://services.gradle.org/distributions/gradle-8.4-all.zip#' android/gradle/wrapper/gradle-wrapper.properties
+          grep -q 'gradle-8.4-all.zip' android/gradle/wrapper/gradle-wrapper.properties
+          echo "Android Gradle scaffold restored with Gradle 8.4."
 
       - name: Verify Flutter Installation
         run: flutter doctor -v
