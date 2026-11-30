@@ -1,0 +1,45 @@
+name: Import Diaspora Mall uploaded files
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-dias-updates.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Extract and install uploaded files
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive_url="https://raw.githubusercontent.com/Deeprows/Dias/52068c23d9578851f15fd883c95c8b70b7755197/My%20upload/Dias-updated-files.zip"
+          curl --fail --location --silent --show-error "$archive_url" --output /tmp/dias-updates.zip
+          tmp_dir="$(mktemp -d)"
+          unzip -q /tmp/dias-updates.zip -d "$tmp_dir"
+          for file in main.dart home_widgets.dart i18n.dart profile_widgets.dart; do
+            test -s "$tmp_dir/android_flutter/lib/$file"
+          done
+          mkdir -p android_flutter/lib
+          cp "$tmp_dir/android_flutter/lib/main.dart" android_flutter/lib/main.dart
+          cp "$tmp_dir/android_flutter/lib/home_widgets.dart" android_flutter/lib/home_widgets.dart
+          cp "$tmp_dir/android_flutter/lib/i18n.dart" android_flutter/lib/i18n.dart
+          cp "$tmp_dir/android_flutter/lib/profile_widgets.dart" android_flutter/lib/profile_widgets.dart
+          rm -f .github/workflows/import-dias-updates.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android_flutter/lib/main.dart android_flutter/lib/home_widgets.dart android_flutter/lib/i18n.dart android_flutter/lib/profile_widgets.dart .github/workflows/import-dias-updates.yml
+          if git diff --cached --quiet; then
+            echo "No file changes detected."
+            exit 0
+          fi
+          git commit -m "Update Diaspora Mall Flutter files [skip ci]"
+          git push
