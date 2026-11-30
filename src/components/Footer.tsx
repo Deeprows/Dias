@@ -1,5 +1,5 @@
-import React from 'react';
-import { ShieldCheck, Smartphone, Globe, Mail, Phone } from 'lucide-react';
+import React, { useState } from 'react';
+import { ChevronDown, ChevronUp, ShieldCheck, Smartphone, Globe } from 'lucide-react';
 
 interface FooterProps {
   onOpenPostAd: () => void;
@@ -14,105 +14,85 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenLocationModal,
   onOpenLegal,
 }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+
   return (
-    <footer className="bg-[#08291F] text-white pt-12 pb-24 md:pb-12 border-t border-emerald-950">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 mb-12">
-          {/* Brand Column */}
-          <div className="lg:col-span-2 space-y-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#10B981] to-[#D4AF37] p-0.5">
-                <div className="w-full h-full bg-[#08291F] rounded-[10px] flex items-center justify-center">
-                  <span className="font-extrabold text-xs text-[#D4AF37]">DM</span>
-                </div>
+    <footer className="px-3 pt-3 pb-24 md:pb-6">
+      <div className="max-w-7xl mx-auto">
+        <button
+          type="button"
+          onClick={() => setIsExpanded((value) => !value)}
+          aria-expanded={isExpanded}
+          aria-controls="diaspora-footer-links"
+          className="w-full flex items-center justify-between gap-3 rounded-2xl border border-emerald-900/10 bg-[#08291F] px-4 py-3 text-left text-white shadow-sm transition-all hover:bg-[#0A3D2E] active:scale-[0.99]"
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-900 text-sm font-extrabold text-[#D4AF37]">
+              DM
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-bold">About &amp; Support</span>
+              <span className="block truncate text-[10px] text-emerald-100/75">
+                Marketplace information, policies and useful links
+              </span>
+            </span>
+          </span>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-emerald-100">
+            {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </span>
+        </button>
+
+        {isExpanded && (
+          <div
+            id="diaspora-footer-links"
+            className="mt-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm animate-in fade-in slide-in-from-bottom-2"
+          >
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
+              <div className="space-y-2">
+                <h4 className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Marketplace</h4>
+                <a href="#marketplace" className="block text-xs text-slate-600 hover:text-[#FF6600]">All Listings</a>
+                <a href="#african-groceries" className="block text-xs text-slate-600 hover:text-[#FF6600]">African Foods &amp; Spices</a>
+                <a href="#cultural-wear" className="block text-xs text-slate-600 hover:text-[#FF6600]">Kente &amp; Agbada</a>
+                <a href="#electronics" className="block text-xs text-slate-600 hover:text-[#FF6600]">Verified Gadgets</a>
+                <button onClick={onOpenLocationModal} className="block text-left text-xs text-slate-600 hover:text-[#FF6600]">Shop by Country &amp; City</button>
               </div>
-              <span className="text-xl font-bold tracking-tight">
-                DIASPORA<span className="text-[#10B981] ml-1">MALL</span>
+
+              <div className="space-y-2">
+                <h4 className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Trust &amp; Safety</h4>
+                <a href="#inspection-hubs" className="block text-xs text-slate-600 hover:text-[#FF6600]">Physical Inspection Hubs</a>
+                <a href="#buyer-protection" className="block text-xs text-slate-600 hover:text-[#FF6600]">Buyer Protection</a>
+                <a href="#remote-verification" className="block text-xs text-slate-600 hover:text-[#FF6600]">Remote Verification</a>
+                <a href="#anti-fraud" className="block text-xs text-slate-600 hover:text-[#FF6600]">Anti-Counterfeit Screening</a>
+                <a href="#dispute" className="block text-xs text-slate-600 hover:text-[#FF6600]">Dispute Resolution</a>
+              </div>
+
+              <div className="space-y-2">
+                <h4 className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Selling</h4>
+                <button onClick={onOpenPostAd} className="block text-left text-xs font-semibold text-[#FF6600] hover:text-orange-700">Post an Ad / Start Selling</button>
+                <a href="#seller-hub" className="block text-xs text-slate-600 hover:text-[#FF6600]">Seller Dashboard &amp; Payouts</a>
+                <button onClick={onOpenAndroidModal} className="flex items-center gap-1.5 text-xs text-slate-600 hover:text-[#FF6600]">
+                  <Smartphone className="h-3.5 w-3.5" /> Get the Android App
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <h4 className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Help &amp; Legal</h4>
+                <button onClick={() => onOpenLegal('terms')} className="block text-left text-xs text-slate-600 hover:text-[#FF6600]">Terms of Service</button>
+                <button onClick={() => onOpenLegal('privacy')} className="block text-left text-xs text-slate-600 hover:text-[#FF6600]">Privacy &amp; Data Protection</button>
+                <a href="#support" className="block text-xs text-slate-600 hover:text-[#FF6600]">Help &amp; Support Desk</a>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-3 text-[10px] text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+              <span>© {new Date().getFullYear()} Diaspora Mall International. All rights reserved.</span>
+              <span className="inline-flex items-center gap-1">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                Certified Diaspora Commerce Network
+                <Globe className="ml-1 h-3.5 w-3.5 text-emerald-600" />
               </span>
             </div>
-
-            <p className="text-xs text-emerald-200/80 leading-relaxed max-w-sm">
-              Shop African. Sell globally. Trade with trust.
-              The premium cross-border marketplace connecting African diaspora communities with verified sellers, 
-              authentic artisans, and physical inspection hubs across Africa and worldwide.
-            </p>
-
-            <div className="flex items-center gap-2 pt-2">
-              <button
-                onClick={onOpenAndroidModal}
-                className="flex items-center gap-2 px-3 py-2 bg-emerald-900/80 hover:bg-emerald-800 text-xs font-semibold text-white rounded-lg border border-emerald-700/40 transition-colors cursor-pointer"
-              >
-                <Smartphone className="w-4 h-4 text-[#D4AF37]" />
-                <span>Download Android App (APK / PWA)</span>
-              </button>
-            </div>
           </div>
-
-          {/* Column 2: Marketplace */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">Marketplace</h4>
-            <ul className="space-y-2 text-xs text-emerald-100/80">
-              <li><a href="#marketplace" className="hover:text-white transition-colors">All Listings</a></li>
-              <li><a href="#african-groceries" className="hover:text-white transition-colors">African Foods & Spices</a></li>
-              <li><a href="#cultural-wear" className="hover:text-white transition-colors">Authentic Kente & Agbada</a></li>
-              <li><a href="#electronics" className="hover:text-white transition-colors">Verified Gadgets</a></li>
-              <li>
-                <button onClick={onOpenLocationModal} className="hover:text-white transition-colors text-left cursor-pointer">
-                  Shop by Country & City
-                </button>
-              </li>
-            </ul>
-          </div>
-
-          {/* Column 3: Trust & Protection */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">Trust & Safety</h4>
-            <ul className="space-y-2 text-xs text-emerald-100/80">
-              <li><a href="#inspection-hubs" className="hover:text-white transition-colors">Physical Inspection Hubs</a></li>
-              <li><a href="#buyer-protection" className="hover:text-white transition-colors">Escrow-Ready Protection</a></li>
-              <li><a href="#remote-verification" className="hover:text-white transition-colors">Remote Verification Policy</a></li>
-              <li><a href="#anti-fraud" className="hover:text-white transition-colors">Anti-Counterfeit Screening</a></li>
-              <li><a href="#dispute" className="hover:text-white transition-colors">Dispute Resolution Window</a></li>
-            </ul>
-          </div>
-
-          {/* Column 4: Sell & Support */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">Selling & Contact</h4>
-            <ul className="space-y-2 text-xs text-emerald-100/80">
-              <li>
-                <button onClick={onOpenPostAd} className="hover:text-white font-semibold text-[#10B981] transition-colors cursor-pointer">
-                  Post an Ad / Start Selling
-                </button>
-              </li>
-              <li><a href="#seller-hub" className="hover:text-white transition-colors">Seller Dashboard & Payouts</a></li>
-              <li>
-                <button onClick={() => onOpenLegal('terms')} className="hover:text-white transition-colors text-left cursor-pointer">
-                  Terms of Service
-                </button>
-              </li>
-              <li>
-                <button onClick={() => onOpenLegal('privacy')} className="hover:text-white transition-colors text-left cursor-pointer">
-                  Privacy & Data Protection
-                </button>
-              </li>
-              <li><a href="#support" className="hover:text-white transition-colors">Help & Support Desk</a></li>
-            </ul>
-          </div>
-        </div>
-
-        {/* Bottom Legal Notice & Copyright */}
-        <div className="pt-6 border-t border-emerald-950 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-emerald-300/60">
-          <p>© {new Date().getFullYear()} Diaspora Mall International. All rights reserved.</p>
-          <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#D4AF37]" />
-              <span>Certified Diaspora Commerce Network</span>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>Accra · Lagos · London · Nairobi · Atlanta · Paris</span>
-          </div>
-        </div>
+        )}
       </div>
     </footer>
   );
