@@ -1,17 +1,16 @@
 name: diaspora_mall
-description: "Diaspora Mall - Shop African. Sell Globally. Trade with Trust. Official Flutter Android Application."
+description: "Diaspora Mall - Shop African. Sell Globally. Trade with Trust. Native Flutter Android app."
 publish_to: "none"
 version: 1.0.0+1
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
+  sdk: ">=3.4.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  webview_flutter: ">=4.8.0 <4.10.0"
-  webview_flutter_android: ">=3.16.0 <3.17.0"
+  shared_preferences: ^2.2.3
 
 dev_dependencies:
   flutter_test:
@@ -22,7 +21,3 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
-    - assets/webapp/
-    - assets/webapp/assets/
-    - assets/webapp/assets/aistudio/
-    - assets/webapp/src/assets/images/
