@@ -1493,44 +1493,6 @@ export default function App() {
           />
         )}
 
-        <div className="h-10 bg-white border-t border-slate-200 flex items-center justify-around text-slate-400 select-none px-6">
-          <button 
-            onClick={() => {
-              if (selectedProduct) setSelectedProduct(null);
-              else if (activeTab !== 'home') setActiveTab('home');
-            }}
-            className="p-2 hover:text-slate-700 cursor-pointer active:scale-90"
-            title="Back"
-          >
-            <div className="w-0 h-0 border-t-5 border-t-transparent border-r-8 border-r-slate-400 border-b-5 border-b-transparent"></div>
-          </button>
-
-          <button 
-            onClick={() => {
-              setSelectedProduct(null);
-              setActiveTab('home');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="p-2 hover:text-slate-700 cursor-pointer active:scale-90"
-            title="Home"
-          >
-            <div className="w-3.5 h-3.5 rounded-full border-2 border-slate-400"></div>
-          </button>
-
-          <button 
-            onClick={() => {
-              setSelectedCategoryId('');
-              setSearchQuery('');
-              setMinPrice(0);
-              setMaxPrice(70000000);
-            }}
-            className="p-2 hover:text-slate-700 cursor-pointer active:scale-90"
-            title="Recents"
-          >
-            <div className="w-3.5 h-3.5 border-2 border-slate-400 rounded-xs"></div>
-          </button>
-        </div>
-
         <LocationModal
           isOpen={isLocationModalOpen}
           onClose={() => setIsLocationModalOpen(false)}
