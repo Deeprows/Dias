@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'auth_screens.dart';
 import 'home_widgets.dart';
 import 'i18n.dart';
 import 'profile_widgets.dart';
@@ -3168,288 +3169,37 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     );
   }
 
-  // SIGN IN AND REGISTRATION MODAL
+  // SIGN IN AND REGISTRATION (see auth_screens.dart)
   void _showAuthModal({bool initialRegister = false}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setAuthModalState) {
-          bool isRegister = initialRegister;
-          final emailCtrl = TextEditingController();
-          final passwordCtrl = TextEditingController();
-          final nameCtrl = TextEditingController();
-          final phoneCtrl = TextEditingController();
-          String role = 'seller';
-
-          return StatefulBuilder(
-            builder: (ctx, setInnerState) {
-              return Container(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                ),
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
-                  left: 16,
-                  right: 16,
-                  top: 16,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFF6600).withOpacity(0.15),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Icon(Icons.shield, color: Color(0xFFFF6600), size: 20),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                isRegister ? 'Create Diaspora Account' : 'Sign In to Diaspora Mall',
-                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                              ),
-                            ],
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: () => Navigator.pop(ctx),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        isRegister
-                            ? 'Register to post ads, sell across Africa, and chat securely.'
-                            : 'Access your saved ads, active listings, and escrow inspection deals.',
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Tabs for Sign In / Register
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: InkWell(
-                                onTap: () => setInnerState(() => isRegister = false),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
-                                  decoration: BoxDecoration(
-                                    color: !isRegister ? const Color(0xFFFF6600) : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    'Sign In',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                      color: !isRegister ? Colors.white : Colors.black87,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Expanded(
-                              child: InkWell(
-                                onTap: () => setInnerState(() => isRegister = true),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
-                                  decoration: BoxDecoration(
-                                    color: isRegister ? const Color(0xFFFF6600) : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    'Register',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                      color: isRegister ? Colors.white : Colors.black87,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      if (isRegister) ...[
-                        TextField(
-                          controller: nameCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Full Name / Business Store Name *',
-                            prefixIcon: Icon(Icons.person),
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: phoneCtrl,
-                          keyboardType: TextInputType.phone,
-                          decoration: const InputDecoration(
-                            labelText: 'Phone / WhatsApp (+234 / Diaspora) *',
-                            prefixIcon: Icon(Icons.phone),
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        DropdownButtonFormField<String>(
-                          value: role,
-                          decoration: const InputDecoration(
-                            labelText: 'Account Type *',
-                            prefixIcon: Icon(Icons.badge),
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          ),
-                          items: const [
-                            DropdownMenuItem(value: 'seller', child: Text('Seller / Artisan (Post Ads & Portfolio)')),
-                            DropdownMenuItem(value: 'buyer', child: Text('Buyer (Shop & Escrow Inspect)')),
-                          ],
-                          onChanged: (v) => setInnerState(() => role = v!),
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-
-                      TextField(
-                        controller: emailCtrl,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Email Address *',
-                          prefixIcon: Icon(Icons.email),
-                          border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-
-                      TextField(
-                        controller: passwordCtrl,
-                        obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Password *',
-                          prefixIcon: Icon(Icons.lock),
-                          border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFFF6600),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                          onPressed: () {
-                            final email = emailCtrl.text.trim();
-                            if (email.isEmpty) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Please enter your email address.')),
-                              );
-                              return;
-                            }
-
-                            final name = isRegister && nameCtrl.text.trim().isNotEmpty
-                                ? nameCtrl.text.trim()
-                                : (email.split('@').first);
-                            final phone = isRegister && phoneCtrl.text.trim().isNotEmpty
-                                ? phoneCtrl.text.trim()
-                                : '+234 803 456 7890';
-
-                            setState(() {
-                              _isLoggedIn = true;
-                              _currentUser = {
-                                'name': name.isNotEmpty ? name : 'Verified Member',
-                                'email': email,
-                                'phone': phone,
-                                'isVerified': true,
-                                'role': role,
-                              };
-                            });
-
-                            Navigator.pop(ctx);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                backgroundColor: const Color(0xFF0A3D2E),
-                                content: Text(isRegister
-                                    ? '🎉 Account created! Welcome, ${_currentUser['name']}.'
-                                    : '✓ Welcome back, ${_currentUser['name']}!'),
-                              ),
-                            );
-                          },
-                          child: Text(
-                            isRegister ? 'Create Free Account' : 'Sign In Now',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 10),
-
-                      // Fast Demo Login Button
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF0A3D2E),
-                            side: const BorderSide(color: Color(0xFF0A3D2E)),
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _isLoggedIn = true;
-                              _currentUser = {
-                                'name': 'Adebayo Ogunlesi',
-                                'email': 'adebayo.trader@diasporamall.com',
-                                'phone': '+234 802 334 5590',
-                                'isVerified': true,
-                                'role': 'seller',
-                              };
-                            });
-                            Navigator.pop(ctx);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                backgroundColor: Color(0xFF0A3D2E),
-                                content: Text('✓ Signed in as Verified Hub Seller: Adebayo Ogunlesi'),
-                              ),
-                            );
-                          },
-                          icon: const Icon(Icons.flash_on, color: Colors.amber, size: 18),
-                          label: const Text('Instant Demo Login (Verified Trader)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          );
-        },
-      ),
+    showDiasporaAuthDialog(
+      context,
+      initialRegister: initialRegister,
+      onAuthenticated: (result) {
+        if (!mounted) return;
+        setState(() {
+          _isLoggedIn = true;
+          _currentUser = {
+            'name': result.name,
+            'email': result.email,
+            'phone': result.phone.isNotEmpty ? result.phone : '+234 803 456 7890',
+            'isVerified': result.verified,
+            'role': result.role,
+            if (result.profileImage != null) 'profileImage': result.profileImage,
+            if (result.address != null) 'address': result.address,
+            if (result.country != null) 'country': result.country,
+            if (result.profession != null) 'profession': result.profession,
+          };
+        });
+        if (result.pendingReview) return; // the dialog shows "Account Under Review"
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFF0A3D2E),
+            content: Text(result.isNewAccount
+                ? '🎉 Account created! Welcome, ${result.name}.'
+                : '✓ Welcome back, ${result.name}!'),
+          ),
+        );
+      },
     );
   }
 
