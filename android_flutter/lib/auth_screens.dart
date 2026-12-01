@@ -418,7 +418,13 @@ class _AuthFlowState extends State<_AuthFlow> {
                 Expanded(
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 200),
-                    alignment: Alignment.centerLeft,
+                    layoutBuilder: (Widget? currentChild, List<Widget> previousChildren) => Stack(
+                      alignment: Alignment.centerLeft,
+                      children: <Widget>[
+                        ...previousChildren,
+                        if (currentChild != null) currentChild,
+                      ],
+                    ),
                     child: Column(
                       key: ValueKey<String>(title),
                       crossAxisAlignment: CrossAxisAlignment.start,
