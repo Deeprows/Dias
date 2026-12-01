@@ -1,0 +1,1336 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+// Diaspora Mall - Sign In / Register flow.
+// Mirrors the webview: Sign in sheet -> Complete Your Verified Profile
+// (after "Continue with Gmail / Google") -> Account Under Review.
+
+const Color _orange = Color(0xFFFF6600);
+const Color _orangeDeep = Color(0xFFF25C00);
+const Color _ink = Color(0xFF172033);
+const Color _body = Color(0xFF334155);
+const Color _muted = Color(0xFF64748B);
+const Color _hint = Color(0xFF94A3B8);
+const Color _line = Color(0xFFE2E8F0);
+const Color _fieldFill = Color(0xFFF7F9FC);
+const Color _fieldLine = Color(0xFFCBD5E1);
+const Color _danger = Color(0xFFDC2626);
+
+class DiasporaAuthResult {
+  const DiasporaAuthResult({
+    required this.name,
+    required this.email,
+    this.phone = '',
+    this.role = 'buyer',
+    this.verified = true,
+    this.pendingReview = false,
+    this.isNewAccount = false,
+    this.profileImage,
+    this.address,
+    this.country,
+    this.profession,
+  });
+
+  final String name;
+  final String email;
+  final String phone;
+  final String role;
+  final bool verified;
+  final bool pendingReview;
+  final bool isNewAccount;
+  final String? profileImage;
+  final String? address;
+  final String? country;
+  final String? profession;
+}
+
+typedef DiasporaAuthCallback = void Function(DiasporaAuthResult result);
+
+/// Opens the sign in / register dialog.
+///
+/// [onPickIdDocument] can return the chosen file name (wire it to
+/// image_picker / file_picker). When it is null a demo attachment is used.
+Future<void> showDiasporaAuthDialog(
+  BuildContext context, {
+  bool initialRegister = false,
+  required DiasporaAuthCallback onAuthenticated,
+  Future<String?> Function()? onPickIdDocument,
+}) {
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Close',
+    barrierColor: Colors.black.withOpacity(0.55),
+    transitionDuration: const Duration(milliseconds: 260),
+    pageBuilder: (ctx, _, __) => _AuthFlow(
+      initialRegister: initialRegister,
+      onAuthenticated: onAuthenticated,
+      onPickIdDocument: onPickIdDocument,
+    ),
+    transitionBuilder: (ctx, anim, _, child) {
+      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+enum _Stage { auth, profile, review }
+
+class _Profession {
+  const _Profession(this.value, this.label);
+  final String value;
+  final String label;
+}
+
+const List<_Profession> _professions = [
+  _Profession('Tailor & Fashion Designer', 'Tailor & Fashion Designer (Fashion)'),
+  _Profession('Auto Mechanic & Engineer', 'Auto Mechanic & Engineer (Vehicles)'),
+  _Profession('Software & Tech Expert', 'Software & Tech Expert (Electronics)'),
+  _Profession('Interior Designer & Decorator', 'Interior Designer & Decorator (Home)'),
+  _Profession('Carpenter & Woodworker', 'Carpenter & Woodworker (Repair & Construction)'),
+  _Profession('Chef & Catering Specialist', 'Chef & Catering Specialist (Food & Groceries)'),
+  _Profession('General Artisan & Trades', 'General Artisan & Trades (Services)'),
+];
+
+const List<List<String>> _countries = [
+  ['NG', '🇳🇬', 'All Nigeria'],
+  ['GH', '🇬🇭', 'All Ghana'],
+  ['KE', '🇰🇪', 'All Kenya'],
+  ['GB', '🇬🇧', 'United Kingdom'],
+  ['US', '🇺🇸', 'United States'],
+];
+
+const List<String> _idTypes = [
+  'National Identification Number (NIN)',
+  'International Passport',
+  "Driver's License",
+];
+
+class _AuthFlow extends StatefulWidget {
+  const _AuthFlow({
+    required this.initialRegister,
+    required this.onAuthenticated,
+    this.onPickIdDocument,
+  });
+
+  final bool initialRegister;
+  final DiasporaAuthCallback onAuthenticated;
+  final Future<String?> Function()? onPickIdDocument;
+
+  @override
+  State<_AuthFlow> createState() => _AuthFlowState();
+}
+
+class _AuthFlowState extends State<_AuthFlow> {
+  static const String _googleEmail = 'user.gmail@gmail.com';
+
+  late bool _register = widget.initialRegister;
+  _Stage _stage = _Stage.auth;
+  bool _busy = false;
+  bool _showPass = false;
+  String _role = 'seller';
+  Map<String, String> _errors = {};
+
+  final ScrollController _scroll = ScrollController();
+
+  // Sign in / register
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  final _email = TextEditingController();
+  final _pass = TextEditingController();
+
+  // Verified profile
+  final _pName = TextEditingController();
+  final _pBio = TextEditingController();
+  final _pPhone = TextEditingController();
+  final _pAddress = TextEditingController();
+  final _pPhoto = TextEditingController();
+  final _pIdNumber = TextEditingController();
+  String _profession = _professions.first.value;
+  String _country = 'NG';
+  String _idType = _idTypes.first;
+  String? _docName;
+  bool _agreeCommission = false;
+  bool _agreePrivacy = false;
+  bool _agreeTerms = false;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    for (final c in [_name, _phone, _email, _pass, _pName, _pBio, _pPhone, _pAddress, _pPhoto, _pIdNumber]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  // ───────────────────────── helpers ─────────────────────────
+
+  void _setStage(_Stage s) {
+    setState(() {
+      _stage = s;
+      _errors = {};
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _clearError(String key) {
+    if (_errors.containsKey(key)) setState(() => _errors.remove(key));
+  }
+
+  // ───────────────────────── actions ─────────────────────────
+
+  Future<void> _submitAuth() async {
+    FocusScope.of(context).unfocus();
+    final errs = <String, String>{};
+    final email = _email.text.trim();
+    if (_register && _name.text.trim().length < 2) {
+      errs['name'] = 'Please enter your full name.';
+    }
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      errs['email'] = 'Enter a valid email address.';
+    }
+    if (_pass.text.length < 6) {
+      errs['pass'] = 'Password must be at least 6 characters.';
+    }
+    if (errs.isNotEmpty) {
+      setState(() => _errors = errs);
+      return;
+    }
+
+    setState(() {
+      _errors = {};
+      _busy = true;
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    if (!mounted) return;
+
+    final name = _register ? _name.text.trim() : email.split('@').first;
+    widget.onAuthenticated(DiasporaAuthResult(
+      name: name.isNotEmpty ? name : 'Verified Member',
+      email: email,
+      phone: _register ? _phone.text.trim() : '',
+      role: _role,
+      verified: true,
+      isNewAccount: _register,
+    ));
+    Navigator.of(context).pop();
+  }
+
+  void _continueWithGoogle() {
+    FocusScope.of(context).unfocus();
+    _setStage(_Stage.profile);
+  }
+
+  Future<void> _pickDocument() async {
+    FocusScope.of(context).unfocus();
+    String? picked;
+    if (widget.onPickIdDocument != null) {
+      picked = await widget.onPickIdDocument!();
+    } else {
+      picked = 'id_document_scan.jpg';
+    }
+    if (!mounted || picked == null) return;
+    setState(() {
+      _docName = picked;
+      _errors.remove('doc');
+    });
+  }
+
+  Future<void> _submitProfile() async {
+    FocusScope.of(context).unfocus();
+    final errs = <String, String>{};
+    if (_pName.text.trim().length < 2) errs['pName'] = 'Enter your legal full name.';
+    if (_pBio.text.trim().isEmpty) errs['pBio'] = 'Add a short description of your skills.';
+    if (_pPhone.text.trim().length < 7) errs['pPhone'] = 'Enter a valid phone number.';
+    if (_pAddress.text.trim().isEmpty) errs['pAddress'] = 'Enter your physical address.';
+    final photo = _pPhoto.text.trim();
+    if (!(photo.startsWith('http://') || photo.startsWith('https://'))) {
+      errs['pPhoto'] = 'Enter a valid image link (https://...).';
+    }
+    if (_pIdNumber.text.trim().isEmpty) errs['pId'] = 'Enter your ID number.';
+    if (_docName == null) errs['doc'] = 'Please attach your ID document.';
+    if (!(_agreeCommission && _agreePrivacy && _agreeTerms)) {
+      errs['agree'] = 'Please agree to the Terms of Use, Privacy Policy, and 5% Seller Commission policy.';
+    }
+    if (errs.isNotEmpty) {
+      setState(() => _errors = errs);
+      return;
+    }
+
+    setState(() {
+      _errors = {};
+      _busy = true;
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (!mounted) return;
+
+    widget.onAuthenticated(DiasporaAuthResult(
+      name: _pName.text.trim(),
+      email: _googleEmail,
+      phone: _pPhone.text.trim(),
+      role: 'seller',
+      verified: false,
+      pendingReview: true,
+      profileImage: photo,
+      address: _pAddress.text.trim(),
+      country: _country,
+      profession: _profession,
+    ));
+    setState(() => _busy = false);
+    _setStage(_Stage.review);
+  }
+
+  // ───────────────────────── build ─────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    final insets = MediaQuery.of(context).viewInsets.bottom;
+    return Material(
+      type: MaterialType.transparency,
+      child: AnimatedPadding(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + insets),
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.28),
+                      blurRadius: 40,
+                      offset: const Offset(0, 18),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildHeader(),
+                    Flexible(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTap: () => FocusScope.of(context).unfocus(),
+                        child: SingleChildScrollView(
+                          controller: _scroll,
+                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+                          child: AnimatedSize(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            alignment: Alignment.topCenter,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              transitionBuilder: (child, anim) => FadeTransition(opacity: anim, child: child),
+                              child: KeyedSubtree(
+                                key: ValueKey<String>('${_stage.name}-$_register'),
+                                child: _buildBody(),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    late final String title;
+    late final String subtitle;
+    switch (_stage) {
+      case _Stage.auth:
+        title = _register ? 'Create your Diaspora account' : 'Sign in to Diaspora Mall';
+        subtitle = _register ? 'Join to buy, sell and trade with trust' : 'Access your verified storefront';
+        break;
+      case _Stage.profile:
+      case _Stage.review:
+        title = 'Complete Your Verified Profile';
+        subtitle = 'Required for selling on Diaspora Mall';
+        break;
+    }
+
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFF7A1A), _orange, _orangeDeep],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -34,
+            top: -54,
+            child: Container(
+              width: 150,
+              height: 150,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withOpacity(0.10), width: 20),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 70,
+            bottom: -48,
+            child: Container(
+              width: 90,
+              height: 90,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withOpacity(0.08)),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 10, 20),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.20),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white.withOpacity(0.35)),
+                  ),
+                  child: const Icon(Icons.shield_outlined, color: Colors.white, size: 26),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    alignment: Alignment.centerLeft,
+                    child: Column(
+                      key: ValueKey<String>(title),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            height: 1.15,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitle,
+                          style: TextStyle(color: Colors.white.withOpacity(0.92), fontSize: 14),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+                  tooltip: 'Close',
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    switch (_stage) {
+      case _Stage.auth:
+        return _buildAuthBody();
+      case _Stage.profile:
+        return _buildProfileBody();
+      case _Stage.review:
+        return _buildReviewBody();
+    }
+  }
+
+  // ───────────────────────── sign in / register ─────────────────────────
+
+  Widget _buildAuthBody() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _GoogleButton(onTap: _busy ? null : _continueWithGoogle),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            const Expanded(child: Divider(color: _line, thickness: 1.2)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Text(
+                _register ? 'OR REGISTER WITH EMAIL' : 'OR WITH EMAIL',
+                style: const TextStyle(
+                  color: _hint,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ),
+            const Expanded(child: Divider(color: _line, thickness: 1.2)),
+          ],
+        ),
+        const SizedBox(height: 20),
+        if (_register) ...[
+          _field(
+            label: 'Full Name / Store Name *',
+            controller: _name,
+            hint: 'Your full name',
+            icon: Icons.person_outline_rounded,
+            errorKey: 'name',
+            capitalization: TextCapitalization.words,
+            autofill: const [AutofillHints.name],
+          ),
+          const SizedBox(height: 16),
+          _field(
+            label: 'Phone / WhatsApp',
+            controller: _phone,
+            hint: '+234 803 000 0000',
+            icon: Icons.phone_outlined,
+            keyboardType: TextInputType.phone,
+            autofill: const [AutofillHints.telephoneNumber],
+          ),
+          const SizedBox(height: 16),
+          _label('Account Type *'),
+          Row(
+            children: [
+              Expanded(child: _roleChip('seller', 'Seller / Artisan', Icons.storefront_outlined)),
+              const SizedBox(width: 10),
+              Expanded(child: _roleChip('buyer', 'Buyer', Icons.shopping_bag_outlined)),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
+        _field(
+          label: 'Email Address *',
+          controller: _email,
+          hint: 'name@example.com',
+          icon: Icons.mail_outline_rounded,
+          keyboardType: TextInputType.emailAddress,
+          errorKey: 'email',
+          autofill: const [AutofillHints.email],
+        ),
+        const SizedBox(height: 16),
+        _field(
+          label: 'Password *',
+          controller: _pass,
+          hint: _register ? 'Create a password' : 'Enter your password',
+          icon: Icons.lock_outline_rounded,
+          obscure: !_showPass,
+          errorKey: 'pass',
+          action: TextInputAction.done,
+          onSubmitted: (_) => _submitAuth(),
+          autofill: [_register ? AutofillHints.newPassword : AutofillHints.password],
+          suffix: IconButton(
+            splashRadius: 20,
+            onPressed: () => setState(() => _showPass = !_showPass),
+            icon: Icon(
+              _showPass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+              color: _hint,
+              size: 22,
+            ),
+            tooltip: _showPass ? 'Hide password' : 'Show password',
+          ),
+        ),
+        const SizedBox(height: 22),
+        _PrimaryButton(
+          label: _register ? 'Create Account' : 'Sign In',
+          icon: Icons.arrow_forward_rounded,
+          loading: _busy,
+          onPressed: _submitAuth,
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _line),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: const [
+              Icon(Icons.shield_outlined, color: _orange, size: 20),
+              SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Secured by CloudFlare Anti-Bot & SSL Encryption',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: _muted, fontSize: 13, fontWeight: FontWeight.w500),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        const Divider(color: _line, height: 1),
+        const SizedBox(height: 6),
+        TextButton(
+          onPressed: _busy
+              ? null
+              : () {
+                  setState(() {
+                    _register = !_register;
+                    _errors = {};
+                  });
+                },
+          style: TextButton.styleFrom(
+            foregroundColor: _orange,
+            padding: const EdgeInsets.symmetric(vertical: 12),
+          ),
+          child: Text(
+            _register ? 'Already have an account? Sign in' : "Don't have an account? Register now",
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _roleChip(String value, String label, IconData icon) {
+    final selected = _role == value;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => setState(() => _role = value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFFFF1E6) : _fieldFill,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: selected ? _orange : _fieldLine, width: selected ? 2 : 1.2),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 18, color: selected ? _orange : _muted),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: selected ? _orangeDeep : _body,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ───────────────────────── verified profile ─────────────────────────
+
+  Widget _buildProfileBody() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF3E8),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFFFDDBF), width: 1.4),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const Icon(Icons.shield_outlined, color: _orange, size: 30),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Logged in via Gmail ($_googleEmail). Please provide your full verification details to unlock selling privileges.',
+                  style: TextStyle(color: Color(0xFF7C2D12), fontSize: 14, height: 1.4, fontWeight: FontWeight.w500),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        _field(
+          label: 'Full Name (Legal Name) *',
+          controller: _pName,
+          hint: 'e.g. Oluwaseun Adeleke',
+          icon: Icons.person_outline_rounded,
+          errorKey: 'pName',
+          capitalization: TextCapitalization.words,
+        ),
+        const SizedBox(height: 16),
+        _label('Your Profession / Skill & Portfolio Specialty *'),
+        _dropdown<String>(
+          value: _profession,
+          items: [
+            for (final p in _professions)
+              DropdownMenuItem<String>(
+                value: p.value,
+                child: Text(p.label, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: (v) => setState(() => _profession = v ?? _profession),
+        ),
+        const SizedBox(height: 10),
+        _textInput(
+          controller: _pBio,
+          hint: 'Short description of your skills for diaspora clients...',
+          errorKey: 'pBio',
+          capitalization: TextCapitalization.sentences,
+        ),
+        const SizedBox(height: 16),
+        _pair(
+          (wide) => _field(
+            label: 'Phone Number *',
+            controller: _pPhone,
+            hint: '+234 803 ...',
+            icon: Icons.phone_outlined,
+            keyboardType: TextInputType.phone,
+            errorKey: 'pPhone',
+            compact: wide,
+            tallLabel: wide,
+          ),
+          (wide) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _label('Country of Residence *', tall: wide),
+              _dropdown<String>(
+                value: _country,
+                items: [
+                  for (final c in _countries)
+                    DropdownMenuItem<String>(
+                      value: c[0],
+                      child: Text('${c[1]} ${c[2]}', overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _country = v ?? _country),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        _field(
+          label: 'Physical Address (Secured & Hidden to Public) *',
+          controller: _pAddress,
+          hint: 'e.g. 14 Admiralty Way, Lekki Phase 1',
+          icon: Icons.location_on_outlined,
+          errorKey: 'pAddress',
+          capitalization: TextCapitalization.words,
+        ),
+        const SizedBox(height: 16),
+        _field(
+          label: 'Profile Photo URL *',
+          controller: _pPhoto,
+          hint: 'https://images.unsplash.com/...',
+          keyboardType: TextInputType.url,
+          errorKey: 'pPhoto',
+        ),
+        const SizedBox(height: 16),
+        _pair(
+          (wide) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _label('Means of Identification *', tall: wide),
+              _dropdown<String>(
+                value: _idType,
+                items: [
+                  for (final t in _idTypes)
+                    DropdownMenuItem<String>(value: t, child: Text(t, overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) => setState(() => _idType = v ?? _idType),
+              ),
+            ],
+          ),
+          (wide) => _field(
+            label: 'ID Number / Code *',
+            controller: _pIdNumber,
+            hint: 'e.g. NIN-89482910',
+            errorKey: 'pId',
+            compact: wide,
+            tallLabel: wide,
+            capitalization: TextCapitalization.characters,
+          ),
+        ),
+        const SizedBox(height: 16),
+        _label('Upload ID Document (NIN / International Passport Scan) *'),
+        _uploadTile(),
+        if (_errors['doc'] != null) _errorText(_errors['doc']!),
+        const SizedBox(height: 16),
+        const Divider(color: _line, height: 1),
+        const SizedBox(height: 10),
+        _agreeRow(
+          value: _agreeCommission,
+          onChanged: (v) => setState(() {
+            _agreeCommission = v;
+            _errors.remove('agree');
+          }),
+          lead: '5% Seller Commission Agreement',
+          text: 'I agree that Diaspora Mall management charges a 5% platform service fee on each successful sale made on the platform.',
+        ),
+        _agreeRow(
+          value: _agreePrivacy,
+          onChanged: (v) => setState(() {
+            _agreePrivacy = v;
+            _errors.remove('agree');
+          }),
+          lead: 'Privacy Policy & Data Security',
+          text: 'I understand my personal data and documents are encrypted with SSL and stored securely for transparent transactions only.',
+        ),
+        _agreeRow(
+          value: _agreeTerms,
+          onChanged: (v) => setState(() {
+            _agreeTerms = v;
+            _errors.remove('agree');
+          }),
+          lead: 'Terms of Use',
+          text: 'I agree to abide by Diaspora Mall community guidelines, hub inspection policies, and authenticity standards.',
+        ),
+        if (_errors['agree'] != null) _errorText(_errors['agree']!),
+        const SizedBox(height: 16),
+        _PrimaryButton(
+          label: 'Submit Profile & Request Verification',
+          loading: _busy,
+          onPressed: _submitProfile,
+        ),
+      ],
+    );
+  }
+
+  Widget _uploadTile() {
+    final attached = _docName != null;
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: _pickDocument,
+      child: CustomPaint(
+        painter: _DashedRRectPainter(
+          color: attached
+              ? const Color(0xFF16A34A)
+              : (_errors['doc'] != null ? _danger : const Color(0xFF9DB2D3)),
+        ),
+        child: Container(
+          height: 62,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: attached ? const Color(0xFFF0FDF4) : const Color(0xFFF4F8FF),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                attached ? Icons.check_circle_rounded : Icons.file_upload_outlined,
+                color: attached ? const Color(0xFF16A34A) : _orange,
+                size: 24,
+              ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  attached ? 'Attached: $_docName (tap to change)' : 'Click to attach document scan or photo',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: attached ? const Color(0xFF166534) : _body,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _agreeRow({
+    required bool value,
+    required ValueChanged<bool> onChanged,
+    required String lead,
+    required String text,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => onChanged(!value),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 26,
+              height: 26,
+              margin: const EdgeInsets.only(top: 1),
+              decoration: BoxDecoration(
+                color: value ? _orange : Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: value ? _orange : const Color(0xFF8A97AA), width: 1.8),
+              ),
+              child: value ? const Icon(Icons.check_rounded, size: 19, color: Colors.white) : null,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: '$lead: ', style: const TextStyle(fontWeight: FontWeight.w800, color: _ink)),
+                    TextSpan(text: text),
+                  ],
+                ),
+                style: const TextStyle(fontSize: 14.5, height: 1.4, color: _body),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ───────────────────────── under review ─────────────────────────
+
+  Widget _buildReviewBody() {
+    final name = _pName.text.trim().isEmpty ? 'there' : _pName.text.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        const SizedBox(height: 12),
+        Container(
+          width: 92,
+          height: 92,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: const Color(0xFFFEF1C7),
+            boxShadow: [
+              BoxShadow(color: const Color(0xFFF59E0B).withOpacity(0.25), blurRadius: 22, offset: const Offset(0, 8)),
+            ],
+          ),
+          child: const Center(
+            child: Icon(Icons.error_outline_rounded, color: Color(0xFFE08A12), size: 58),
+          ),
+        ),
+        const SizedBox(height: 24),
+        const Text(
+          'Account Under Review',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: _ink),
+        ),
+        const SizedBox(height: 14),
+        Text.rich(
+          TextSpan(
+            children: [
+              const TextSpan(text: 'Thank you, '),
+              TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w800, color: _ink)),
+              const TextSpan(
+                text: '. Your identification documents and profile details have been submitted securely to the Diaspora Mall moderation team.',
+              ),
+            ],
+          ),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 16, height: 1.5, color: _muted),
+        ),
+        const SizedBox(height: 22),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _line, width: 1.4),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: const [
+              Text('What happens next?', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _ink)),
+              SizedBox(height: 10),
+              _Bullet('Our compliance team verifies your NIN / Passport & address.'),
+              SizedBox(height: 8),
+              _Bullet('Once approved, you will receive push notification access to post products and sell globally.'),
+            ],
+          ),
+        ),
+        const SizedBox(height: 26),
+        _PrimaryButton(
+          label: 'Return to Dashboard',
+          expand: false,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  // ───────────────────────── field builders ─────────────────────────
+
+  Widget _pair(Widget Function(bool wide) left, Widget Function(bool wide) right) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        if (c.maxWidth < 300) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [left(false), const SizedBox(height: 16), right(false)],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: left(true)),
+            const SizedBox(width: 12),
+            Expanded(child: right(true)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _label(String text, {bool tall = false}) {
+    final t = Text(
+      text,
+      style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: _ink, height: 1.25),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: tall ? SizedBox(height: 38, child: Align(alignment: Alignment.bottomLeft, child: t)) : t,
+    );
+  }
+
+  Widget _field({
+    required String label,
+    required TextEditingController controller,
+    required String hint,
+    IconData? icon,
+    TextInputType? keyboardType,
+    bool obscure = false,
+    Widget? suffix,
+    String? errorKey,
+    TextInputAction action = TextInputAction.next,
+    ValueChanged<String>? onSubmitted,
+    TextCapitalization capitalization = TextCapitalization.none,
+    Iterable<String>? autofill,
+    bool compact = false,
+    bool tallLabel = false,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label(label, tall: tallLabel),
+        _textInput(
+          controller: controller,
+          hint: hint,
+          icon: icon,
+          keyboardType: keyboardType,
+          obscure: obscure,
+          suffix: suffix,
+          errorKey: errorKey,
+          action: action,
+          onSubmitted: onSubmitted,
+          capitalization: capitalization,
+          autofill: autofill,
+          compact: compact,
+        ),
+      ],
+    );
+  }
+
+  Widget _textInput({
+    required TextEditingController controller,
+    required String hint,
+    IconData? icon,
+    TextInputType? keyboardType,
+    bool obscure = false,
+    Widget? suffix,
+    String? errorKey,
+    TextInputAction action = TextInputAction.next,
+    ValueChanged<String>? onSubmitted,
+    TextCapitalization capitalization = TextCapitalization.none,
+    Iterable<String>? autofill,
+    bool compact = false,
+  }) {
+    return TextField(
+      controller: controller,
+      keyboardType: keyboardType,
+      obscureText: obscure,
+      textInputAction: action,
+      onSubmitted: onSubmitted,
+      textCapitalization: capitalization,
+      autofillHints: autofill,
+      enableSuggestions: !obscure,
+      autocorrect: !obscure,
+      cursorColor: _orange,
+      onChanged: errorKey == null ? null : (_) => _clearError(errorKey),
+      style: TextStyle(fontSize: compact ? 14.5 : 16, color: _ink),
+      decoration: _decoration(
+        hint: hint,
+        icon: icon,
+        suffix: suffix,
+        error: errorKey == null ? null : _errors[errorKey],
+        compact: compact,
+      ),
+    );
+  }
+
+  Widget _dropdown<T>({
+    required T value,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
+  }) {
+    return DropdownButtonFormField<T>(
+      value: value,
+      isExpanded: true,
+      items: items,
+      onChanged: onChanged,
+      borderRadius: BorderRadius.circular(16),
+      dropdownColor: Colors.white,
+      icon: const Icon(Icons.keyboard_arrow_down_rounded, color: _muted),
+      style: const TextStyle(fontSize: 15.5, color: _ink),
+      decoration: _decoration(hint: '', icon: null, compact: false),
+    );
+  }
+
+  Widget _errorText(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, left: 4),
+      child: Text(text, style: const TextStyle(color: _danger, fontSize: 12.5, height: 1.3)),
+    );
+  }
+}
+
+// ───────────────────────── shared styling ─────────────────────────
+
+OutlineInputBorder _border(Color color, [double width = 1.3]) {
+  return OutlineInputBorder(
+    borderRadius: BorderRadius.circular(16),
+    borderSide: BorderSide(color: color, width: width),
+  );
+}
+
+InputDecoration _decoration({
+  required String hint,
+  IconData? icon,
+  Widget? suffix,
+  String? error,
+  bool compact = false,
+}) {
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: TextStyle(color: _hint, fontSize: compact ? 14.5 : 16),
+    prefixIcon: icon == null ? null : Icon(icon, size: compact ? 20 : 23, color: const Color(0xFF8A97AA)),
+    prefixIconConstraints: BoxConstraints(minWidth: compact ? 40 : 52, minHeight: 24),
+    suffixIcon: suffix,
+    errorText: error,
+    errorMaxLines: 2,
+    filled: true,
+    fillColor: _fieldFill,
+    isDense: false,
+    contentPadding: EdgeInsets.symmetric(horizontal: compact ? 12 : 16, vertical: 17),
+    border: _border(_fieldLine),
+    enabledBorder: _border(_fieldLine),
+    focusedBorder: _border(_orange, 2),
+    errorBorder: _border(_danger),
+    focusedErrorBorder: _border(_danger, 2),
+  );
+}
+
+// ───────────────────────── small widgets ─────────────────────────
+
+class _Bullet extends StatelessWidget {
+  const _Bullet(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 8, right: 10),
+          child: CircleAvatar(radius: 2.5, backgroundColor: _muted),
+        ),
+        Expanded(
+          child: Text(text, style: const TextStyle(fontSize: 15, height: 1.45, color: _body)),
+        ),
+      ],
+    );
+  }
+}
+
+class _PrimaryButton extends StatelessWidget {
+  const _PrimaryButton({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.loading = false,
+    this.expand = true,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final IconData? icon;
+  final bool loading;
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFFFF7A1A), _orangeDeep]),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(color: _orange.withOpacity(0.30), blurRadius: 18, offset: const Offset(0, 8)),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: loading ? null : onPressed,
+          child: Container(
+            height: 58,
+            padding: EdgeInsets.symmetric(horizontal: expand ? 16 : 40),
+            alignment: Alignment.center,
+            child: loading
+                ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2.6, color: Colors.white),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          label,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      if (icon != null) ...[
+                        const SizedBox(width: 8),
+                        Icon(icon, color: Colors.white, size: 22),
+                      ],
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+    return expand ? button : Center(child: IntrinsicWidth(child: button));
+  }
+}
+
+class _GoogleButton extends StatelessWidget {
+  const _GoogleButton({required this.onTap});
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          height: 58,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFD5DCE8), width: 1.4),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: const [
+              SizedBox(width: 24, height: 24, child: CustomPaint(painter: _GoogleGPainter())),
+              SizedBox(width: 14),
+              Text(
+                'Continue with Gmail / Google',
+                style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: _ink),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GoogleGPainter extends CustomPainter {
+  const _GoogleGPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    final stroke = s * 0.21;
+    final rect = Rect.fromCircle(center: Offset(s / 2, s / 2), radius: (s - stroke) / 2);
+    double rad(double deg) => deg * math.pi / 180;
+    Paint arc(Color c) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+
+    const red = Color(0xFFEA4335);
+    const yellow = Color(0xFFFBBC05);
+    const green = Color(0xFF34A853);
+    const blue = Color(0xFF4285F4);
+
+    canvas.drawArc(rect, rad(-140), rad(95), false, arc(red));
+    canvas.drawArc(rect, rad(140), rad(80), false, arc(yellow));
+    canvas.drawArc(rect, rad(40), rad(100), false, arc(green));
+    canvas.drawArc(rect, rad(0), rad(40), false, arc(blue));
+    canvas.drawRect(
+      Rect.fromLTRB(s * 0.5, s / 2 - stroke / 2, s * 0.97, s / 2 + stroke / 2),
+      Paint()..color = blue,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _DashedRRectPainter extends CustomPainter {
+  const _DashedRRectPainter({required this.color});
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rrect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(1, 1, size.width - 2, size.height - 2),
+      const Radius.circular(16),
+    );
+    final path = Path()..addRRect(rrect);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.7;
+    for (final metric in path.computeMetrics()) {
+      double d = 0;
+      while (d < metric.length) {
+        canvas.drawPath(metric.extractPath(d, d + 7), paint);
+        d += 12;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRRectPainter oldDelegate) => oldDelegate.color != color;
+}
