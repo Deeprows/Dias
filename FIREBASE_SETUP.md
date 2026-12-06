@@ -1,70 +1,78 @@
-# Firebase setup — Diaspora Mall
+# Firebase setup — Dias
 
-The app now has the Firebase client SDK, a deferred configuration layer, reusable email/Google authentication functions, and starter Firestore/Storage security rules. Firebase remains inactive until the web-app configuration values are supplied.
+Dias keeps its current interface and uses Firebase for real accounts, listings, moderation and payment records. The first market is Nigeria (NGN), serving local Nigerian users and Nigerians in the diaspora. Do not add Firebase Admin/service-account secrets to frontend environment variables.
 
-## 1. Create or select a Firebase project
+## 1. Firebase project and web app
 
-1. Open https://console.firebase.google.com/
-2. Create a project for Diaspora Mall (or select the existing project).
-3. In Project settings → General → Your apps, add a **Web app**.
-4. Copy its Firebase web configuration values.
+1. Open https://console.firebase.google.com/ and select the Dias project.
+2. In Project settings → General → Your apps, register a Web app.
+3. Copy its web configuration into the deployment environment as:
+   - `VITE_FIREBASE_API_KEY`
+   - `VITE_FIREBASE_AUTH_DOMAIN`
+   - `VITE_FIREBASE_PROJECT_ID`
+   - `VITE_FIREBASE_STORAGE_BUCKET`
+   - `VITE_FIREBASE_MESSAGING_SENDER_ID`
+   - `VITE_FIREBASE_APP_ID`
+   - `VITE_FIREBASE_MEASUREMENT_ID` (optional)
 
-The web config is intended for a browser app. Never put a Firebase Admin SDK service-account JSON, private key, or other server secret in Vite variables.
+For Cloudflare Pages, add these under Settings → Environment variables for both Production and Preview, then trigger a new deployment. For GitHub Actions, add them as repository Actions secrets and map them into the build step. Never commit `.env.local`.
 
-## 2. Add environment values
-
-Copy `.env.example` to `.env.local` and replace these placeholders:
-
-- `VITE_FIREBASE_API_KEY`
-- `VITE_FIREBASE_AUTH_DOMAIN`
-- `VITE_FIREBASE_PROJECT_ID`
-- `VITE_FIREBASE_STORAGE_BUCKET`
-- `VITE_FIREBASE_MESSAGING_SENDER_ID`
-- `VITE_FIREBASE_APP_ID`
-- `VITE_FIREBASE_MEASUREMENT_ID` (optional)
-
-For hosted builds, add the same `VITE_FIREBASE_*` values to the hosting provider's build environment/secrets. Vite embeds these public client configuration values into the frontend bundle.
-
-## 3. Enable authentication providers
+## 2. Enable sign-in
 
 In Firebase Console → Authentication → Sign-in method:
+- Enable Email/Password.
+- Enable Google.
+- Add the deployed Dias domain to Authentication → Settings → Authorized domains.
 
-- Enable **Email/Password**.
-- Enable **Google**.
-- Add every production and preview hostname to Authentication → Settings → Authorized domains.
-- Configure the project's email template and sender details.
+The sign-in and registration form now calls Firebase Authentication. Registration sends an email verification message.
 
-Email registration sends a Firebase verification email. Email sign-in does not automatically grant seller privileges.
+## 3. Create Firestore and publish rules
 
-## 4. Create Firestore and Storage
+Create a Cloud Firestore database, then publish:
+- `firestore.rules` in Firestore → Rules.
+- `storage.rules` in Storage → Rules.
 
-- Create a Cloud Firestore database.
-- Create a Firebase Storage bucket.
-- Publish the repository's `firestore.rules` in Firestore → Rules.
-- Publish `storage.rules` in Storage → Rules.
+The marketplace uses these collections:
+- `users/{uid}` — account profile and trusted role.
+- `listings/{listingId}` — adverts, owner UID and moderation status.
+- `payment_requests/{requestId}` — manual bank-transfer claims awaiting admin review.
+- `transactions/{transactionId}` — admin-confirmed revenue ledger.
+- `seller_subscriptions/{uid}` — active seller plan, changed only by an admin.
+- `ad_campaigns/{campaignId}` — sponsored campaigns.
+- `settings/public_payment_details` — public bank-transfer instructions (never store secret credentials here).
 
-The included rules are deliberately restrictive starter rules. Seller verification submissions and document uploads must be reviewed before the full submission UI is connected. Do not loosen these rules to make a client-side admin switch work.
+A newly submitted listing is saved with `status: pending`. Only an administrator can approve it. Public users can read approved listings; sellers can read their own listings and pending review status.
 
-## 5. Authentication/profile model
+## 4. Grant the first administrator safely
 
-The starter client service in `src/lib/auth.ts` supports:
+There is deliberately no “Enable Admin” button in the app. A user must never be able to grant themselves admin access.
 
-- Email/password registration and sign-in.
-- Google popup sign-in.
-- Local persistent Firebase Auth sessions.
-- Initial Firestore user document creation.
-- A buyer-first default role and separate seller-verification state.
+1. Sign up using the email address that will own Dias administration.
+2. In Firebase Console → Firestore → `users`, open the document whose ID is that Firebase Authentication UID.
+3. Change its `role` field from `buyer` to `admin` using the Firebase Console.
+4. Sign out and sign in again. The Admin Moderation Dashboard will appear for that account.
 
-A new profile starts with `role: buyer`, `profileCompleted: false`, and `sellerVerificationStatus: not_submitted`. Seller verification approval must be performed by trusted admin/server tooling, never by a user-editable frontend field.
+Do not grant admin by changing client-side code, local storage or a public environment variable. Keep the Firebase project owner account protected with multi-factor authentication.
+
+## 5. Manual bank transfer policy (Nigeria launch)
+
+- Currency is NGN for the initial launch.
+- Sellers submit a transfer claim with an invoice/reference and proof details.
+- A transfer claim remains `pending` until an administrator checks the bank statement and approves it.
+- Only after approval may the related subscription or promotion be activated and recorded as revenue.
+- Rejected claims must remain in the audit trail with an admin note.
+- Never treat a screenshot or client-side success message as proof of payment.
+- Paystack is **Coming Soon** and must remain disabled until a verified server-side integration is implemented.
+
+To configure the public bank instructions, create `settings/public_payment_details` in Firestore with fields such as `bankName`, `accountName`, `accountNumber`, `currency: "NGN"`, and `instructions`. Use a business account owned by Dias; do not publish personal banking information without deciding that it is appropriate for customers.
 
 ## 6. Before launch
 
-- Add Firebase config to the deployment environment.
-- Test Google sign-in on the real deployed domain (popups can be blocked by embedded previews).
-- Configure authorized domains and email verification templates.
-- Add App Check and abuse protections.
-- Implement trusted admin claims / Cloud Functions for seller review.
-- Connect the existing registration and seller-document UI to the new service.
-- Review the starter security rules against the final data model before production.
-
-Firebase is intentionally not activated in this commit because the project credentials will be added later.
+- Add the Firebase web configuration to Cloudflare Pages/GitHub Actions and rebuild.
+- Publish Firestore and Storage rules.
+- Create the first admin profile as described above.
+- Configure the business bank account and customer support contact.
+- Test registration, email verification, Google sign-in, listing creation, moderation, payment claims and admin approval using separate buyer and admin accounts.
+- Enable Firebase App Check and set budget alerts.
+- Configure Firestore indexes only if the console requests them.
+- Do not announce paid plans until the bank transfer review flow and activation process have been tested end-to-end.
