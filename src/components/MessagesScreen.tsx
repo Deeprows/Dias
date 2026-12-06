@@ -146,7 +146,7 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
   if (activeConv) {
     const isBuyer = activeConv.buyerUid === userId;
     const otherName = isBuyer ? activeConv.sellerName : activeConv.buyerName;
-    const otherPhoto = isBuyer ? activeConv.sellerPhoto : '';
+    const otherPhoto = isBuyer ? activeConv.sellerPhoto : activeConv.buyerPhoto;
     const productPrice = '₦ ' + Number(activeConv.productPrice || 0).toLocaleString();
 
     return (
