@@ -1431,6 +1431,7 @@ export default function App() {
                 {/* SELLER MONETIZATION & LISTING MANAGEMENT (PROMPTS 2, 3, 4, 7) */}
                 <div className="pt-1">
                   <SellerListingsManager
+                    userId={accountProfile?.uid || ''}
                     products={products}
                     subscription={sellerSubscription}
                     transactions={transactions}
