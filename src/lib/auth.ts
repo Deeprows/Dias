@@ -34,7 +34,11 @@ export type DiasAuthUser = {
 
 type AuthResponse = { user: DiasporaAccountProfile; message?: string };
 
-function notifyAuthChanged() {\n  if (typeof window !== "undefined") window.dispatchEvent(new Event("dias-auth-changed"));\n}\n\nfunction toAuthUser(profile: DiasporaAccountProfile): DiasAuthUser {
+function notifyAuthChanged() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("dias-auth-changed"));
+}
+
+function toAuthUser(profile: DiasporaAccountProfile): DiasAuthUser {
   return { uid: profile.uid, email: profile.email, displayName: profile.displayName };
 }
 
@@ -43,6 +47,7 @@ export async function registerWithEmail(fullName: string, email: string, passwor
     method: "POST",
     body: jsonBody({ name: fullName.trim(), email: email.trim(), password }),
   });
+  notifyAuthChanged();
   return {
     user: toAuthUser(result.user),
     profile: result.user,
@@ -56,7 +61,8 @@ export async function loginWithEmail(email: string, password: string) {
     method: "POST",
     body: jsonBody({ email: email.trim(), password }),
   });
-  notifyAuthChanged();\n  return { user: toAuthUser(result.user), profile: result.user, message: result.message };
+  notifyAuthChanged();
+  return { user: toAuthUser(result.user), profile: result.user, message: result.message };
 }
 
 export async function sendPasswordReset(email: string) {
@@ -94,7 +100,8 @@ export async function loginWithGoogle() {
       method: "POST",
       body: jsonBody({ idToken }),
     });
-    notifyAuthChanged();\n    return { user: toAuthUser(result.user), profile: result.user };
+    notifyAuthChanged();
+    return { user: toAuthUser(result.user), profile: result.user };
   } finally {
     if (firebaseUser) await signOut(auth);
   }
@@ -102,7 +109,8 @@ export async function loginWithGoogle() {
 
 export async function logoutFromDiasporaMall() {
   await diasApi<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
-  if (auth) await signOut(auth).catch(() => undefined);\n  notifyAuthChanged();
+  if (auth) await signOut(auth).catch(() => undefined);
+  notifyAuthChanged();
 }
 
 export async function getDiasporaAccountProfile(uid: string) {
