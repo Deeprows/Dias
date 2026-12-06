@@ -31,7 +31,6 @@ import { SellerPlansModal } from './components/SellerPlansModal';
 import { SellerListingsManager } from './components/SellerListingsManager';
 import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
-import { isFirebaseConfigured } from './lib/firebase';
 import { subscribeToDiasAccount, type DiasporaAccountProfile } from './lib/auth';
 import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
@@ -146,7 +145,6 @@ export default function App() {
   }, [accountProfile?.role, accountProfile?.sellerVerificationStatus]);
 
   useEffect(() => {
-    if (!isFirebaseConfigured) return;
     try {
       return subscribeMarketplaceListings(accountProfile?.uid || null, (items) => {
         setProducts(items);
@@ -159,7 +157,7 @@ export default function App() {
   }, [accountProfile?.uid, isAdmin]);
   
   useEffect(() => {
-    if (!isFirebaseConfigured || !isAdmin) {
+    if (!isAdmin) {
       setTransactions([]);
       return;
     }
@@ -357,7 +355,7 @@ export default function App() {
     status: 'active',
   });
   useEffect(() => {
-    if (!isFirebaseConfigured || !accountProfile?.uid) {
+    if (!accountProfile?.uid) {
       setSellerSubscription({
         planId: 'plan-free',
         tier: 'free',
@@ -584,10 +582,6 @@ export default function App() {
     if (!accountProfile) {
       alert('Please sign in before posting an advert.');
       setIsAuthOpen(true);
-      return;
-    }
-    if (!isFirebaseConfigured) {
-      alert('Dias is not connected to Firebase yet. Complete the Firebase setup before posting adverts.');
       return;
     }
     if (accountStatus !== 'approved') {
