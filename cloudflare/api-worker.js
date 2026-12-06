@@ -670,6 +670,7 @@ async function marketplaceRoutes(request, env, url) {
     ]);
     if(!(results[0]?.meta?.changes>0) || !(results[1]?.meta?.changes>0))return fail("No eligible boost credit is available, or this listing cannot be promoted.",409);
     await audit(env,auth.user.id,"listing.promoted_with_credit","listing",promoteCredit[1],{expiresAt:expires});
+    await createNotification(env,auth.user.id,"listing","Listing promotion activated","Your seller boost credit has been applied to your listing.",{listingId:promoteCredit[1]});
     return response(request,env,{ok:true,expiresAt:expires});
   }
 
@@ -686,8 +687,13 @@ async function marketplaceRoutes(request, env, url) {
 
   if(path==="/api/seller/subscription" && request.method==="GET"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
-    const row=await env.DB.prepare("SELECT * FROM seller_subscriptions WHERE user_id=?").bind(auth.user.id).first();
-    return response(request,env,{subscription:row||{plan_id:"free",status:"active",boosts_remaining:0}});
+    let row=await env.DB.prepare("SELECT * FROM seller_subscriptions WHERE user_id=?").bind(auth.user.id).first();
+    if(row?.expires_at && row.expires_at<=nowIso()){
+      await env.DB.prepare("UPDATE seller_subscriptions SET plan_id='free',plan_name='Free Basic Seller',status='expired',listing_limit=5,boosts_remaining=0,updated_at=? WHERE user_id=?")
+        .bind(nowIso(),auth.user.id).run();
+      row=await env.DB.prepare("SELECT * FROM seller_subscriptions WHERE user_id=?").bind(auth.user.id).first();
+    }
+    return response(request,env,{subscription:row||{plan_id:"free",plan_name:"Free Basic Seller",listing_limit:5,status:"active",boosts_remaining:0}});
   }
   if(path==="/api/admin/transactions" && request.method==="GET"){
     const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
