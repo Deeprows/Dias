@@ -1,5 +1,7 @@
 const API_BASE = String(import.meta.env.VITE_DIAS_API_URL || "").replace(/\/$/, "");
 
+export const diasApiUrl = (path: string) => `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`;
+
 export class DiasApiError extends Error {
   status: number;
   constructor(message: string, status = 0) {
@@ -18,7 +20,7 @@ export async function diasApi<T = any>(
     headers.set("Content-Type", "application/json");
   }
   headers.set("Accept", "application/json");
-  const response = await fetch(`${API_BASE}${path.startsWith("/") ? path : `/${path}`}`, {
+  const response = await fetch(diasApiUrl(path), {
     ...options,
     headers,
     credentials: "include",
