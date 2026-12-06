@@ -33,7 +33,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { isFirebaseConfigured } from './lib/firebase';
 import { subscribeToDiasAccount, type DiasporaAccountProfile } from './lib/auth';
-import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
+import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -88,6 +88,7 @@ export default function App() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const [isListView, setIsListView] = useState<boolean>(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [initialConversationId, setInitialConversationId] = useState<string | null>(null);
 
   // Public profile page (any buyer/seller, or 'me' for the signed-in user)
   const [viewedUserId, setViewedUserId] = useState<string | null>(null);
@@ -831,6 +832,25 @@ export default function App() {
     return params.get('native_apk') === '1' || Boolean((window as unknown as { DiasporaNative?: unknown }).DiasporaNative);
   }, []);
 
+  const handleStartConversation = async (product: Product, firstMessage: string) => {
+    if (!accountProfile?.uid) {
+      setIsAuthOpen(true);
+      throw new Error('Please sign in to message this seller.');
+    }
+    const conversationId = await openMarketplaceConversation(
+      product,
+      accountProfile.uid,
+      accountProfile.displayName || 'Dias member',
+    );
+    if (firstMessage.trim()) {
+      await sendMarketplaceMessage(conversationId, accountProfile.uid, firstMessage);
+    }
+    setInitialConversationId(conversationId);
+    setSelectedProduct(null);
+    setActiveTab('messages');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <div className={isNativeApk ? 'min-h-screen bg-[#FAF8F5] selection:bg-[#FF6600] selection:text-white' : 'min-h-screen bg-slate-900 flex justify-center selection:bg-[#FF6600] selection:text-white'}>
       <div 
@@ -922,6 +942,7 @@ export default function App() {
             onViewSeller={(seller) =>
               openProfile(isCurrentUserProduct(selectedProduct) ? CURRENT_USER_ID : seller.id, selectedProduct)
             }
+            onStartConversation={handleStartConversation}
             t={t}
             currentLanguage={currentLanguage}
           />
@@ -1319,7 +1340,11 @@ export default function App() {
 
             {activeTab === 'messages' && (
               <MessagesScreen
+                userId={accountProfile?.uid || null}
+                userName={accountProfile?.displayName || 'Dias member'}
                 products={products}
+                initialConversationId={initialConversationId}
+                onInitialConversationHandled={() => setInitialConversationId(null)}
                 onSelectProduct={(p) => setSelectedProduct(p)}
                 onViewProfile={(sellerId) => openProfile(sellerId)}
               />
