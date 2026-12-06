@@ -39,7 +39,7 @@ interface Review {
   rating: number;
   date: string;
   comment: string;
-  verifiedHub: boolean;
+  verifiedPurchase: boolean;
 }
 
 interface ProductDetailScreenProps {
@@ -122,7 +122,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
           rating: Number(row.rating || 0),
           date: row.created_at || '',
           comment: row.comment || '',
-          verifiedHub: true,
+          verifiedPurchase: true,
         })));
       })
       .catch(() => { if (active) setReviews([]); })
@@ -701,15 +701,17 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
           </div>
 
           <div className="space-y-2.5">
+            {reviewsLoading && <p className="text-xs text-slate-500">Loading verified purchase reviews…</p>}
+            {!reviewsLoading && reviews.length === 0 && <p className="text-xs text-slate-500">No verified purchase reviews yet.</p>}
             {reviews.map((rev) => (
               <div key={rev.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1 text-xs">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5 font-bold text-slate-900">
                     <UserCheck className="w-3.5 h-3.5 text-[#FF6600]" />
                     <span>{rev.author}</span>
-                    {rev.verifiedHub && (
+                    {rev.verifiedPurchase && (
                       <span className="text-[9px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.2 rounded-xs">
-                        Verified Hub Buyer
+                        Verified purchase
                       </span>
                     )}
                   </div>
