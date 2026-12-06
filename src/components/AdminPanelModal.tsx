@@ -35,7 +35,6 @@ interface AdminPanelModalProps {
   onApproveProduct: (productId: string) => void;
   onRejectProduct: (productId: string) => void;
   isAdmin: boolean;
-  onToggleAdmin: () => void;
   sellerPlans: SellerPlanConfig[];
   onUpdateSellerPlans: (plans: SellerPlanConfig[]) => void;
   promotionPackages: PromotionPackage[];
@@ -77,7 +76,6 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   onApproveProduct,
   onRejectProduct,
   isAdmin,
-  onToggleAdmin,
   sellerPlans,
   onUpdateSellerPlans,
   promotionPackages,
@@ -304,12 +302,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               Admin Privilege: {isAdmin ? 'Active (Full Privileges)' : 'Standard User (Read-Only Mode)'}
             </span>
           </div>
-          <button
-            onClick={onToggleAdmin}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-sm cursor-pointer shrink-0 active:scale-95 transition-transform"
-          >
-            {isAdmin ? 'Switch to Standard User' : 'Enable Admin Privileges'}
-          </button>
+
         </div>
 
         {/* Navigation Tabs */}
@@ -352,7 +345,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               <AlertCircle className="w-12 h-12 text-amber-500 mx-auto" />
               <h4 className="font-bold text-slate-900 text-base">Administrator Access Required</h4>
               <p className="text-slate-500 text-sm max-w-xs mx-auto">
-                Please click "Enable Admin Privileges" above to view and configure marketplace monetization.
+                Sign in with an administrator account to manage marketplace operations.
               </p>
             </div>
           ) : (
