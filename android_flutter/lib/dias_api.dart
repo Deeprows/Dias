@@ -1,0 +1,184 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:http/http.dart' as http;
+
+const String kDiasApiBaseUrl = String.fromEnvironment('DIAS_API_URL');
+const String kFirebaseApiKey = String.fromEnvironment('FIREBASE_API_KEY');
+const String kFirebaseAppId = String.fromEnvironment('FIREBASE_APP_ID');
+const String kFirebaseMessagingSenderId = String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID');
+const String kFirebaseProjectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
+const String kFirebaseWebClientId = String.fromEnvironment('FIREBASE_WEB_CLIENT_ID');
+
+bool get isDiasApiConfigured => kDiasApiBaseUrl.startsWith('https://');
+
+Future<void> initializeDiasFirebase() async {
+  if ([kFirebaseApiKey,kFirebaseAppId,kFirebaseMessagingSenderId,kFirebaseProjectId].any((v)=>v.isEmpty)) {
+    return; // Email/password marketplace accounts do not depend on Firebase.
+  }
+  if (Firebase.apps.isEmpty) {
+    await Firebase.initializeApp(options: FirebaseOptions(
+      apiKey: kFirebaseApiKey,
+      appId: kFirebaseAppId,
+      messagingSenderId: kFirebaseMessagingSenderId,
+      projectId: kFirebaseProjectId,
+    ));
+  }
+}
+
+class DiasApiException implements Exception {
+  DiasApiException(this.message, [this.statusCode = 0]);
+  final String message;
+  final int statusCode;
+  @override
+  String toString() => message;
+}
+
+class DiasApi {
+  DiasApi._();
+  static const _secure = FlutterSecureStorage();
+  static const _sessionKey = 'dias_session_token';
+
+  static Uri _uri(String path) {
+    if (!isDiasApiConfigured) {
+      throw DiasApiException('Dias API is not configured. Add DIAS_API_URL to the Android build.');
+    }
+    return Uri.parse('${kDiasApiBaseUrl.replaceFirst(RegExp(r'/+$'), '')}${path.startsWith('/') ? path : '/$path'}');
+  }
+
+  static Future<String?> sessionToken() => _secure.read(key: _sessionKey);
+
+  static Future<Map<String, String>> _headers({bool json = true}) async {
+    final token = await sessionToken();
+    return {
+      'Accept': 'application/json',
+      if (json) 'Content-Type': 'application/json',
+      'X-Dias-Client': 'native',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+  }
+
+  static Future<Map<String, dynamic>> _decode(http.Response response) async {
+    Map<String, dynamic> data = {};
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) data = decoded;
+    } catch (_) {}
+    final token = response.headers['x-dias-session'];
+    if (token != null && token.isNotEmpty) await _secure.write(key: _sessionKey, value: token);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw DiasApiException(data['error'] is String ? data['error'] as String : 'Dias request failed (${response.statusCode}).', response.statusCode);
+    }
+    return data;
+  }
+
+  static Future<Map<String, dynamic>> request(String path, {String method = 'GET', Map<String, dynamic>? body}) async {
+    final response = await http
+        .Request(method, _uri(path))
+        .send()
+        .then(http.Response.fromStream);
+    return _decode(response);
+  }
+
+  static Future<Map<String, dynamic>> _jsonRequest(String path, {String method = 'GET', Map<String, dynamic>? body}) async {
+    final request = http.Request(method, _uri(path));
+    request.headers.addAll(await _headers());
+    if (body != null) request.body = jsonEncode(body);
+    final streamed = await request.send().timeout(const Duration(seconds: 30));
+    return _decode(await http.Response.fromStream(streamed));
+  }
+
+  static Future<Map<String, dynamic>> register(String name, String email, String password) async {
+    return _jsonRequest('/api/auth/register', method: 'POST', body: {'name': name, 'email': email, 'password': password});
+  }
+
+  static Future<Map<String, dynamic>> login(String email, String password) async {
+    return _jsonRequest('/api/auth/login', method: 'POST', body: {'email': email, 'password': password});
+  }
+
+  static Future<Map<String, dynamic>> exchangeGoogleToken(String idToken) async {
+    return _jsonRequest('/api/auth/google', method: 'POST', body: {'idToken': idToken});
+  }
+
+  static Future<Map<String, dynamic>> signInWithGoogle() async {
+    if (Firebase.apps.isEmpty || kFirebaseWebClientId.isEmpty) {
+      throw DiasApiException('Google sign-in is not configured for Android. Add the Firebase app settings and FIREBASE_WEB_CLIENT_ID.');
+    }
+    final google = GoogleSignIn(serverClientId: kFirebaseWebClientId);
+    final account = await google.signIn();
+    if (account == null) throw DiasApiException('Google sign-in was cancelled.');
+    final authData = await account.authentication;
+    final credential = GoogleAuthProvider.credential(
+      accessToken: authData.accessToken,
+      idToken: authData.idToken,
+    );
+    final result = await FirebaseAuth.instance.signInWithCredential(credential);
+    final firebaseUser = result.user;
+    if (firebaseUser == null) throw DiasApiException('Google did not return a valid account.');
+    final token = await firebaseUser.getIdToken(true);
+    if (token == null || token.isEmpty) throw DiasApiException('Could not verify your Google account.');
+    try {
+      return await exchangeGoogleToken(token);
+    } finally {
+      await FirebaseAuth.instance.signOut();
+      await google.signOut();
+    }
+  }
+
+  static Future<Map<String, dynamic>> me() => _jsonRequest('/api/auth/me');
+
+  static Future<void> logout() async {
+    try {
+      await _jsonRequest('/api/auth/logout', method: 'POST');
+    } finally {
+      await _secure.delete(key: _sessionKey);
+    }
+  }
+
+  static Future<Map<String, dynamic>> updateProfile(Map<String, dynamic> values) =>
+      _jsonRequest('/api/profile', method: 'PATCH', body: values);
+
+  static Future<Map<String, dynamic>> submitSellerVerification({
+    required String legalName,
+    required String phone,
+    required String address,
+    required String profession,
+    required String countryCode,
+    required String idType,
+    required String idNumber,
+    required String documentKey,
+    String? profileImage,
+    String? bio,
+  }) => _jsonRequest('/api/seller/verification', method: 'POST', body: {
+        'legalName': legalName,
+        'phone': phone,
+        'address': address,
+        'profession': profession,
+        'countryCode': countryCode,
+        'idType': idType,
+        'idNumber': idNumber,
+        'documentKey': documentKey,
+        if (profileImage != null) 'profileImage': profileImage,
+        if (bio != null) 'bio': bio,
+      });
+
+  static Future<Map<String, dynamic>> uploadPrivateFile({
+    required String filePath,
+    required String fileName,
+    required String purpose,
+  }) async {
+    final request = http.MultipartRequest('POST', _uri('/api/uploads/private'));
+    request.headers.addAll(await _headers(json: false));
+    request.fields['purpose'] = purpose;
+    request.files.add(await http.MultipartFile.fromPath('file', filePath, filename: fileName));
+    final streamed = await request.send().timeout(const Duration(seconds: 90));
+    return _decode(await http.Response.fromStream(streamed));
+  }
+
+  static Future<Map<String, dynamic>> fetchListings({String? mine}) =>
+      _jsonRequest('/api/listings?limit=100${mine == null ? '' : '&mine=1'}');
+}
