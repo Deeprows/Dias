@@ -316,6 +316,7 @@ async function uploadRoute(request, env, kind) {
   if (auth.error) return auth.error;
   if (!auth.user.email_verified) return fail("Verify your email before uploading files.", 403);
   const isPrivate = kind === "private";
+  if (!(await allowAuthAttempt(request,env,`upload_${kind}`,auth.user.id,isPrivate?20:60,3600000))) return fail("Upload limit reached. Please try again later.",429);
   const max = isPrivate ? MAX_PRIVATE_BYTES : MAX_IMAGE_BYTES;
   let form;
   try { form = await request.formData(); } catch { return fail("Invalid upload form."); }
@@ -333,12 +334,12 @@ async function uploadRoute(request, env, kind) {
   const key = `${auth.user.id}/${folder}/${uuid()}.${ext}`;
   const bucket = isPrivate ? env.PRIVATE_FILES : env.PUBLIC_MEDIA;
   if (!bucket) return fail("Cloudflare R2 storage is not configured.", 503);
-  await bucket.put(key, buffer, { httpMetadata: { contentType: type, cacheControl: isPrivate ? "private, no-store" : "public, max-age=31536000, immutable" }, customMetadata: { ownerId: auth.user.id, purpose: folder } });
-  const base = String(env.PUBLIC_MEDIA_BASE_URL || "").replace(/\/$/, "");
-  if (!isPrivate && !base) {
-    await bucket.delete(key);
-    return fail("Set PUBLIC_MEDIA_BASE_URL to your public R2 media domain.", 503);
-  }
+  const base = String(env.PUBLIC_MEDIA_BASE_URL || "").replace(/\/$/,"");
+  if (!isPrivate && !base) return fail("Set PUBLIC_MEDIA_BASE_URL to your public R2 media domain.", 503);
+  await bucket.put(key, buffer, {
+    httpMetadata: { contentType: type, cacheControl: isPrivate ? "private, no-store" : "public, max-age=31536000, immutable" },
+    customMetadata: { ownerId: auth.user.id, purpose: folder },
+  });
   return response(request, env, isPrivate
     ? { key, private: true, fileName: String(file.name || "upload").slice(0,120), contentType: type }
     : { key, url: `${base}/${key}`, contentType: type }, 201);
@@ -404,14 +405,18 @@ async function listingsRoute(request, env, url) {
       if (!object || object.customMetadata?.ownerId !== auth.user.id) return fail("One of the listing photos could not be verified.",403);
     }
     const id = uuid();
-    await env.DB.prepare("INSERT INTO listings (id,owner_id,title,description,category,condition,price_minor,currency,negotiable,country_code,city,location_text,attributes_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .bind(id,auth.user.id,title,description,category,String(body.condition||"used"),price,String(body.currency||"NGN"),body.negotiable?1:0,String(body.countryCode||auth.user.country_code||"NG").toUpperCase(),String(body.city||""),String(body.location||""),JSON.stringify(body.attributes||{})).run();
+    const base=String(env.PUBLIC_MEDIA_BASE_URL||"").replace(/\/$/,"");
+    if(!base)return fail("Listing image delivery is not configured. Please contact support.",503);
+    const listingStatements=[
+      env.DB.prepare("INSERT INTO listings (id,owner_id,title,description,category,condition,price_minor,currency,negotiable,country_code,city,location_text,attributes_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(id,auth.user.id,title,description,category,String(body.condition||"used"),price,String(body.currency||"NGN"),body.negotiable?1:0,String(body.countryCode||auth.user.country_code||"NG").toUpperCase(),String(body.city||""),String(body.location||""),JSON.stringify(body.attributes||{}))
+    ];
     for (let i=0;i<images.length;i++) {
       const key=images[i];
-      const base=String(env.PUBLIC_MEDIA_BASE_URL||"").replace(/\/$/,"");
-      await env.DB.prepare("INSERT INTO listing_images (id,listing_id,owner_id,r2_key,public_url,sort_order) VALUES (?,?,?,?,?,?)")
-        .bind(uuid(),id,auth.user.id,key,`${base}/${key}`,i).run();
+      listingStatements.push(env.DB.prepare("INSERT INTO listing_images (id,listing_id,owner_id,r2_key,public_url,sort_order) VALUES (?,?,?,?,?,?)")
+        .bind(uuid(),id,auth.user.id,key,`${base}/${key}`,i));
     }
+    await env.DB.batch(listingStatements);
     await audit(env,auth.user.id,"listing.created","listing",id);
     await notifyAdmins(env,"listing","New listing awaiting review",title,{listingId:id});
     return response(request,env,{ id,status:"pending",message:"Your listing has been submitted for review." },201);
