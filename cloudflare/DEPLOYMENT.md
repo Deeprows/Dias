@@ -46,6 +46,8 @@ Set the web Pages environment variable:
 
 - `VITE_DIAS_API_URL` = the deployed API Worker HTTPS origin (no trailing slash)
 
+**Production session-cookie requirement:** use a custom API hostname under the same registrable domain as the web app (for example, app at `https://dias.example.com` and API at `https://api.example.com`). Configure that hostname as a Worker custom domain and include the exact app origin in `ALLOWED_ORIGINS`. A `*.pages.dev` app calling a `*.workers.dev` API is cross-site; browsers that block third-party cookies can silently prevent the HttpOnly Dias session cookie from being stored or sent. Do not announce browser authentication as production-ready until the real custom-domain session flow has been tested.
+
 The Android GitHub Actions build reads these repository Actions secrets:
 
 - `DIAS_API_URL` — same deployed API Worker origin
