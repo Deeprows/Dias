@@ -222,7 +222,30 @@ class _AuthFlowState extends State<_AuthFlow> {
         pendingReview: user['sellerVerificationStatus'] == 'pending_review',
         isNewAccount: _register,
       ));
-      Navigator.of(context).pop();
+      if (_register && user['emailVerified'] != true && mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Verify your email'),
+            content: const Text('We sent a verification link to your email address. Open it before uploading documents or posting listings.'),
+            actions: [
+              TextButton(
+                onPressed: () async {
+                  try {
+                    final result = await DiasApi.resendVerification();
+                    if (dialogContext.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text((result['message'] ?? 'Verification email sent.').toString())));
+                  } catch (error) {
+                    if (dialogContext.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Could not resend verification email.')));
+                  }
+                },
+                child: const Text('Resend email'),
+              ),
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Continue')),
+            ],
+          ),
+        );
+      }
+      if (mounted) Navigator.of(context).pop();
     } catch (error) {
       if (mounted) setState(() => _errors = {'auth': error is DiasApiException ? error.message : 'Unable to authenticate. Please try again.'});
     } finally {
