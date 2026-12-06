@@ -23,15 +23,15 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
   userEmail,
   onCompleteSubmission,
 }) => {
-  const [fullName, setFullName] = useState('Google Authenticated User');
-  const [phone, setPhone] = useState('+234 803 123 4567');
-  const [address, setAddress] = useState('14 Admiralty Way, Lekki Phase 1, Lagos');
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
   const [countryCode, setCountryCode] = useState('NG');
-  const [profession, setProfession] = useState('Tailor & Fashion Designer');
-  const [portfolioBio, setPortfolioBio] = useState('Expert tailor and bespoke traditional attire designer.');
+  const [profession, setProfession] = useState('');
+  const [portfolioBio, setPortfolioBio] = useState('');
   const [idType, setIdType] = useState('National Identification Number (NIN)');
-  const [idNumber, setIdNumber] = useState('NIN-8942910248');
-  const [profileImage, setProfileImage] = useState('https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150');
+  const [idNumber, setIdNumber] = useState('');
+  const [profileImage, setProfileImage] = useState('');
   
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [agreedPrivacy, setAgreedPrivacy] = useState(false);
