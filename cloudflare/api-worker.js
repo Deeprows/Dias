@@ -565,8 +565,8 @@ async function marketplaceRoutes(request, env, url) {
         const boosts=Math.max(0,Math.min(Number(body.boostsRemaining||0),100));
         const limit=Math.max(1,Math.min(Number(body.listingLimit||5),10000));
         const expires=new Date(Date.now()+(body.interval==="annual"?365:30)*86400000).toISOString();
-        statements.push(env.DB.prepare("INSERT INTO seller_subscriptions (user_id,plan_id,status,starts_at,expires_at,boosts_remaining,updated_at) VALUES (?,?,'active',?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET plan_id=excluded.plan_id,status='active',starts_at=excluded.starts_at,expires_at=excluded.expires_at,boosts_remaining=excluded.boosts_remaining,updated_at=excluded.updated_at")
-          .bind(item.user_id,planId||"seller-plan",nowIso(),expires,boosts,nowIso()));
+        statements.push(env.DB.prepare("INSERT INTO seller_subscriptions (user_id,plan_id,plan_name,billing_interval,price_paid_minor,currency,listing_limit,status,starts_at,expires_at,boosts_remaining,updated_at) VALUES (?,?,?,?,?,'NGN',?,'active',?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET plan_id=excluded.plan_id,plan_name=excluded.plan_name,billing_interval=excluded.billing_interval,price_paid_minor=excluded.price_paid_minor,currency='NGN',listing_limit=excluded.listing_limit,status='active',starts_at=excluded.starts_at,expires_at=excluded.expires_at,boosts_remaining=excluded.boosts_remaining,updated_at=excluded.updated_at")
+          .bind(item.user_id,planId||"seller-plan",planName,body.interval==="annual"?"annual":"monthly",item.amount_minor,limit,nowIso(),expires,boosts,nowIso()));
       }
       statements.push(env.DB.prepare("INSERT OR IGNORE INTO transactions (id,payment_request_id,user_id,amount_minor,currency,purpose,description,confirmed_by) VALUES (?,?,?,?,?,?,?,?)")
         .bind(uuid(),item.id,item.user_id,item.amount_minor,item.currency,item.purpose,item.package_name,admin.user.id));
@@ -574,6 +574,35 @@ async function marketplaceRoutes(request, env, url) {
     await env.DB.batch(statements);
     await audit(env,admin.user.id,"payment."+status,"payment_request",item.id);
     return response(request,env,{ok:true,status});
+  }
+
+  const promoteCredit=path.match(/^\/api\/listings\/([a-f0-9-]+)\/promote-credit$/i);
+  if(promoteCredit && request.method==="POST"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const body=await parseJson(request);
+    const days=Math.min(Math.max(Number(body.durationDays||7),1),90);
+    const expires=new Date(Date.now()+days*86400000).toISOString();
+    const stamp=nowIso();
+    const results=await env.DB.batch([
+      env.DB.prepare("UPDATE seller_subscriptions SET boosts_remaining=boosts_remaining-1,updated_at=? WHERE user_id=? AND status='active' AND boosts_remaining>0 AND (expires_at IS NULL OR expires_at>?) AND EXISTS (SELECT 1 FROM listings WHERE id=? AND owner_id=? AND status='approved' AND is_promoted=0)")
+        .bind(stamp,auth.user.id,stamp,promoteCredit[1],auth.user.id),
+      env.DB.prepare("UPDATE listings SET is_promoted=1,promotion_type=?,updated_at=? WHERE id=? AND owner_id=? AND status='approved' AND is_promoted=0 AND EXISTS (SELECT 1 FROM seller_subscriptions WHERE user_id=? AND boosts_remaining>=0)")
+        .bind(String(body.packageName||"Seller boost"),stamp,promoteCredit[1],auth.user.id,auth.user.id)
+    ]);
+    if(!(results[0]?.meta?.changes>0) || !(results[1]?.meta?.changes>0))return fail("No eligible boost credit is available, or this listing cannot be promoted.",409);
+    await audit(env,auth.user.id,"listing.promoted_with_credit","listing",promoteCredit[1],{expiresAt:expires});
+    return response(request,env,{ok:true,expiresAt:expires});
+  }
+
+  if(path==="/api/private-files" && request.method==="GET"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const key=url.searchParams.get("key")||"";
+    if(!key || key.includes("..") || key.startsWith("/"))return fail("Invalid file key.");
+    const object=await env.PRIVATE_FILES.get(key);
+    if(!object)return fail("File not found.",404);
+    if(object.customMetadata?.ownerId!==auth.user.id && auth.user.role!=="admin")return fail("You cannot access this file.",403);
+    const headers=new Headers({"content-type":object.httpMetadata?.contentType||"application/octet-stream","cache-control":"private, no-store","x-content-type-options":"nosniff"});
+    return new Response(object.body,{status:200,headers});
   }
 
   if(path==="/api/seller/subscription" && request.method==="GET"){
@@ -590,7 +619,9 @@ async function marketplaceRoutes(request, env, url) {
   if(path==="/api/admin/listings" && request.method==="GET"){
     const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
     const status=url.searchParams.get("status")||"pending";
-    const rows=await env.DB.prepare("SELECT l.*,u.email,u.display_name FROM listings l JOIN users u ON u.id=l.owner_id WHERE l.status=? ORDER BY l.created_at ASC LIMIT 200").bind(status).all();
+    const rows=status==="all"
+      ? await env.DB.prepare("SELECT l.*,u.email,u.display_name FROM listings l JOIN users u ON u.id=l.owner_id WHERE l.status<>'deleted' ORDER BY l.created_at ASC LIMIT 500").all()
+      : await env.DB.prepare("SELECT l.*,u.email,u.display_name FROM listings l JOIN users u ON u.id=l.owner_id WHERE l.status=? ORDER BY l.created_at ASC LIMIT 200").bind(status).all();
     return response(request,env,{listings:rows.results});
   }
   const listingReview=path.match(/^\/api\/admin\/listings\/([a-f0-9-]+)\/review$/i);
