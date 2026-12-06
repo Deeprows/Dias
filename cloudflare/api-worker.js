@@ -558,7 +558,7 @@ async function marketplaceRoutes(request, env, url) {
         if(!listing||listing.owner_id!==item.user_id)return fail("The listing owner could not be verified.",409);
         const days=Math.min(Math.max(Number(body.durationDays||7),1),90);
         const expires=new Date(Date.now()+days*86400000).toISOString();
-        statements.push(env.DB.prepare("UPDATE listings SET is_promoted=1,promotion_type=?,updated_at=? WHERE id=?").bind(item.package_name,nowIso(),item.listing_id));
+        statements.push(env.DB.prepare("undefined").bind(item.package_name,expires,item.listing_id));
       } else {
         const planId=String(body.planId||"");
         const planName=String(body.planName||item.package_name);
@@ -586,8 +586,8 @@ async function marketplaceRoutes(request, env, url) {
     const results=await env.DB.batch([
       env.DB.prepare("UPDATE seller_subscriptions SET boosts_remaining=boosts_remaining-1,updated_at=? WHERE user_id=? AND status='active' AND boosts_remaining>0 AND (expires_at IS NULL OR expires_at>?) AND EXISTS (SELECT 1 FROM listings WHERE id=? AND owner_id=? AND status='approved' AND is_promoted=0)")
         .bind(stamp,auth.user.id,stamp,promoteCredit[1],auth.user.id),
-      env.DB.prepare("UPDATE listings SET is_promoted=1,promotion_type=?,updated_at=? WHERE id=? AND owner_id=? AND status='approved' AND is_promoted=0 AND EXISTS (SELECT 1 FROM seller_subscriptions WHERE user_id=? AND boosts_remaining>=0)")
-        .bind(String(body.packageName||"Seller boost"),stamp,promoteCredit[1],auth.user.id,auth.user.id)
+      env.DB.prepare("UPDATE listings SET is_promoted=1,promotion_type=?,promotion_expires_at=?,updated_at=? WHERE id=? AND owner_id=? AND status='approved' AND is_promoted=0 AND EXISTS (SELECT 1 FROM seller_subscriptions WHERE user_id=? AND updated_at=?)")
+        .bind(String(body.packageName||"Seller boost"),expires,stamp,promoteCredit[1],auth.user.id,auth.user.id,stamp)
     ]);
     if(!(results[0]?.meta?.changes>0) || !(results[1]?.meta?.changes>0))return fail("No eligible boost credit is available, or this listing cannot be promoted.",409);
     await audit(env,auth.user.id,"listing.promoted_with_credit","listing",promoteCredit[1],{expiresAt:expires});
