@@ -162,6 +162,26 @@ async function createNotification(env, userId, type, title, body, data = {}) {
   await env.DB.prepare("INSERT INTO notifications (id,user_id,type,title,body,data_json) VALUES (?,?,?,?,?,?)")
     .bind(uuid(),userId,type,title,body,JSON.stringify(data)).run();
 }
+
+async function allowAuthAttempt(request, env, scope, identity, maxAttempts, windowMs, blockMs = windowMs) {
+  const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+  const key=await sha256(`${scope}:${ip}:${identity||""}`);
+  const now=Date.now(), stamp=new Date(now).toISOString();
+  const row=await env.DB.prepare("SELECT * FROM auth_rate_limits WHERE key=?").bind(key).first();
+  if(row?.blocked_until && row.blocked_until>stamp)return false;
+  if(!row || now-Date.parse(row.window_started_at)>windowMs){
+    await env.DB.prepare("INSERT INTO auth_rate_limits (key,attempts,window_started_at,blocked_until) VALUES (?,1,?,NULL) ON CONFLICT(key) DO UPDATE SET attempts=1,window_started_at=excluded.window_started_at,blocked_until=NULL")
+      .bind(key,stamp).run();
+    return true;
+  }
+  if(Number(row.attempts)>=maxAttempts){
+    const blocked=new Date(now+blockMs).toISOString();
+    await env.DB.prepare("UPDATE auth_rate_limits SET blocked_until=? WHERE key=?").bind(blocked,key).run();
+    return false;
+  }
+  await env.DB.prepare("UPDATE auth_rate_limits SET attempts=attempts+1 WHERE key=?").bind(key).run();
+  return true;
+}
 async function notifyAdmins(env, type, title, body, data = {}) {
   const admins=await env.DB.prepare("SELECT id FROM users WHERE role='admin' AND disabled_at IS NULL").all();
   for(const admin of admins.results) await createNotification(env,admin.id,type,title,body,data);
@@ -174,6 +194,7 @@ async function authRoutes(request, env, url) {
     const name = String(body.name || "").trim();
     const email = cleanEmail(body.email);
     const password = String(body.password || "");
+    if (!(await allowAuthAttempt(request,env,"register",email,5,3600000))) return fail("Too many registration attempts. Please try again later.",429);
     if (!env.EMAIL || !env.MAIL_FROM || !env.APP_ORIGIN) return fail("Cloudflare Email Service and APP_ORIGIN must be configured before registration.", 503);
     if (name.length < 2 || name.length > 100) return fail("Enter your full name.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return fail("Enter a valid email address.");
@@ -195,6 +216,7 @@ async function authRoutes(request, env, url) {
     const body = await parseJson(request);
     const email = cleanEmail(body.email);
     const password = String(body.password || "");
+    if (!(await allowAuthAttempt(request,env,"login",email,8,900000))) return fail("Too many sign-in attempts. Please wait before trying again.",429);
     const row = await env.DB.prepare("SELECT * FROM users WHERE email=? AND disabled_at IS NULL").bind(email).first();
     const valid = row?.password_hash && row.password_salt
       ? safeEqual(await derivePassword(password, row.password_salt, row.password_iterations || PASSWORD_ITERATIONS), row.password_hash)
@@ -205,6 +227,7 @@ async function authRoutes(request, env, url) {
   }
   if (path === "/api/auth/google" && request.method === "POST") {
     const body = await parseJson(request);
+    if (!(await allowAuthAttempt(request,env,"google","",12,900000))) return fail("Too many Google sign-in attempts. Please wait and try again.",429);
     let claims;
     try { claims = await verifyFirebaseGoogleToken(body.idToken, env.FIREBASE_PROJECT_ID); }
     catch (error) { return fail(error.message || "Google sign-in failed.", 401); }
@@ -258,6 +281,7 @@ async function authRoutes(request, env, url) {
     const body = await parseJson(request);
     if (!env.EMAIL || !env.MAIL_FROM || !env.APP_ORIGIN) return fail("Cloudflare Email Service and APP_ORIGIN must be configured before password reset.", 503);
     const email = cleanEmail(body.email);
+    if (!(await allowAuthAttempt(request,env,"password-reset",email,5,900000))) return fail("Too many password reset requests. Please try again later.",429);
     const user = await env.DB.prepare("SELECT id FROM users WHERE email=? AND disabled_at IS NULL").bind(email).first();
     if (user) {
       const token = await issueAuthToken(env, user.id, "password_reset", 1);
