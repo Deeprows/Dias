@@ -235,6 +235,22 @@ class DiasApi {
     return (result['listingIds'] as List? ?? []).map((value) => value.toString()).toList();
   }
 
+  static Future<List<String>> fetchPriceAlertIds() async {
+    final result = await _jsonRequest('/api/price-alerts');
+    return (result['listingIds'] as List? ?? []).map((value) => value.toString()).toList();
+  }
+
+  static Future<void> setPriceAlert(String listingId, bool enabled) async {
+    if (enabled) {
+      await _jsonRequest('/api/price-alerts', method: 'POST', body: {'listingId': listingId});
+    } else {
+      final request = http.Request('DELETE', _uri('/api/price-alerts/${Uri.encodeComponent(listingId)}'));
+      request.headers.addAll(await _headers());
+      final streamed = await request.send().timeout(const Duration(seconds: 30));
+      await _decode(await http.Response.fromStream(streamed));
+    }
+  }
+
   static Future<Map<String, dynamic>> fetchConversations() =>
       _jsonRequest('/api/conversations');
 
