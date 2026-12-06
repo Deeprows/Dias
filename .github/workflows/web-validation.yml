@@ -27,3 +27,7 @@ jobs:
         run: npm run lint
       - name: Build web app
         run: npm run build
+      - name: Validate Cloudflare Worker syntax
+        run: node --check cloudflare/api-worker.js
+      - name: Validate D1 schema migration
+        run: sqlite3 :memory: < cloudflare/migrations/0001_initial.sql
