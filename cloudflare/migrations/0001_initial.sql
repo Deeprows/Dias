@@ -161,6 +161,11 @@ CREATE INDEX IF NOT EXISTS idx_verification_status ON seller_verification_submis
 CREATE TABLE IF NOT EXISTS seller_subscriptions (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   plan_id TEXT NOT NULL DEFAULT 'free',
+  plan_name TEXT NOT NULL DEFAULT 'Free Basic Seller',
+  billing_interval TEXT NOT NULL DEFAULT 'monthly' CHECK (billing_interval IN ('monthly','annual')),
+  price_paid_minor INTEGER NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'NGN',
+  listing_limit INTEGER NOT NULL DEFAULT 5,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','expired','cancelled')),
   starts_at TEXT,
   expires_at TEXT,
