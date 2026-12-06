@@ -185,6 +185,28 @@ export async function moderateMarketplaceListing(
   });
 }
 
+/** Store a seller's verification submission for administrator review. */
+export async function submitSellerVerification(
+  userId: string,
+  details: {
+    fullName: string;
+    phone: string;
+    address: string;
+    profileImage?: string;
+    idType: string;
+    idNumber: string;
+  },
+) {
+  const firestore = requireDb();
+  await setDoc(doc(firestore, 'seller_verification_submissions', userId), {
+    uid: userId,
+    ...details,
+    status: 'pending_review',
+    submittedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
 export interface PublicPaymentDetails {
   bankName: string;
   accountName: string;
