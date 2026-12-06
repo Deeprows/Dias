@@ -583,7 +583,7 @@ async function marketplaceRoutes(request, env, url) {
     return response(request,env,{conversations:rows.results.map(c=>({
       id:c.id,participantUids:[c.buyer_id,c.seller_id],buyerUid:c.buyer_id,sellerUid:c.seller_id,
       productId:c.listing_id,productTitle:c.listing_title,productPrice:c.price_minor/100,
-      productImage:c.product_image||"",buyerName:c.buyer_name,sellerName:c.seller_name,sellerPhoto:c.seller_photo||"",
+      productImage:c.product_image||"",buyerName:c.buyer_name,buyerPhoto:c.buyer_photo||"",sellerName:c.seller_name,sellerPhoto:c.seller_photo||"",
       lastMessage:c.last_message,updatedAt:c.updated_at,
       unreadCountByUid:{[c.buyer_id]:c.buyer_unread,[c.seller_id]:c.seller_unread}
     }))});
@@ -627,8 +627,12 @@ async function marketplaceRoutes(request, env, url) {
     }
     if(action==="read" && request.method==="POST"){
       const column=conversation.buyer_id===auth.user.id?"buyer_unread":"seller_unread";
-      await env.DB.prepare(`UPDATE conversations SET ${column}=0 WHERE id=?`).bind(conversationId).run();
-      await env.DB.prepare("UPDATE messages SET read_at=? WHERE conversation_id=? AND sender_id<>? AND read_at IS NULL").bind(nowIso(),conversationId,auth.user.id).run();
+      if(Number(conversation[column]||0)>0){
+        await env.DB.batch([
+          env.DB.prepare(`UPDATE conversations SET ${column}=0 WHERE id=?`).bind(conversationId),
+          env.DB.prepare("UPDATE messages SET read_at=? WHERE conversation_id=? AND sender_id<>? AND read_at IS NULL").bind(nowIso(),conversationId,auth.user.id)
+        ]);
+      }
       return response(request,env,{ok:true});
     }
   }
