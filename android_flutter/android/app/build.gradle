@@ -43,7 +43,7 @@ android {
     defaultConfig {
         applicationId "com.diasporamall.app"
         minSdkVersion 23
-        targetSdkVersion 35
+        targetSdkVersion 34
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
         multiDexEnabled true
