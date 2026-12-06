@@ -5,7 +5,7 @@ import {
   type User as FirebaseUser,
 } from "firebase/auth";
 import { auth, isFirebaseConfigured, firebaseSetupMessage } from "./firebase";
-import { diasApi, subscribeByPolling, jsonBody } from "./api";
+import { diasApi, jsonBody } from "./api";
 
 export type DiasporaAccountProfile = {
   uid: string;
@@ -34,7 +34,7 @@ export type DiasAuthUser = {
 
 type AuthResponse = { user: DiasporaAccountProfile; message?: string };
 
-function toAuthUser(profile: DiasporaAccountProfile): DiasAuthUser {
+function notifyAuthChanged() {\n  if (typeof window !== "undefined") window.dispatchEvent(new Event("dias-auth-changed"));\n}\n\nfunction toAuthUser(profile: DiasporaAccountProfile): DiasAuthUser {
   return { uid: profile.uid, email: profile.email, displayName: profile.displayName };
 }
 
@@ -56,7 +56,7 @@ export async function loginWithEmail(email: string, password: string) {
     method: "POST",
     body: jsonBody({ email: email.trim(), password }),
   });
-  return { user: toAuthUser(result.user), profile: result.user, message: result.message };
+  notifyAuthChanged();\n  return { user: toAuthUser(result.user), profile: result.user, message: result.message };
 }
 
 export async function sendPasswordReset(email: string) {
@@ -94,7 +94,7 @@ export async function loginWithGoogle() {
       method: "POST",
       body: jsonBody({ idToken }),
     });
-    return { user: toAuthUser(result.user), profile: result.user };
+    notifyAuthChanged();\n    return { user: toAuthUser(result.user), profile: result.user };
   } finally {
     if (firebaseUser) await signOut(auth);
   }
@@ -102,7 +102,7 @@ export async function loginWithGoogle() {
 
 export async function logoutFromDiasporaMall() {
   await diasApi<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
-  if (auth) await signOut(auth).catch(() => undefined);
+  if (auth) await signOut(auth).catch(() => undefined);\n  notifyAuthChanged();
 }
 
 export async function getDiasporaAccountProfile(uid: string) {
@@ -115,29 +115,33 @@ export function subscribeToDiasAccount(
   onChange: (user: DiasAuthUser | null, profile: DiasporaAccountProfile | null) => void,
   onError?: (error: Error) => void,
 ) {
-  let first = true;
-  return subscribeByPolling(
-    async () => {
-      try {
-        const result = await diasApi<{ user: DiasporaAccountProfile }>("/api/auth/me");
-        return result.user;
-      } catch (error) {
-        if (error instanceof Error && "status" in error && (error as { status?: number }).status === 401) return null;
-        throw error;
+  let active = true;
+  let busy = false;
+  const refresh = async () => {
+    if (!active || busy) return;
+    busy = true;
+    try {
+      const result = await diasApi<{ user: DiasporaAccountProfile }>("/api/auth/me");
+      if (active) onChange(toAuthUser(result.user), result.user);
+    } catch (error) {
+      if (error instanceof Error && "status" in error && (error as { status?: number }).status === 401) {
+        if (active) onChange(null, null);
+      } else if (active) {
+        onError?.(error instanceof Error ? error : new Error("Unable to load your Dias account."));
       }
-    },
-    (profile) => {
-      onChange(profile ? toAuthUser(profile) : null, profile);
-      first = false;
-    },
-    (error) => {
-      if (first && "status" in error && (error as { status?: number }).status === 401) {
-        onChange(null, null);
-        first = false;
-        return;
-      }
-      onError?.(error);
-    },
-    30000,
-  );
+    } finally {
+      busy = false;
+    }
+  };
+  const onFocus = () => void refresh();
+  window.addEventListener("focus", onFocus);
+  window.addEventListener("dias-auth-changed", onFocus);
+  const timer = window.setInterval(() => void refresh(), 30000);
+  void refresh();
+  return () => {
+    active = false;
+    window.clearInterval(timer);
+    window.removeEventListener("focus", onFocus);
+    window.removeEventListener("dias-auth-changed", onFocus);
+  };
 }
