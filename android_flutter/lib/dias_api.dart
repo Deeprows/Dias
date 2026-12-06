@@ -120,6 +120,12 @@ class DiasApi {
     }
   }
 
+  static Future<Map<String, dynamic>> requestPasswordReset(String email) =>
+      _jsonRequest('/api/auth/password/forgot', method: 'POST', body: {'email': email});
+
+  static Future<Map<String, dynamic>> resendVerification() =>
+      _jsonRequest('/api/auth/verify-email/resend', method: 'POST');
+
   static Future<Map<String, dynamic>> me() => _jsonRequest('/api/auth/me');
 
   static Future<void> logout() async {
