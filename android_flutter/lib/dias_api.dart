@@ -226,6 +226,13 @@ class DiasApi {
     });
   }
 
+  static Future<void> reviewListing(String listingId, {required String status, String reason = ''}) async {
+    await _jsonRequest('/api/admin/listings/${Uri.encodeComponent(listingId)}/review', method: 'POST', body: {
+      'status': status,
+      'reason': reason,
+    });
+  }
+
   static Future<Map<String, dynamic>> fetchAdminListings() =>
       _jsonRequest('/api/admin/listings?status=all');
 
