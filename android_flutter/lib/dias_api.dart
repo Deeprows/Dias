@@ -235,6 +235,22 @@ class DiasApi {
     return (result['listingIds'] as List? ?? []).map((value) => value.toString()).toList();
   }
 
+  static Future<Map<String, dynamic>> fetchConversations() =>
+      _jsonRequest('/api/conversations');
+
+  static Future<Map<String, dynamic>> openConversation(String listingId) =>
+      _jsonRequest('/api/conversations', method: 'POST', body: {'listingId': listingId});
+
+  static Future<Map<String, dynamic>> fetchConversationMessages(String conversationId) =>
+      _jsonRequest('/api/conversations/${Uri.encodeComponent(conversationId)}/messages');
+
+  static Future<Map<String, dynamic>> sendConversationMessage(String conversationId, String text) =>
+      _jsonRequest('/api/conversations/${Uri.encodeComponent(conversationId)}/messages', method: 'POST', body: {'text': text});
+
+  static Future<void> markConversationRead(String conversationId) async {
+    await _jsonRequest('/api/conversations/${Uri.encodeComponent(conversationId)}/read', method: 'POST');
+  }
+
   static Future<void> setFavorite(String listingId, bool saved) async {
     if (saved) {
       await _jsonRequest('/api/favorites', method: 'POST', body: {'listingId': listingId});
