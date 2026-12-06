@@ -27,7 +27,7 @@ import {
   Maximize2,
   X
 } from 'lucide-react';
-import { Product } from '../types';
+import { Product, SellerProfile } from '../types';
 import { ProductCard } from './ProductCard';
 import { Translations, LanguageCode } from '../utils/i18n';
 
@@ -47,6 +47,7 @@ interface ProductDetailScreenProps {
   onToggleBookmark: (productId: string) => void;
   allProducts: Product[];
   onSelectProduct: (product: Product) => void;
+  onViewSeller?: (seller: SellerProfile) => void;
   t: Translations;
   currentLanguage: LanguageCode;
 }
@@ -58,6 +59,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   onToggleBookmark,
   allProducts,
   onSelectProduct,
+  onViewSeller,
   t,
   currentLanguage,
 }) => {
@@ -728,8 +730,11 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
 
         {/* Seller Info & Reviews */}
         <div className="bg-white p-4 mt-2 border-y border-slate-200 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <div
+              className={`flex items-center gap-3 min-w-0 ${onViewSeller ? 'cursor-pointer' : ''}`}
+              onClick={() => onViewSeller?.(product.seller)}
+            >
               <img
                 src={product.seller.logo}
                 alt={product.seller.storeName}
@@ -757,6 +762,15 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
                 </div>
               </div>
             </div>
+            {onViewSeller && (
+              <button
+                type="button"
+                onClick={() => onViewSeller(product.seller)}
+                className="shrink-0 px-3 py-1.5 bg-orange-50 hover:bg-orange-100 text-[#FF6600] rounded-lg text-xs font-bold border border-orange-200 transition-colors cursor-pointer"
+              >
+                View profile
+              </button>
+            )}
           </div>
 
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
