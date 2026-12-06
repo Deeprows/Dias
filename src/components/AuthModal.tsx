@@ -24,6 +24,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [fullName, setFullName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [successMsg, setSuccessMsg] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
 
   if (!isOpen) return null;
 
@@ -33,6 +34,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       const result = isRegister
         ? await registerWithEmail(fullName, email, password)
         : await loginWithEmail(email, password);
+      setSuccessMessage(isRegister ? 'Your Dias account has been created. Check your inbox to verify your email before posting listings.' : 'You are signed in to Dias.');
       setSuccessMsg(true);
       onLoginSuccess(result.profile.displayName || result.user.email?.split('@')[0] || 'Dias Member', result.user.email || email);
       window.setTimeout(() => {
@@ -68,6 +70,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const switchMode = () => {
     setIsRegister((current) => !current);
     setSuccessMsg(false);
+    setSuccessMessage('');
   };
 
   return (
@@ -122,7 +125,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 {isRegister ? 'Welcome to Diaspora Mall' : 'Welcome back'}
               </h4>
               <p className="max-w-xs text-sm leading-6 text-slate-500">
-                Your account details have been received. You can continue to Diaspora Mall.
+                {successMessage || 'Your account details have been received.'}
               </p>
             </div>
           ) : (
@@ -228,7 +231,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       autoComplete={isRegister ? 'new-password' : 'current-password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder={isRegister ? 'Create a password' : 'Enter your password'}
+                      minLength={isRegister ? 10 : 1}
+                      placeholder={isRegister ? 'At least 10 characters' : 'Enter your password'}
                       className="h-[54px] w-full rounded-2xl border border-slate-200 bg-slate-50/80 pl-11 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#FF790A] focus:bg-white focus:ring-4 focus:ring-orange-100/80"
                       required
                     />
