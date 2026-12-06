@@ -69,3 +69,16 @@ export function subscribeByPolling<T>(
 }
 
 export const jsonBody = (value: unknown) => JSON.stringify(value);
+
+export type DiasUploadResult = { key: string; url?: string; private: boolean; contentType: string };
+
+export async function uploadDiasFile(file: File, purpose: "listing" | "profile" | "verification" | "receipt"): Promise<DiasUploadResult> {
+  const isPrivate = purpose === "verification" || purpose === "receipt";
+  const form = new FormData();
+  form.append("file", file, file.name);
+  form.append("purpose", purpose);
+  return diasApi<DiasUploadResult>(isPrivate ? "/api/uploads/private" : "/api/uploads/images", {
+    method: "POST",
+    body: form,
+  });
+}
