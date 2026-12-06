@@ -33,7 +33,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { isFirebaseConfigured } from './lib/firebase';
 import { subscribeToDiasAccount, type DiasporaAccountProfile } from './lib/auth';
-import { activatePromotionAfterPayment, activateSellerPlanAfterPayment, createMarketplaceListing, moderateMarketplaceListing, recordConfirmedPaymentTransaction, reviewManualPaymentRequest, subscribeMarketplaceListings, subscribePendingPaymentRequests, type ManualPaymentRequest } from './lib/marketplace';
+import { activatePromotionAfterPayment, activateSellerPlanAfterPayment, createMarketplaceListing, moderateMarketplaceListing, recordConfirmedPaymentTransaction, reviewManualPaymentRequest, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribeSellerSubscription, type ManualPaymentRequest } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -308,17 +308,53 @@ export default function App() {
   const [adCampaigns, setAdCampaigns] = useState<AdBannerCampaign[]>(INITIAL_AD_CAMPAIGNS);
   const [transactions, setTransactions] = useState<MonetizationTransaction[]>(INITIAL_TRANSACTIONS);
   const [sellerSubscription, setSellerSubscription] = useState<SellerSubscription>({
-    planId: 'plan-starter',
-    tier: 'starter',
-    name: 'Starter Seller',
+    planId: 'plan-free',
+    tier: 'free',
+    name: 'Free Basic Seller',
     billingInterval: 'monthly',
-    pricePaid: 4900,
+    pricePaid: 0,
     currency: '₦',
-    listingLimit: 20,
-    boostsRemaining: 2,
-    renewalDate: 'Dec 28, 2026',
+    listingLimit: 5,
+    boostsRemaining: 0,
+    renewalDate: '',
     status: 'active',
   });
+  useEffect(() => {
+    if (!isFirebaseConfigured || !accountProfile?.uid) {
+      setSellerSubscription({
+        planId: 'plan-free',
+        tier: 'free',
+        name: 'Free Basic Seller',
+        billingInterval: 'monthly',
+        pricePaid: 0,
+        currency: '₦',
+        listingLimit: 5,
+        boostsRemaining: 0,
+        renewalDate: '',
+        status: 'active',
+      });
+      return;
+    }
+    return subscribeSellerSubscription(accountProfile.uid, (saved) => {
+      if (!saved) {
+        setSellerSubscription({
+          planId: 'plan-free',
+          tier: 'free',
+          name: 'Free Basic Seller',
+          billingInterval: 'monthly',
+          pricePaid: 0,
+          currency: '₦',
+          listingLimit: 5,
+          boostsRemaining: 0,
+          renewalDate: '',
+          status: 'active',
+        });
+        return;
+      }
+      setSellerSubscription(saved as SellerSubscription);
+    }, (error) => console.error('Seller subscription could not be loaded:', error));
+  }, [accountProfile?.uid]);
+
   const [isPromoteModalOpen, setIsPromoteModalOpen] = useState(false);
   const [selectedProductToPromote, setSelectedProductToPromote] = useState<Product | null>(null);
   const [isPlansModalOpen, setIsPlansModalOpen] = useState(false);
