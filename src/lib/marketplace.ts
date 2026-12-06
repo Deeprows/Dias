@@ -56,26 +56,32 @@ function asError(error: unknown) {
   return error instanceof Error ? error : new Error("Unable to load marketplace data.");
 }
 
+export async function refreshMarketplaceListings(userId: string | null, isAdmin = false): Promise<Product[]> {
+  if (isAdmin) {
+    const result = await diasApi<{ listings: any[] }>("/api/admin/listings?status=all");
+    return result.listings.map(toProduct);
+  }
+  const publicResult = await diasApi<{ listings: any[] }>("/api/listings?limit=100");
+  const ownResult = userId
+    ? await diasApi<{ listings: any[] }>("/api/listings?mine=1&limit=100")
+    : { listings: [] };
+  const merged = new Map<string, Product>();
+  [...publicResult.listings, ...ownResult.listings].forEach(row => merged.set(String(row.id), toProduct(row)));
+  return [...merged.values()].sort((a,b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 export function subscribeMarketplaceListings(
   userId: string | null,
   onChange: (products: Product[]) => void,
   onError: (error: Error) => void,
   isAdmin = false,
 ): Unsubscribe {
-  const load = async () => {
-    if (isAdmin) {
-      const result = await diasApi<{ listings: any[] }>("/api/admin/listings?status=all");
-      return result.listings.map(toProduct);
-    }
-    const publicResult = await diasApi<{ listings: any[] }>("/api/listings?limit=100");
-    const ownResult = userId
-      ? await diasApi<{ listings: any[] }>("/api/listings?mine=1&limit=100")
-      : { listings: [] };
-    const merged = new Map<string, Product>();
-    [...publicResult.listings, ...ownResult.listings].forEach(row => merged.set(String(row.id), toProduct(row)));
-    return [...merged.values()].sort((a,b) => b.createdAt.localeCompare(a.createdAt));
-  };
-  return subscribeByPolling(load, onChange, onError, 10000);
+  return subscribeByPolling(
+    () => refreshMarketplaceListings(userId, isAdmin),
+    onChange,
+    onError,
+    10000,
+  );
 }
 
 function imageKeyFromUrl(value: string): string | null {
