@@ -836,9 +836,10 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         <p><strong>ID number:</strong> <span className="font-mono">{submission.idNumber}</span></p>
                         <p><strong>Submitted:</strong> {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString() : '—'}</p>
                       </div>
-                      {submission.profileImage && (
-                        <p className="text-xs"><a href={submission.profileImage} target="_blank" rel="noreferrer" className="text-orange-700 underline">Open submitted profile / verification image</a></p>
-                      )}
+                      <div className="flex flex-wrap gap-3 text-xs">
+                        {submission.profileImage && <a href={submission.profileImage} target="_blank" rel="noreferrer" className="text-orange-700 underline">Open profile photo</a>}
+                        {submission.documentKey && <a href={diasApiUrl(`/api/private-files?key=${encodeURIComponent(submission.documentKey)}`)} target="_blank" rel="noreferrer" className="text-orange-700 underline">Open private ID document</a>}
+                      </div>
                       <div className="flex flex-wrap gap-2">
                         <button onClick={() => onReviewSellerVerification(submission, 'approved')} className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white">Approve seller</button>
                         <button onClick={() => onReviewSellerVerification(submission, 'rejected')} className="rounded-lg bg-red-50 px-4 py-2 text-xs font-bold text-red-700">Reject verification</button>
