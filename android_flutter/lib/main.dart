@@ -501,9 +501,32 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           item: item,
           isSaved: _savedProductIds.contains(id),
           onToggleSave: () => _toggleBookmark(id),
+          onMessageSeller: () => _startConversation(item),
         ),
       ),
     );
+  }
+
+  Future<void> _startConversation(Map<String, dynamic> item) async {
+    if (!_isLoggedIn) {
+      _showAuthModal();
+      return;
+    }
+    try {
+      final result = await DiasApi.openConversation((item['id'] ?? '').toString());
+      await _loadConversations();
+      final conversationId = (result['id'] ?? '').toString();
+      final thread = _chatThreads.cast<Map<String, dynamic>?>().firstWhere(
+        (row) => row?['id']?.toString() == conversationId,
+        orElse: () => null,
+      );
+      if (thread != null && mounted) _openChatDialog(thread);
+      setState(() => _currentIndex = 3);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error is DiasApiException ? error.message : 'Conversation could not be opened.')),
+      );
+    }
   }
 
   Future<void> _openNotifications() async {
@@ -2458,18 +2481,59 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   // TAB 3: MESSAGES
   Widget _buildMessagesTab() {
+    if (!_isLoggedIn) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.lock_outline, size: 48, color: Colors.grey),
+            const SizedBox(height: 10),
+            const Text('Sign in to view your Dias messages', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            ElevatedButton(onPressed: _showAuthModal, child: const Text('Sign in')),
+          ],
+        ),
+      );
+    }
+    if (_chatThreads.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.forum_outlined, size: 52, color: Colors.grey),
+            const SizedBox(height: 10),
+            const Text('No conversations yet', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 5),
+            const Text('Message a seller from any approved listing to start a conversation.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 12)),
+          ],
+        ),
+      );
+    }
     return ListView.builder(
       itemCount: _chatThreads.length,
       itemBuilder: (context, index) {
         final thread = _chatThreads[index];
+        final unread = (thread['unreadCount'] as num?)?.toInt() ?? 0;
         return ListTile(
           leading: CircleAvatar(
             backgroundColor: const Color(0xFFFF6600),
-            child: Text((thread['seller'] as String)[0], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text((thread['seller'] as String? ?? 'D').isNotEmpty ? (thread['seller'] as String)[0].toUpperCase() : 'D', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
-          title: Text(thread['seller'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          title: Text(thread['seller'] as String? ?? 'Dias member', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
           subtitle: Text('${thread['itemTitle']} · ${thread['lastMessage']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
-          trailing: Text(thread['time'] as String, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+          trailing: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(thread['time'] as String? ?? '', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+              if (unread > 0) Container(
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: const BoxDecoration(color: kBrandOrange, shape: BoxShape.circle),
+                child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
           onTap: () => _openChatDialog(thread),
         );
       },
@@ -3778,12 +3842,14 @@ class ProductDetailView extends StatefulWidget {
   final Map<String, dynamic> item;
   final bool isSaved;
   final VoidCallback onToggleSave;
+  final VoidCallback onMessageSeller;
 
   const ProductDetailView({
     super.key,
     required this.item,
     required this.isSaved,
     required this.onToggleSave,
+    required this.onMessageSeller,
   });
 
   @override
@@ -4441,6 +4507,21 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                   ],
                 ),
 
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: widget.onMessageSeller,
+                    icon: const Icon(Icons.forum_outlined, size: 17),
+                    label: const Text('Message seller on Dias', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: kBrandOrange,
+                      side: const BorderSide(color: kBrandOrange),
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 16),
                 const Divider(),
 
