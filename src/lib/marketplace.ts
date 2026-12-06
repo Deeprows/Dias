@@ -3,6 +3,7 @@ import {
   collection,
   doc,
   getDoc,
+  increment,
   onSnapshot,
   orderBy,
   query,
@@ -86,6 +87,152 @@ export async function createMarketplaceListing(
     updatedAt: serverTimestamp(),
   });
   return created.id;
+}
+
+
+export interface MarketplaceChatMessage {
+  id: string;
+  senderUid: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface MarketplaceConversation {
+  id: string;
+  participantUids: string[];
+  buyerUid: string;
+  sellerUid: string;
+  productId: string;
+  productTitle: string;
+  productPrice: number;
+  productImage: string;
+  buyerName: string;
+  sellerName: string;
+  sellerPhoto: string;
+  lastMessage: string;
+  updatedAt: string;
+  unreadCountByUid: Record<string, number>;
+}
+
+function conversationFromSnapshot(id: string, data: Record<string, any>): MarketplaceConversation {
+  return {
+    ...data,
+    id,
+    updatedAt: data.updatedAt?.toDate?.().toISOString?.() || data.updatedAt || '',
+  } as MarketplaceConversation;
+}
+
+/** Open or create the buyer's conversation for one listing. */
+export async function openMarketplaceConversation(
+  product: Product,
+  buyerUid: string,
+  buyerName: string,
+): Promise<string> {
+  const firestore = requireDb();
+  const sellerUid = product.seller.id;
+  if (!sellerUid) throw new Error('This listing does not have a valid seller account.');
+  if (sellerUid === buyerUid) throw new Error('You cannot message yourself about your own listing.');
+
+  const conversationId = `${product.id}_${buyerUid}`;
+  const conversationRef = doc(firestore, 'conversations', conversationId);
+  const existing = await getDoc(conversationRef);
+  if (!existing.exists()) {
+    await setDoc(conversationRef, {
+      participantUids: [buyerUid, sellerUid],
+      buyerUid,
+      sellerUid,
+      productId: product.id,
+      productTitle: product.title,
+      productPrice: product.price,
+      productImage: product.images?.[0] || '',
+      buyerName: buyerName || 'Dias buyer',
+      sellerName: product.seller.storeName || 'Seller',
+      sellerPhoto: product.seller.logo || '',
+      lastMessage: '',
+      updatedAt: serverTimestamp(),
+      unreadCountByUid: { [buyerUid]: 0, [sellerUid]: 0 },
+      createdAt: serverTimestamp(),
+    });
+  } else if (
+    !Array.isArray(existing.data().participantUids) ||
+    !existing.data().participantUids.includes(buyerUid) ||
+    existing.data().sellerUid !== sellerUid
+  ) {
+    throw new Error('This conversation could not be verified.');
+  }
+  return conversationId;
+}
+
+export function subscribeMarketplaceConversations(
+  userId: string,
+  onChange: (items: MarketplaceConversation[]) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  const firestore = requireDb();
+  return onSnapshot(
+    query(collection(firestore, 'conversations'), where('participantUids', 'array-contains', userId)),
+    (snapshot) => {
+      const items = snapshot.docs.map((item) => conversationFromSnapshot(item.id, item.data()));
+      onChange(items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+    },
+    onError,
+  );
+}
+
+export function subscribeMarketplaceMessages(
+  conversationId: string,
+  onChange: (items: MarketplaceChatMessage[]) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  const firestore = requireDb();
+  return onSnapshot(
+    query(collection(firestore, 'conversations', conversationId, 'messages'), orderBy('createdAt', 'asc')),
+    (snapshot) => onChange(snapshot.docs.map((item) => ({
+      id: item.id,
+      senderUid: item.data().senderUid,
+      text: item.data().text,
+      createdAt: item.data().createdAt?.toDate?.().toISOString?.() || '',
+    }))),
+    onError,
+  );
+}
+
+export async function sendMarketplaceMessage(
+  conversationId: string,
+  senderUid: string,
+  text: string,
+) {
+  const firestore = requireDb();
+  const cleanText = text.trim();
+  if (!cleanText) throw new Error('Enter a message before sending.');
+  if (cleanText.length > 4000) throw new Error('Messages must be 4,000 characters or fewer.');
+
+  const conversationRef = doc(firestore, 'conversations', conversationId);
+  const conversationSnapshot = await getDoc(conversationRef);
+  if (!conversationSnapshot.exists() || !conversationSnapshot.data().participantUids?.includes(senderUid)) {
+    throw new Error('You do not have access to this conversation.');
+  }
+  const recipientUid = conversationSnapshot.data().participantUids.find((uid: string) => uid !== senderUid);
+  if (!recipientUid) throw new Error('The recipient could not be verified.');
+
+  await addDoc(collection(firestore, 'conversations', conversationId, 'messages'), {
+    senderUid,
+    text: cleanText,
+    createdAt: serverTimestamp(),
+  });
+  await updateDoc(conversationRef, {
+    lastMessage: cleanText,
+    updatedAt: serverTimestamp(),
+    [`unreadCountByUid.${recipientUid}`]: increment(1),
+    [`unreadCountByUid.${senderUid}`]: 0,
+  });
+}
+
+export async function markMarketplaceConversationRead(conversationId: string, userId: string) {
+  const firestore = requireDb();
+  await updateDoc(doc(firestore, 'conversations', conversationId), {
+    [`unreadCountByUid.${userId}`]: 0,
+  });
 }
 
 export type ManualPaymentPurpose = 'seller_subscription' | 'listing_promotion';
