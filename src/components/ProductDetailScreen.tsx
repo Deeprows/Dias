@@ -48,6 +48,7 @@ interface ProductDetailScreenProps {
   allProducts: Product[];
   onSelectProduct: (product: Product) => void;
   onViewSeller?: (seller: SellerProfile) => void;
+  onStartConversation: (product: Product, firstMessage: string) => Promise<void>;
   t: Translations;
   currentLanguage: LanguageCode;
 }
@@ -60,13 +61,15 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   allProducts,
   onSelectProduct,
   onViewSeller,
+  onStartConversation,
   t,
   currentLanguage,
 }) => {
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [showPhone, setShowPhone] = useState(false);
   const [chatMessage, setChatMessage] = useState('');
-  const [chatSent, setChatSent] = useState(false);
+  const [chatSending, setChatSending] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
   const [showShareModal, setShowShareModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -147,14 +150,18 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
     .filter(p => p.id !== product.id && (p.categoryId === product.categoryId || p.seller.storeName === product.seller.storeName))
     .slice(0, 4);
 
-  const handleStartChat = (e: React.FormEvent) => {
+  const handleStartChat = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (chatMessage.trim()) {
-      setChatSent(true);
-      setTimeout(() => {
-        setChatSent(false);
-        setChatMessage('');
-      }, 3000);
+    if (!chatMessage.trim() || chatSending) return;
+    setChatSending(true);
+    setChatError(null);
+    try {
+      await onStartConversation(product, chatMessage.trim());
+      setChatMessage('');
+    } catch (error) {
+      setChatError(error instanceof Error ? error.message : 'The message could not be sent.');
+    } finally {
+      setChatSending(false);
     }
   };
 
@@ -687,17 +694,13 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
 
             <button
               type="submit"
+              disabled={chatSending}
               className="w-full py-2.5 bg-[#FDBA74] hover:bg-[#FB923C] active:scale-98 text-slate-900 font-bold text-xs rounded-lg transition-colors cursor-pointer"
             >
-              {t.startChat}
+              {chatSending ? 'Sending…' : t.startChat}
             </button>
 
-            {chatSent && (
-              <p className="text-xs font-semibold text-orange-700 flex items-center gap-1 justify-center">
-                <CheckCircle2 className="w-4 h-4" />
-                Message sent to seller!
-              </p>
-            )}
+            {chatError && <p className="text-xs font-semibold text-red-600">{chatError}</p>}
           </form>
         </div>
 
