@@ -198,7 +198,7 @@ class _AuthFlowState extends State<_AuthFlow> {
     final errs = <String, String>{};
     final email = _email.text.trim();
     if (_register && _name.text.trim().length < 2) errs['name'] = 'Please enter your full name.';
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+.hasMatch(email)) errs['email'] = 'Enter a valid email address.';
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) errs['email'] = 'Enter a valid email address.';
     if (_pass.text.length < 10) errs['pass'] = 'Password must be at least 10 characters.';
     if (errs.isNotEmpty) {
       setState(() => _errors = errs);
