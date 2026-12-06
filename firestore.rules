@@ -43,6 +43,16 @@ service cloud.firestore {
 
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.seller.id == request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && request.resource.data.seller.isIdentityVerified
+          == (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.sellerVerificationStatus == 'approved')
+        && request.resource.data.seller.isSellerVerified
+          == (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.sellerVerificationStatus == 'approved')
+        && request.resource.data.seller.rating == 0
+        && request.resource.data.seller.reviewCount == 0
+        && request.resource.data.seller.completedOrders == 0
+        && request.resource.data.isInspected == false
         && request.resource.data.status == 'pending'
         && request.resource.data.isPromoted == false
         && request.resource.data.isPaidPromotion == false;
