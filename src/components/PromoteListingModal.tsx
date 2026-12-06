@@ -56,11 +56,6 @@ export const PromoteListingModal: React.FC<PromoteListingModalProps> = ({
     pending: boolean;
   } | null>(null);
 
-  if (!isOpen || !product) return null;
-
-  const selectedPkg = packages.find(p => p.id === selectedPkgId) || packages[0];
-  const canUseCredit = subscription.boostsRemaining > 0;
-
   useEffect(() => {
     if (!isOpen) return;
     getPublicPaymentDetails().then(setPaymentDetails).catch((error) => {
@@ -68,6 +63,11 @@ export const PromoteListingModal: React.FC<PromoteListingModalProps> = ({
       setPaymentDetails(null);
     });
   }, [isOpen]);
+
+  if (!isOpen || !product) return null;
+
+  const selectedPkg = packages.find(p => p.id === selectedPkgId) || packages[0];
+  const canUseCredit = subscription.boostsRemaining > 0;
 
   const handleCheckout = async () => {
     if (paymentMethod === 'subscription_credit') {
