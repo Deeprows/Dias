@@ -227,7 +227,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
       const rows = await getMarketplaceReviews(product.id);
       setReviews(rows.map((row: any) => ({
         id: row.id, author: row.reviewer_name || 'Dias buyer', rating: Number(row.rating || 0),
-        date: row.created_at || '', comment: row.comment || '', verifiedHub: true,
+        date: row.created_at || '', comment: row.comment || '', verifiedPurchase: true,
       })));
       setShowReviewModal(false);
       setNewComment('');
