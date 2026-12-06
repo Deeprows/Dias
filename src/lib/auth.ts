@@ -84,10 +84,12 @@ export async function resendDiasVerification() {
 }
 
 export async function verifyDiasEmail(token: string) {
-  return diasApi<{ ok: boolean; message: string }>("/api/auth/verify-email", {
+  const result = await diasApi<{ ok: boolean; message: string }>("/api/auth/verify-email", {
     method: "POST",
     body: jsonBody({ token }),
   });
+  notifyAuthChanged();
+  return result;
 }
 
 /** Firebase is deliberately used only to prove Google identity. Dias creates the actual account/session in Cloudflare D1. */
