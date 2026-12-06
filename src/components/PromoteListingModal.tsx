@@ -324,7 +324,7 @@ export const PromoteListingModal: React.FC<PromoteListingModalProps> = ({
                     <div><label className="mb-1 block text-[11px] font-bold text-slate-700">Receipt image URL (optional)</label><input value={receiptUrl} onChange={(e) => setReceiptUrl(e.target.value)} placeholder="Paste a receipt link if available" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900" /></div>
                     <p className="text-[10px] text-slate-500">Submitting these details does not activate the promotion. Dias will verify the transfer first.</p>
                   </div>
-18689                )}
+                )}
                 <p className="text-[10px] text-slate-500">Paystack payments: <strong className="text-slate-700">Coming Soon</strong></p>
               </div>
 
