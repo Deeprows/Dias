@@ -19,7 +19,6 @@ import {
   CURRENT_USER_ID,
 } from './components/UserProfileScreen';
 import { PriceRangeFilter } from './components/PriceRangeFilter';
-import { PushPermissionModal } from './components/PushPermissionModal';
 import { MySalesAnalytics } from './components/MySalesAnalytics';
 import { NotificationsModal } from './components/NotificationsModal';
 import { CartDrawer } from './components/CartDrawer';
@@ -35,7 +34,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { subscribeToDiasAccount, updateDiasAccountProfile, verifyDiasEmail, type DiasporaAccountProfile } from './lib/auth';
 import { uploadDiasFile } from './lib/api';
-import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
+import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -265,18 +264,6 @@ export default function App() {
   // Account Review & Verification State
   const [accountStatus, setAccountStatus] = useState<'approved' | 'pending_review'>('pending_review');
 
-  // Simulated Push Notification System state
-  const [pushNotification, setPushNotification] = useState<{
-    id: string;
-    title: string;
-    body: string;
-    type: 'price_drop' | 'message';
-    productId: string;
-  } | null>(null);
-
-  // Push Notification Permission Prompt State
-  const [isPushModalOpen, setIsPushModalOpen] = useState(false);
-
   // Notifications & Interacted Sellers Retention State
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -286,33 +273,6 @@ export default function App() {
   const [legalModalType, setLegalModalType] = useState<'terms' | 'privacy' | null>(null);
   const [isAndroidModalOpen, setIsAndroidModalOpen] = useState(false);
   const unreadNotificationsCount = notifications.filter(n => !n.read).length;
-
-  useEffect(() => {
-    const prompted = localStorage.getItem('diaspora_push_prompted');
-    if (!prompted) {
-      const timer = setTimeout(() => {
-        setIsPushModalOpen(true);
-      }, 1500);
-      return () => clearTimeout(timer);
-    }
-  }, []);
-
-  const handleAllowPush = async () => {
-    localStorage.setItem('diaspora_push_prompted', 'true');
-    setIsPushModalOpen(false);
-    if ('Notification' in window) {
-      try {
-        await Notification.requestPermission();
-      } catch (e) {
-        // ignore
-      }
-    }
-  };
-
-  const handleDismissPush = () => {
-    localStorage.setItem('diaspora_push_prompted', 'true');
-    setIsPushModalOpen(false);
-  };
 
   // Profile Upgrade state
   const [profileData, setProfileData] = useState({
@@ -435,74 +395,28 @@ export default function App() {
   const [selectedProductToPromote, setSelectedProductToPromote] = useState<Product | null>(null);
   const [isPlansModalOpen, setIsPlansModalOpen] = useState(false);
 
-  // Android Clock Simulation
-  const [currentTime, setCurrentTime] = useState('3:29');
+  const [currentTime, setCurrentTime] = useState(() => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
 
-  const triggerRefresh = () => {
+  useEffect(() => {
+    const timer = window.setInterval(() => setCurrentTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const triggerRefresh = async () => {
     if (isRefreshing) return;
     setIsRefreshing(true);
     setPullDistance(56);
-
-    setTimeout(() => {
-      const freshItem: Product = {
-        id: 'fresh-car-' + Date.now(),
-        title: 'Toyota Corolla 2020 LE Silver (Just Added)',
-        slug: 'toyota-corolla-2020-le-silver',
-        description: 'Direct Foreign Used 2020 Toyota Corolla LE. Keyless entry, reverse camera, chilling AC, sound engine and transmission. 100% customs duty certified in Ikeja.',
-        price: 11500000,
-        priceFormatted: '₦ 11,500,000',
-        isNegotiable: true,
-        marketPriceRange: '₦ 12.0 M ~ 13.5 M',
-        sellerTenure: '4+ YEARS ON JIJI',
-        conditionBadge: 'Foreign Used',
-        badgeType: 'crown',
-        postedTime: 'Just now',
-        categoryId: 'vehicles',
-        categoryName: 'Vehicles',
-        subcategory: 'Cars',
-        condition: 'Like New',
-        stock: 1,
-        images: [
-          'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=800&auto=format&fit=crop&q=80',
-          'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800&auto=format&fit=crop&q=80',
-        ],
-        seller: {
-          id: 'seller-ikeja-fresh',
-          storeName: 'Ikeja Certified Wheels',
-          logo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120',
-          description: 'Tested and verified vehicles in Ikeja Lagos.',
-          rating: 4.95,
-          reviewCount: 112,
-          completedOrders: 78,
-          location: { country: 'Nigeria', countryCode: 'NG', city: 'Lagos', flag: '🇳🇬' },
-          memberSince: 'April 2020',
-          isIdentityVerified: true,
-          isSellerVerified: true,
-          responseTime: '< 5 mins',
-          phoneContact: '0802 918 3340',
-        },
-        location: { country: 'Nigeria', countryCode: 'NG', city: 'Lagos, Ikeja', flag: '🇳🇬' },
-        isInspected: true,
-        inspectionType: 'physical_hub',
-        deliveryOptions: { hubPickupAvailable: true, localDelivery: true, internationalShipping: false, estimatedDays: 'Same day', shippingFeeUSD: 0 },
-        isTrending: true,
-        isFeatured: true,
-        viewsCount: 12,
-        likesCount: 1,
-        status: 'approved',
-        createdAt: new Date().toISOString(),
-      };
-
-      setProducts((prev) => {
-        const exists = prev.some(p => p.id === freshItem.id);
-        return exists ? prev : [freshItem, ...prev];
-      });
-
+    try {
+      const refreshed = await refreshMarketplaceListings(accountProfile?.uid || null, isAdmin);
+      setProducts(refreshed);
+      setRefreshToast('Listings refreshed from Dias marketplace.');
+      window.setTimeout(() => setRefreshToast(null), 2500);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Listings could not be refreshed.');
+    } finally {
       setIsRefreshing(false);
       setPullDistance(0);
-      setRefreshToast('✓ Database refreshed: Fresh listings updated!');
-      setTimeout(() => setRefreshToast(null), 3000);
-    }, 1200);
+    }
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -991,46 +905,7 @@ export default function App() {
           </div>
         )}
 
-        {pushNotification && (
-          <div className="absolute top-12 left-3 right-3 z-50 animate-in fade-in slide-in-from-top-4 duration-300">
-            <div className="bg-slate-900 text-white p-3.5 rounded-2xl shadow-2xl border border-orange-500/40 flex items-start gap-3 backdrop-blur-md">
-              <div className="w-9 h-9 rounded-full bg-[#FF6600]/20 text-[#FF6600] flex items-center justify-center shrink-0 border border-[#FF6600]/30">
-                {pushNotification.type === 'price_drop' ? <TrendingDown className="w-5 h-5" /> : <MessageCircle className="w-5 h-5" />}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-white tracking-tight">{pushNotification.title}</h4>
-                  <span className="text-[9px] text-orange-400 font-semibold bg-orange-950/80 px-1.5 py-0.5 rounded-xs">PUSH NOTIFICATION</span>
-                </div>
-                <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">{pushNotification.body}</p>
-                <div className="mt-2 flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      const target = products.find(p => p.id === pushNotification.productId) || products[0];
-                      setSelectedProduct(target);
-                      setPushNotification(null);
-                    }}
-                    className="px-3 py-1 bg-[#FF6600] hover:bg-[#E05A00] text-white text-[11px] font-bold rounded-lg cursor-pointer transition-colors"
-                  >
-                    View Ad
-                  </button>
-                  <button
-                    onClick={() => setPushNotification(null)}
-                    className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold rounded-lg cursor-pointer"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              </div>
-              <button
-                onClick={() => setPushNotification(null)}
-                className="text-slate-400 hover:text-white p-1 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
+
 
         {selectedProduct ? (
           <ProductDetailScreen
@@ -1968,12 +1843,6 @@ export default function App() {
           currentSubscription={sellerSubscription}
           userId={accountProfile?.uid || null}
           onSelectPlan={handleUpgradeSubscription}
-        />
-
-        <PushPermissionModal
-          isOpen={isPushModalOpen}
-          onAllow={handleAllowPush}
-          onDismiss={handleDismissPush}
         />
 
         <CartDrawer
