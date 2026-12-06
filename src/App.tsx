@@ -34,7 +34,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { subscribeToDiasAccount, updateDiasAccountProfile, verifyDiasEmail, type DiasporaAccountProfile } from './lib/auth';
 import { uploadDiasFile } from './lib/api';
-import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
+import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, updateMarketplaceListing, deleteMarketplaceListing, selectFreeSellerPlan, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -626,13 +626,7 @@ export default function App() {
       const { id: _temporaryId, ...listingData } = createdProduct;
       const listingId = await createMarketplaceListing(listingData, accountProfile.uid);
 
-      setPushNotification({
-        id: 'admin-notif-' + Date.now(),
-        title: '📋 New Ad Pending Review',
-        body: `"${createdProduct.title}" was submitted and is awaiting admin approval.`,
-        type: 'message',
-        productId: listingId,
-      });
+      void listingId;
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Your advert could not be submitted. Please try again.');
     }
@@ -660,7 +654,6 @@ export default function App() {
     if (!isAdmin) return;
     try {
       await reviewSellerVerification(submission, decision);
-      setSellerVerifications((prev) => prev.filter((item) => item.id !== submission.id));
       alert(decision === 'approved' ? 'Seller verified. Selling privileges are now active.' : 'Seller verification rejected.');
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Seller verification could not be reviewed.');
@@ -686,17 +679,6 @@ export default function App() {
       }
       setPaymentRequests((prev) => prev.filter((item) => item.id !== request.id));
       if (status === 'approved') {
-        setTransactions((prev) => [{
-          id: request.id,
-          sellerId: request.userId,
-          amount: request.amount,
-          currency: '₦',
-          type: request.purpose === 'listing_promotion' ? 'promotion' : 'subscription',
-          description: request.packageName,
-          status: 'successful',
-          timestamp: new Date().toLocaleString(),
-          invoiceNumber: request.reference,
-        }, ...prev]);
         alert('Payment confirmed. The paid service has been activated.');
       } else {
         alert('Payment request rejected. The seller can see the request status in their account.');
@@ -721,86 +703,50 @@ export default function App() {
     if (!accountProfile?.uid) throw new Error('Please sign in before using a promotion credit.');
 
     await activatePromotionWithSellerCredit(product.id, accountProfile.uid, pkg);
-    setSellerSubscription(prev => ({
-      ...prev,
-      boostsRemaining: Math.max(0, prev.boostsRemaining - 1),
-    }));
+    await refreshMarketplaceListings(accountProfile.uid, isAdmin).then(setProducts);
+    await loadSellerSubscription();
+    await markAllDiasNotificationsRead().catch(() => undefined);
+    await subscribeDiasNotifications(setNotifications, () => undefined);
 
-    const expiryTime = new Date(Date.now() + pkg.durationDays * 86400000).toISOString();
-    setProducts(prev => prev.map(p => p.id === product.id ? {
-      ...p,
-      isPromoted: true,
-      isPaidPromotion: false,
-      promotion: {
-        type: pkg.type,
-        packageTitle: pkg.title,
-        activatedAt: new Date().toISOString(),
-        expiresAt: expiryTime,
-        isExpired: false,
-      },
-    } : p));
-
-    setNotifications(prev => [
-      {
-        id: `notif-promo-${Date.now()}`,
-        title: '🚀 Listing Promotion Live!',
-        message: `"${product.title}" is now boosted as ${pkg.title} until ${new Date(expiryTime).toLocaleDateString()}.`,
-        timestamp: 'Just now',
-        read: false,
-        type: 'promo',
-      },
-      ...prev,
-    ]);
   };
 
-  const handleUpgradeSubscription = (plan: SellerPlanConfig, interval: 'monthly' | 'annual') => {
+  const handleUpgradeSubscription = async (plan: SellerPlanConfig, interval: 'monthly' | 'annual') => {
     const price = interval === 'monthly' ? plan.priceMonthly : plan.priceAnnual;
-    const days = interval === 'monthly' ? 30 : 365;
-    const renewalStr = new Date(Date.now() + days * 86400000).toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    });
-
-    setSellerSubscription({
-      planId: plan.id,
-      tier: plan.tier,
-      name: plan.name,
-      billingInterval: interval,
-      pricePaid: price,
-      currency: plan.currency,
-      listingLimit: plan.listingLimit,
-      boostsRemaining: plan.monthlyBoosts,
-      renewalDate: renewalStr,
-      status: 'active',
-    });
-
     if (price > 0) {
-      const newTx: MonetizationTransaction = {
-        id: `tx-${Date.now()}`,
-        sellerId: 'seller-current-user',
-        amount: price,
-        currency: plan.currency,
-        type: 'subscription',
-        description: `${plan.name} (${interval === 'monthly' ? 'Monthly' : 'Annual'} Plan)`,
-        status: 'successful',
-        timestamp: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
-        invoiceNumber: `INV-${Date.now().toString().slice(-6)}`,
-      };
-      setTransactions(prev => [newTx, ...prev]);
+      throw new Error('Paid plans are activated only after an administrator confirms your bank transfer.');
     }
+    await selectFreeSellerPlan();
+    await loadSellerSubscription();
+  };
 
-    setNotifications(prev => [
-      {
-        id: `notif-sub-${Date.now()}`,
-        title: '👑 Plan Activated: ' + plan.name,
-        message: `Your account now has ${plan.listingLimit >= 999 ? 'unlimited' : plan.listingLimit} listing capacity and ${plan.monthlyBoosts} monthly boosts.`,
-        timestamp: 'Just now',
-        read: false,
-        type: 'verification',
-      },
-      ...prev,
-    ]);
+  const handleTogglePauseProduct = async (productId: string) => {
+    const product = products.find(item => item.id === productId);
+    if (!product) return;
+    const status = product.status === 'paused' ? 'approved' : 'paused';
+    try {
+      await updateMarketplaceListing(productId, { status });
+      if (accountProfile?.uid) setProducts(await refreshMarketplaceListings(accountProfile.uid, isAdmin));
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Listing status could not be updated.');
+    }
+  };
+
+  const handleMarkProductAsSold = async (productId: string) => {
+    try {
+      await updateMarketplaceListing(productId, { status: 'sold' });
+      if (accountProfile?.uid) setProducts(await refreshMarketplaceListings(accountProfile.uid, isAdmin));
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Listing could not be marked as sold.');
+    }
+  };
+
+  const handleDeleteProduct = async (productId: string) => {
+    try {
+      await deleteMarketplaceListing(productId);
+      if (accountProfile?.uid) setProducts(await refreshMarketplaceListings(accountProfile.uid, isAdmin));
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Listing could not be deleted.');
+    }
   };
 
   const handleTogglePauseProduct = (productId: string) => {
