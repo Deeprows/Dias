@@ -46,7 +46,7 @@ function toProduct(row: any): Product {
     isPaidPromotion: !!row.is_promoted,
     promoType: row.promotion_type || undefined,
     viewsCount: Number(row.view_count || 0),
-    likesCount: 0,
+    likesCount: Number(row.favorite_count || 0),
     status: row.status,
     createdAt,
   };
