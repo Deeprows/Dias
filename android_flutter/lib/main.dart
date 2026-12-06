@@ -222,6 +222,111 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     super.dispose();
   }
 
+  Future<void> _restoreDiasSession() async {
+    try {
+      final result = await DiasApi.me();
+      final user = Map<String, dynamic>.from(result['user'] as Map);
+      if (!mounted) return;
+      setState(() {
+        _isLoggedIn = true;
+        _isAdmin = user['role'] == 'admin';
+        _currentUser = {
+          'uid': user['uid'] ?? user['id'],
+          'name': user['displayName'] ?? '',
+          'email': user['email'] ?? '',
+          'phone': user['phone'] ?? '',
+          'isVerified': user['emailVerified'] == true,
+          'role': user['role'] ?? 'buyer',
+          'profileImage': user['photoURL'] ?? '',
+          'address': user['address'] ?? '',
+          'country': user['countryCode'] ?? 'NG',
+          'profession': user['profession'] ?? '',
+        };
+        _profile['name'] = _currentUser['name'] as String;
+        _profile['phone'] = _currentUser['phone'] as String;
+        _profile['address'] = _currentUser['address'] as String;
+      });
+      await _loadMarketplace();
+      await _loadSavedListings();
+    } on DiasApiException catch (error) {
+      if (error.statusCode != 401 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+      if (mounted) await _loadMarketplace();
+    } catch (_) {
+      if (mounted) await _loadMarketplace();
+    }
+  }
+
+  Future<void> _loadMarketplace() async {
+    try {
+      final publicResult = await DiasApi.fetchListings();
+      final publicRows = List<Map<String, dynamic>>.from(publicResult['listings'] as List? ?? []);
+      var ownRows = <Map<String, dynamic>>[];
+      if (_isLoggedIn) {
+        final ownResult = await DiasApi.fetchListings(mine: true);
+        ownRows = List<Map<String, dynamic>>.from(ownResult['listings'] as List? ?? []);
+      }
+      final byId = <String, Map<String, dynamic>>{};
+      for (final row in [...publicRows, ...ownRows]) {
+        final id = row['id']?.toString() ?? '';
+        if (id.isEmpty) continue;
+        final seller = row['seller'] is Map ? Map<String, dynamic>.from(row['seller'] as Map) : <String, dynamic>{};
+        final images = List<String>.from((row['images'] as List? ?? []).map((value) => value.toString()));
+        final priceMinor = (row['price_minor'] as num?)?.toDouble() ?? 0;
+        final priceValue = priceMinor / 100;
+        final currency = (row['currency'] ?? 'NGN').toString();
+        final ownerId = (row['owner_id'] ?? '').toString();
+        final city = (row['city'] ?? '').toString();
+        final countryCode = (row['country_code'] ?? 'NG').toString();
+        byId[id] = {
+          'id': id,
+          'title': (row['title'] ?? '').toString(),
+          'description': (row['description'] ?? '').toString(),
+          'price': currency == 'NGN' ? '₦ ${priceValue.toStringAsFixed(0)}' : '${currency} ${priceValue.toStringAsFixed(2)}',
+          'priceValue': priceValue,
+          'negotiable': row['negotiable'] == 1 || row['negotiable'] == true,
+          'condition': (row['condition'] ?? 'Used').toString(),
+          'location': [city, countryCode].where((value) => value.isNotEmpty).join(', '),
+          'category': (row['category'] ?? 'other').toString(),
+          'seller': (seller['storeName'] ?? row['display_name'] ?? 'Dias Seller').toString(),
+          'sellerUid': ownerId,
+          'phone': (row['phone'] ?? '').toString(),
+          'whatsapp': '',
+          'sellerPhoto': (seller['logo'] ?? '').toString(),
+          'sellerTenure': 'Dias seller',
+          'badge': row['is_promoted'] == 1 ? 'crown' : '',
+          'isPromoted': row['is_promoted'] == 1 || row['is_promoted'] == true,
+          'promoType': row['promotion_type'] ?? '',
+          'status': (row['status'] ?? 'pending').toString(),
+          'isInspected': false,
+          'imageUrl': images.isNotEmpty ? images.first : '',
+          'images': images,
+          'mine': ownerId == (_currentUser['uid'] ?? ''),
+          'sellerVerified': row['seller_verification_status'] == 'approved',
+          'createdAt': row['created_at'] ?? '',
+          'views': row['view_count'] ?? 0,
+        };
+      }
+      if (!mounted) return;
+      setState(() {
+        _products
+          ..clear()
+          ..addAll(byId.values.toList()..sort((a, b) => (b['createdAt'] ?? '').toString().compareTo((a['createdAt'] ?? '').toString())));
+      });
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Marketplace listings could not be loaded.')));
+    }
+  }
+
+  Future<void> _loadSavedListings() async {
+    if (!_isLoggedIn) return;
+    try {
+      final ids = await DiasApi.fetchFavoriteIds();
+      if (mounted) setState(() { _savedProductIds..clear()..addAll(ids); });
+    } catch (_) {}
+  }
+
   Future<void> _loadPrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -339,57 +444,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     );
   }
 
-  Future<void> _refreshListings() async {
-    await Future.delayed(const Duration(milliseconds: 1000));
-    if (!mounted) return;
-    setState(() {
-      if (!_freshAdded) {
-        _freshAdded = true;
-        _products.insert(0, {
-          'id': 'fresh-${DateTime.now().millisecondsSinceEpoch}',
-          'title': 'Toyota Corolla 2020 LE Silver (Just Added)',
-          'price': '₦ 11,500,000',
-          'priceValue': 11500000,
-          'negotiable': true,
-          'marketPrice': '₦ 12.0 M ~ 13.5 M',
-          'condition': 'Foreign Used',
-          'location': 'Lagos, Ikeja 🇳🇬',
-          'category': 'vehicles',
-          'sellerTenure': '4+ YEARS ON DIASPORA MALL',
-          'seller': 'Ikeja Certified Wheels',
-          'phone': '+234 802 918 3340',
-          'whatsapp': '2348029183340',
-          'badge': 'crown',
-          'isPromoted': true,
-          'promoType': 'Homepage Showcase',
-          'status': 'approved',
-          'isInspected': true,
-          'imageUrl': 'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=800&auto=format&fit=crop&q=80',
-          'images': [
-            'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=800&auto=format&fit=crop&q=80',
-            'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800&auto=format&fit=crop&q=80',
-          ],
-          'description': 'Direct Foreign Used 2020 Toyota Corolla LE. Keyless entry, reverse camera, chilling AC, sound engine and transmission. 100% customs duty certified in Ikeja.',
-          'specs': {
-            'Make': 'Toyota',
-            'Model': 'Corolla LE',
-            'Year': '2020',
-            'Transmission': 'Automatic',
-            'Color': 'Silver',
-          },
-        });
-      }
-    });
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('✓ Database refreshed: Fresh listings updated!'),
-          backgroundColor: Color(0xFFFF6600),
-          duration: Duration(seconds: 2),
-        ),
-      );
-    }
-  }
+  Future<void> _refreshListings() => _loadMarketplace();
 
   void _boostListing(Map<String, dynamic> item) {
     if (_boostsRemaining <= 0) {
