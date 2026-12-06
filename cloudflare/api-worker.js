@@ -39,8 +39,8 @@ const publicUser = (row) => ({
   profileCompleted: !!row.profile_completed, createdAt: row.created_at,
 });
 const cookie = (token, maxAge = SESSION_DAYS * 86400) =>
-  `dias_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
-const clearCookie = () => "dias_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
+  `dias_session=${token}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${maxAge}`;
+const clearCookie = () => "dias_session=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0";
 
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
@@ -272,6 +272,7 @@ function escapeHtml(value) {
 async function uploadRoute(request, env, kind) {
   const auth = await requireUser(request, env);
   if (auth.error) return auth.error;
+  if (!auth.user.email_verified) return fail("Verify your email before uploading files.", 403);
   const isPrivate = kind === "private";
   const max = isPrivate ? MAX_PRIVATE_BYTES : MAX_IMAGE_BYTES;
   let form;
