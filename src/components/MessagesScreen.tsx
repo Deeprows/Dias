@@ -74,17 +74,17 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
   useEffect(() => {
     setMessages([]);
     if (!activeConvId || !userId) return;
-    const conversation = conversations.find((item) => item.id === activeConvId);
-    if (!conversation) return;
-    const stop = subscribeMarketplaceMessages(activeConvId, setMessages, (err) => {
+    const stop = subscribeMarketplaceMessages(activeConvId, (items) => {
+      setMessages(items);
+      void markMarketplaceConversationRead(activeConvId, userId).catch((err) => {
+        console.error('Conversation read state could not be updated:', err);
+      });
+    }, (err) => {
       console.error('Conversation messages could not be loaded:', err);
       setError(err.message || 'Messages could not be loaded.');
     });
-    void markMarketplaceConversationRead(activeConvId, userId).catch((err) => {
-      console.error('Conversation read state could not be updated:', err);
-    });
     return stop;
-  }, [activeConvId, userId, conversations]);
+  }, [activeConvId, userId]);
 
   useEffect(() => {
     threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
