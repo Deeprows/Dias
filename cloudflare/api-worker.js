@@ -203,14 +203,14 @@ async function authRoutes(request, env, url) {
     if (exists) return fail("An account with this email already exists. Sign in instead.", 409);
     const pw = await passwordRecord(password);
     const id = uuid();
-    await env.DB.prepare("INSERT INTO users (id,email,password_hash,password_salt,password_iterations,display_name) VALUES (?,?,?,?,?,?)")
-      .bind(id, email, pw.hash, pw.salt, pw.iterations, name).run();
+    await env.DB.prepare("INSERT INTO users (id,email,password_hash,password_salt,password_iterations,display_name,phone) VALUES (?,?,?,?,?,?,?)")
+      .bind(id, email, pw.hash, pw.salt, pw.iterations, name, String(body.phone||"").trim()).run();
     const verifyToken = await issueAuthToken(env, id, "email_verify", 24);
     const verifyUrl = `${env.APP_ORIGIN}/verify-email?token=${encodeURIComponent(verifyToken)}`;
     await sendMail(env, email, "Verify your Dias account", `Hello ${name}, verify your email using this link: ${verifyUrl}`,
       `<p>Hello ${escapeHtml(name)},</p><p>Verify your Dias account:</p><p><a href="${verifyUrl}">Verify email address</a></p><p>This link expires in 24 hours.</p>`);
     const headers = await createSession(request, env, id);
-    return response(request, env, { user: { id, uid: id, email, displayName: name, emailVerified: false, role: "buyer", profileCompleted: false, sellerVerificationStatus: "not_submitted" }, message: "Account created. Please verify your email." }, 201, headers);
+    return response(request, env, { user: { id, uid: id, email, displayName: name, phone: String(body.phone||""), emailVerified: false, role: "buyer", profileCompleted: false, sellerVerificationStatus: "not_submitted" }, message: "Account created. Please verify your email." }, 201, headers);
   }
   if (path === "/api/auth/login" && request.method === "POST") {
     const body = await parseJson(request);
