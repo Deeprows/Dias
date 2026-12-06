@@ -210,6 +210,8 @@ class DiasApi {
 
   static Future<Map<String, dynamic>> fetchSubscription() => _jsonRequest('/api/seller/subscription');
 
+  static Future<Map<String, dynamic>> fetchSellerAnalytics() => _jsonRequest('/api/seller/analytics');
+
   static Future<void> redeemPromotionCredit(String listingId, {int durationDays = 7, String packageName = 'Seller boost'}) async {
     await _jsonRequest('/api/listings/$listingId/promote-credit', method: 'POST', body: {
       'durationDays': durationDays,
