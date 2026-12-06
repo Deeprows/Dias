@@ -261,10 +261,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   Future<void> _loadMarketplace() async {
     try {
-      final publicResult = await DiasApi.fetchListings();
+      final publicResult = _isAdmin
+          ? await DiasApi.fetchAdminListings()
+          : await DiasApi.fetchListings();
       final publicRows = List<Map<String, dynamic>>.from(publicResult['listings'] as List? ?? []);
       var ownRows = <Map<String, dynamic>>[];
-      if (_isLoggedIn) {
+      if (_isLoggedIn && !_isAdmin) {
         final ownResult = await DiasApi.fetchListings(mine: true);
         ownRows = List<Map<String, dynamic>>.from(ownResult['listings'] as List? ?? []);
       }
@@ -294,7 +296,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           'sellerUid': ownerId,
           'phone': (row['phone'] ?? '').toString(),
           'whatsapp': '',
-          'sellerPhoto': (seller['logo'] ?? '').toString(),
+          'sellerPhoto': (seller['logo'] ?? row['photo_url'] ?? '').toString(),
           'sellerTenure': 'Dias seller',
           'badge': row['is_promoted'] == 1 ? 'crown' : '',
           'isPromoted': row['is_promoted'] == 1 || row['is_promoted'] == true,
