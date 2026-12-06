@@ -483,11 +483,20 @@ async function marketplaceRoutes(request, env, url) {
     const file=await env.PRIVATE_FILES.head(key);
     if(!file||file.customMetadata?.ownerId!==auth.user.id)return fail("The uploaded identity document could not be verified.",404);
     const id=uuid();
+    let photoUrl=null;
+    if(body.profileImage){
+      const mediaBase=String(env.PUBLIC_MEDIA_BASE_URL||"").replace(/\/$/,"");
+      const photo=String(body.profileImage);
+      if(!mediaBase || !photo.startsWith(mediaBase+"/"))return fail("The profile photo must be uploaded to Dias media storage.",403);
+      const photoKey=decodeURIComponent(new URL(photo).pathname.replace(/^\//,""));
+      if(!photoKey.startsWith(auth.user.id+"/profile/"))return fail("The profile photo does not belong to your account.",403);
+      photoUrl=photo;
+    }
     await env.DB.batch([
       env.DB.prepare("INSERT INTO seller_verification_submissions (id,user_id,legal_name,phone,country_code,address,profession,id_type,id_number,document_r2_key,document_url) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
         .bind(id,auth.user.id,String(body.legalName),String(body.phone),String(body.countryCode||"NG"),String(body.address),String(body.profession),String(body.idType),String(body.idNumber),key,""),
-      env.DB.prepare("UPDATE users SET display_name=?,phone=?,country_code=?,address=?,profession=?,seller_verification_status='pending_review',updated_at=? WHERE id=?")
-        .bind(String(body.legalName),String(body.phone),String(body.countryCode||"NG"),String(body.address),String(body.profession),nowIso(),auth.user.id)
+      env.DB.prepare("UPDATE users SET display_name=?,phone=?,country_code=?,address=?,profession=?,bio=?,photo_url=COALESCE(?,photo_url),seller_verification_status='pending_review',updated_at=? WHERE id=?")
+        .bind(String(body.legalName),String(body.phone),String(body.countryCode||"NG"),String(body.address),String(body.profession),String(body.bio||""),photoUrl,nowIso(),auth.user.id)
     ]);
     await audit(env,auth.user.id,"seller.verification.submitted","seller_verification",id);
     return response(request,env,{id,status:"pending_review"},201);
