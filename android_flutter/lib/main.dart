@@ -2992,10 +2992,24 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         // Valid ID, secured address & GPS tracker
         IdentityCard(
           profile: _profile,
-          onSave: (updated) {
-            setState(() => _profile = updated);
+          onSave: (updated) async {
+            await DiasApi.updateProfile({
+              'displayName': updated['name'] ?? '',
+              'phone': updated['phone'] ?? '',
+              'address': updated['address'] ?? '',
+            });
+            if (!mounted) return;
+            setState(() {
+              _profile = updated;
+              _currentUser = {
+                ..._currentUser,
+                'name': updated['name'] ?? '',
+                'phone': updated['phone'] ?? '',
+                'address': updated['address'] ?? '',
+              };
+            });
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Profile successfully updated and identity verified!')),
+              const SnackBar(content: Text('Your account details have been saved to Dias.')),
             );
           },
         ),
