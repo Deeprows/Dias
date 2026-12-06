@@ -30,6 +30,7 @@ export function subscribeMarketplaceListings(
   userId: string | null,
   onChange: (products: Product[]) => void,
   onError: (error: Error) => void,
+  isAdmin = false,
 ): Unsubscribe {
   const firestore = requireDb();
   let publicItems: Product[] = [];
@@ -41,16 +42,15 @@ export function subscribeMarketplaceListings(
     onChange([...merged.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   };
 
-  const publicQuery = query(
-    collection(firestore, 'listings'),
-    where('status', '==', 'approved'),
-  );
+  const publicQuery = isAdmin
+    ? collection(firestore, 'listings')
+    : query(collection(firestore, 'listings'), where('status', '==', 'approved'));
   const stopPublic = onSnapshot(publicQuery, (snapshot) => {
     publicItems = snapshot.docs.map((item) => productFromSnapshot(item.id, item.data()));
     emit();
   }, onError);
 
-  const stopOwn = userId
+  const stopOwn = userId && !isAdmin
     ? onSnapshot(query(
         collection(firestore, 'listings'),
         where('ownerUid', '==', userId),
@@ -164,6 +164,19 @@ export async function reviewManualPaymentRequest(
   await updateDoc(doc(firestore, 'payment_requests', requestId), {
     status,
     adminNote,
+    reviewedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+
+export async function moderateMarketplaceListing(
+  listingId: string,
+  status: 'approved' | 'rejected',
+) {
+  const firestore = requireDb();
+  await updateDoc(doc(firestore, 'listings', listingId), {
+    status,
     reviewedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
