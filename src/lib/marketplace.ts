@@ -392,6 +392,16 @@ export async function getPublicPaymentDetails(): Promise<PublicPaymentDetails | 
   return result.details;
 }
 
+export async function updateMarketplaceListing(listingId: string, values: { status?: string; title?: string; description?: string; priceMinor?: number; city?: string; location?: string }) {
+  await diasApi(`/api/listings/${encodeURIComponent(listingId)}`, { method: "PATCH", body: jsonBody(values) });
+}
+export async function deleteMarketplaceListing(listingId: string) {
+  await diasApi(`/api/listings/${encodeURIComponent(listingId)}`, { method: "DELETE" });
+}
+export async function selectFreeSellerPlan() {
+  await diasApi("/api/seller/subscription/free", { method: "POST", body: jsonBody({}) });
+}
+
 export async function activatePromotionWithSellerCredit(listingId: string, _userId: string, pkg: PromotionPackage) {
   await diasApi(`/api/listings/${encodeURIComponent(listingId)}/promote-credit`, {
     method: "POST", body: jsonBody({ durationDays: pkg.durationDays, packageName: pkg.title }),
