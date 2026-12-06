@@ -430,6 +430,15 @@ async function listingsRoute(request, env, url) {
       if(key in body){fields.push(col+"=?");values.push(key==="title"||key==="description"||key==="city"||key==="location"||key==="status"?String(body[key]):Number(body[key]));}
     }
     if(fields.length){fields.push("updated_at=?");values.push(nowIso());values.push(id);await env.DB.prepare(`UPDATE listings SET ${fields.join(",")} WHERE id=?`).bind(...values).run();}
+    if("priceMinor" in body && Number(body.priceMinor)<Number(listing.price_minor)){
+      const alerts=await env.DB.prepare("SELECT user_id,target_price_minor FROM price_alerts WHERE listing_id=? AND user_id<>?").bind(id,listing.owner_id).all();
+      for(const alert of alerts.results){
+        if(Number(body.priceMinor)<=Number(alert.target_price_minor)){
+          await createNotification(env,alert.user_id,"price_drop","Price drop alert",`The price of "${listing.title}" has dropped.`,{listingId:id});
+          await env.DB.prepare("DELETE FROM price_alerts WHERE user_id=? AND listing_id=?").bind(alert.user_id,id).run();
+        }
+      }
+    }
     await audit(env,auth.user.id,"listing.updated","listing",id,body);
     return response(request,env,{ok:true});
   }
