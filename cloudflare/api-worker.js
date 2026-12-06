@@ -158,6 +158,15 @@ async function audit(env, actorId, action, entityType, entityId, details = {}) {
     .bind(uuid(), actorId || null, action, entityType, entityId, JSON.stringify(details)).run();
 }
 
+async function createNotification(env, userId, type, title, body, data = {}) {
+  await env.DB.prepare("INSERT INTO notifications (id,user_id,type,title,body,data_json) VALUES (?,?,?,?,?,?)")
+    .bind(uuid(),userId,type,title,body,JSON.stringify(data)).run();
+}
+async function notifyAdmins(env, type, title, body, data = {}) {
+  const admins=await env.DB.prepare("SELECT id FROM users WHERE role='admin' AND disabled_at IS NULL").all();
+  for(const admin of admins.results) await createNotification(env,admin.id,type,title,body,data);
+}
+
 async function authRoutes(request, env, url) {
   const path = url.pathname;
   if (path === "/api/auth/register" && request.method === "POST") {
