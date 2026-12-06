@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   X,
+  Building2,
   ShieldCheck,
   CheckCircle2,
   XCircle,
