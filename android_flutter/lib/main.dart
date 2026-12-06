@@ -4606,7 +4606,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                   contentPadding: EdgeInsets.zero,
                   leading: const CircleAvatar(backgroundColor: Color(0xFFFF6600), child: Icon(Icons.store, color: Colors.white)),
                   title: Text(item['seller'] as String? ?? 'Verified Seller', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  subtitle: Text('${item['sellerTenure']} · 99% positive feedback', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                  subtitle: Text(item['sellerVerified'] == true ? 'Dias verified seller' : 'Dias marketplace seller', style: const TextStyle(fontSize: 11, color: Colors.grey)),
                 ),
 
                 const SizedBox(height: 16),
@@ -4670,8 +4670,10 @@ class _ProductDetailViewState extends State<ProductDetailView> {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () {
-                  setState(() => _showPhone = !_showPhone);
+                onPressed: (item['phone'] as String? ?? '').isEmpty ? null : () async {
+                  final phone = (item['phone'] as String).replaceAll(RegExp(r'[^0-9+]'), '');
+                  final uri = Uri.parse('tel:$phone');
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
                 },
                 icon: const Icon(Icons.call, size: 16),
                 label: Text(_showPhone ? ((item['phone'] as String? ?? '').isEmpty ? 'Contact unavailable' : item['phone'] as String) : 'Call Seller', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
