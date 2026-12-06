@@ -407,6 +407,15 @@ async function marketplaceRoutes(request, env, url) {
   if (path === "/api/profile" && request.method === "PATCH") {
     const auth = await requireUser(request,env); if(auth.error)return auth.error;
     const body=await parseJson(request);
+    if(body.photoURL){
+      const mediaBase=String(env.PUBLIC_MEDIA_BASE_URL||"").replace(/\/$/,"");
+      const photo=String(body.photoURL);
+      if(!mediaBase || !photo.startsWith(mediaBase+"/"))return fail("Profile photos must be uploaded to Dias media storage.",403);
+      const photoKey=decodeURIComponent(new URL(photo).pathname.replace(/^\//,""));
+      if(!photoKey.startsWith(auth.user.id+"/profile/"))return fail("The profile photo does not belong to your account.",403);
+      const object=await env.PUBLIC_MEDIA.head(photoKey);
+      if(!object || object.customMetadata?.ownerId!==auth.user.id)return fail("The profile photo could not be verified.",403);
+    }
     const allowed=["displayName","phone","photoURL","countryCode","city","address","bio","profession"];
     const columns={displayName:"display_name",phone:"phone",photoURL:"photo_url",countryCode:"country_code",city:"city",address:"address",bio:"bio",profession:"profession"};
     const fields=[],values=[];
