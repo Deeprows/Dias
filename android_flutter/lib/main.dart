@@ -2952,36 +2952,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           void notify(String message) =>
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
-          Future<void> addPhotoUrl() async {
-            final controller = TextEditingController();
-            final url = await showDialog<String>(
-              context: dialogContext,
-              builder: (ctx) => AlertDialog(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                title: const Text('Add product photo', style: TextStyle(fontWeight: FontWeight.w800)),
-                content: TextField(controller: controller, keyboardType: TextInputType.url, autofocus: true,
-                  decoration: field('Paste image URL (https://...)', prefix: const Icon(Icons.link_rounded))),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-                  FilledButton(style: FilledButton.styleFrom(backgroundColor: orange),
-                    onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Add photo')),
-                ],
-              ),
-            );
-            controller.dispose();
-            if (url == null || url.isEmpty) return;
-            final parsed = Uri.tryParse(url);
-            if (parsed == null || !['http', 'https'].contains(parsed.scheme) || parsed.host.isEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid image URL.')));
-              return;
-            }
-            if (totalPhotos() >= 10) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You can add up to 10 photos.')));
-              return;
-            }
-            if (dialogContext.mounted) refresh(() => photos.add(url));
-          }
-
           Future<void> startUpload(PendingUpload item) async {
             item.error = null;
             item.progress = 0;
@@ -3043,15 +3013,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     title: const Text('Choose from gallery', style: TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: const Text('Select several photos at once'),
                     onTap: () => Navigator.pop(ctx, 'gallery')),
-                  ListTile(leading: const Icon(Icons.link_rounded, color: muted),
-                    title: const Text('Paste image link', style: TextStyle(fontWeight: FontWeight.w700)),
-                    onTap: () => Navigator.pop(ctx, 'url')),
                 ]),
               )),
             );
             if (choice == 'camera') { await pickPhotos(ImageSource.camera); }
             else if (choice == 'gallery') { await pickPhotos(ImageSource.gallery); }
-            else if (choice == 'url') { await addPhotoUrl(); }
           }
 
           void advance() {
@@ -3190,10 +3156,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               ])),
           ]);
 
-          Widget promotionCard(String value, String title, String price, String details, {bool recommended = false}) {
+          Widget promotionCard(String value, String title, String price, String details, {bool recommended = false, bool enabled = true}) {
             final selected = placement == value;
             return InkWell(
-              borderRadius: BorderRadius.circular(15), onTap: () => refresh(() => placement = value),
+              borderRadius: BorderRadius.circular(15), onTap: enabled ? () => refresh(() => placement = value) : null,
               child: Container(padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(color: selected ? const Color(0xFFF8FAFC) : Colors.white,
                   borderRadius: BorderRadius.circular(15),
@@ -3287,16 +3253,13 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               style: OutlinedButton.styleFrom(foregroundColor: ink, side: const BorderSide(color: line),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)))),
-            if (ImageUploader.isPreviewMode) const Padding(padding: EdgeInsets.only(top: 8),
-              child: Text('Preview mode: IMAGE_UPLOAD_URL is not set, so photos stay on this phone only.',
-                style: TextStyle(color: Color(0xFFB7791F), fontSize: 11, fontWeight: FontWeight.w600))),
             const SizedBox(height: 22), label('Visibility & front page placement *'),
             promotionCard('free', 'Standard Free Ad', 'Free (₦0)',
               'Listed in its selected category. Standard free listings are not placed in the homepage promotion feed.'),
             const SizedBox(height: 10),
-            promotionCard('paid_homepage', 'Paid Front Page Promotion & VIP Spotlight', '₦3,500 / wk',
-              'Request premium homepage placement and a featured seller profile for increased diaspora visibility.',
-              recommended: true),
+            promotionCard('paid_homepage', 'Paid Front Page Promotion & VIP Spotlight', 'Coming Soon',
+              'Paid promotion will be enabled after the Cloudflare manual bank-transfer flow is connected on Android.',
+              enabled: false),
             const SizedBox(height: 14),
             Container(padding: const EdgeInsets.all(13),
               decoration: BoxDecoration(color: const Color(0xFFFFFBEB),
@@ -3308,16 +3271,14 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               ])),
           ]);
 
-          void submit() {
+          Future<void> submit() async {
             final amount = num.tryParse(priceCtrl.text.replaceAll(',', '').trim()) ?? 0;
             if (titleCtrl.text.trim().isEmpty || amount <= 0 || cityCtrl.text.trim().isEmpty || photos.isEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                content: Text('Complete the required details and add at least one product photo.')));
+              notify('Complete the required details and add at least one product photo.');
               return;
             }
             if (pending.isNotEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                content: Text('Wait for your photos to finish uploading, or remove any that failed.')));
+              notify('Wait for your photos to finish uploading, or remove any that failed.');
               return;
             }
             if (used >= _listingLimit) {
@@ -3326,51 +3287,47 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             if (submitting) return;
             refresh(() => submitting = true);
             final submittedTitle = titleCtrl.text.trim();
-            final seller = _isLoggedIn ? (_currentUser['name'] as String? ?? 'Diaspora Trader') : 'Diaspora Trader';
-            final phone = _isLoggedIn ? (_currentUser['phone'] as String? ?? '') : '';
-            final paid = placement == 'paid_homepage';
-            final formatted = amount.toStringAsFixed(0).replaceAllMapped(
-              RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
-            final listing = <String, dynamic>{
-              'id': 'user-' + DateTime.now().millisecondsSinceEpoch.toString(),
-              'title': submittedTitle, 'price': '₦ ' + formatted, 'priceValue': amount,
-              'negotiable': true, 'condition': condition,
-              'location': cityCtrl.text.trim() + ', ' + country + ' ' + flag,
-              'country': country, 'city': cityCtrl.text.trim(), 'category': category,
-              'sellerTenure': 'NEW SELLER', 'seller': seller, 'phone': phone,
-              'whatsapp': phone.replaceAll(RegExp(r'\D'), ''), 'badge': 'pending', 'mine': true,
-              'isPromoted': false, 'isPaidPromotion': paid, 'promotionTier': placement,
-              'promotionFee': paid ? 3500 : 0,
-              'promotionPaymentStatus': paid ? 'awaiting_payment' : 'not_required',
-              'promoType': paid ? 'Paid Front Page Promotion & VIP Spotlight' : null,
-              'status': 'pending', 'isInspected': false, 'inspectionType': verification,
-              'imageUrl': photos.first, 'images': List<String>.from(photos),
-              'description': descriptionCtrl.text.trim(), 'createdAt': DateTime.now().toIso8601String(),
+            const countryCodes = {
+              'Nigeria':'NG','Ghana':'GH','Kenya':'KE','United Kingdom':'GB',
+              'United States':'US','Canada':'CA',
             };
-            setState(() {
-              _products.insert(0, listing); _selectedCategory = category;
-              _currentIndex = 0; _isFullSkillsPageOpen = false;
-            });
-            Navigator.pop(dialogContext);
-            showDialog<void>(context: context, builder: (successContext) => AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-              contentPadding: const EdgeInsets.fromLTRB(24, 26, 24, 18),
-              content: Column(mainAxisSize: MainAxisSize.min, children: [
-                Container(width: 64, height: 64,
-                  decoration: const BoxDecoration(color: Color(0xFFFFF2E8), shape: BoxShape.circle),
-                  child: const Icon(Icons.hourglass_top_rounded, color: orange, size: 32)),
-                const SizedBox(height: 16),
-                const Text('Submitted for review', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
-                const SizedBox(height: 8),
-                Text('Your listing "' + submittedTitle + '" has been sent to the moderation team. It will appear in the marketplace only after approval.',
-                  textAlign: TextAlign.center, style: const TextStyle(color: muted, height: 1.45, fontSize: 13)),
-                const SizedBox(height: 16),
-                SizedBox(width: double.infinity, child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: orange, padding: const EdgeInsets.symmetric(vertical: 13)),
-                  onPressed: () => Navigator.pop(successContext),
-                  child: const Text('Done', style: TextStyle(fontWeight: FontWeight.w800)))),
-              ]),
-            ));
+            try {
+              await DiasApi.createListing(
+                title: submittedTitle,
+                description: descriptionCtrl.text.trim(),
+                category: category,
+                condition: condition,
+                priceNaira: amount,
+                countryCode: countryCodes[country] ?? 'NG',
+                city: cityCtrl.text.trim(),
+                imageUrls: List<String>.from(photos),
+              );
+              await _loadMarketplace();
+              if (!dialogContext.mounted) return;
+              Navigator.pop(dialogContext);
+              showDialog<void>(context: context, builder: (successContext) => AlertDialog(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                contentPadding: const EdgeInsets.fromLTRB(24, 26, 24, 18),
+                content: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Container(width: 64, height: 64,
+                    decoration: const BoxDecoration(color: Color(0xFFFFF2E8), shape: BoxShape.circle),
+                    child: const Icon(Icons.hourglass_top_rounded, color: orange, size: 32)),
+                  const SizedBox(height: 16),
+                  const Text('Submitted for review', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
+                  const SizedBox(height: 8),
+                  Text('Your listing "' + submittedTitle + '" has been sent to the moderation team. It will appear in the marketplace only after approval.',
+                    textAlign: TextAlign.center, style: const TextStyle(color: muted, height: 1.45, fontSize: 13)),
+                  const SizedBox(height: 16),
+                  SizedBox(width: double.infinity, child: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: orange, padding: const EdgeInsets.symmetric(vertical: 13)),
+                    onPressed: () => Navigator.pop(successContext),
+                    child: const Text('Done', style: TextStyle(fontWeight: FontWeight.w800)))),
+                ]),
+              ));
+            } catch (error) {
+              if (dialogContext.mounted) refresh(() => submitting = false);
+              notify(error is DiasApiException ? error.message : 'Your listing could not be submitted.');
+            }
           }
 
           final height = MediaQuery.of(dialogContext).size.height;
