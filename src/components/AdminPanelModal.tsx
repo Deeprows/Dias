@@ -21,7 +21,7 @@ import {
   Eye,
   MousePointerClick,
 } from 'lucide-react';
-import type { ManualPaymentRequest } from '../lib/marketplace';
+import type { ManualPaymentRequest, SellerVerificationSubmission } from '../lib/marketplace';
 import {
   Product,
   SellerPlanConfig,
@@ -45,10 +45,12 @@ interface AdminPanelModalProps {
   onUpdateAdCampaigns: (campaigns: AdBannerCampaign[]) => void;
   transactions: MonetizationTransaction[];
   paymentRequests: ManualPaymentRequest[];
+  sellerVerifications: SellerVerificationSubmission[];
+  onReviewSellerVerification: (submission: SellerVerificationSubmission, decision: 'approved' | 'rejected') => void;
   onReviewPaymentRequest: (request: ManualPaymentRequest, status: 'approved' | 'rejected') => void;
 }
 
-type AdminTab = 'queue' | 'payments' | 'plans' | 'promotions' | 'ads' | 'revenue';
+type AdminTab = 'queue' | 'verification' | 'payments' | 'plans' | 'promotions' | 'ads' | 'revenue';
 
 const inputCls =
   'w-full px-3 py-2.5 bg-white rounded-xl border border-slate-300 text-slate-900 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#FF6600] focus:border-transparent';
@@ -88,6 +90,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   onUpdateAdCampaigns,
   transactions,
   paymentRequests,
+  sellerVerifications,
+  onReviewSellerVerification,
   onReviewPaymentRequest,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('queue');
@@ -233,6 +237,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
   const tabs: { id: AdminTab; label: string; icon: React.ReactNode }[] = [
     { id: 'queue', label: `Pending Ads (${pendingProducts.length})`, icon: <Clock className="w-5 h-5" /> },
+    { id: 'verification', label: `Seller Verification (${sellerVerifications.length})`, icon: <ShieldCheck className="w-5 h-5" /> },
     { id: 'payments', label: `Bank Transfers (${paymentRequests.filter((item) => item.status === 'pending').length})`, icon: <Building2 className="w-5 h-5" /> },
     { id: 'plans', label: `Seller Plans (${sellerPlans.length})`, icon: <Layers className="w-5 h-5" /> },
     { id: 'promotions', label: `Promotions (${promotionPackages.length})`, icon: <Rocket className="w-5 h-5" /> },
@@ -802,6 +807,44 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {/* TAB: SELLER VERIFICATION REVIEW */}
+              {activeTab === 'verification' && (
+                <div className="space-y-4">
+                  <SectionHeader
+                    icon={<ShieldCheck className="w-5 h-5 text-emerald-600" />}
+                    title={`Seller Verification Requests (${sellerVerifications.length})`}
+                    subtitle="Review submitted identity and contact details before granting selling privileges."
+                  />
+                  {sellerVerifications.length === 0 ? (
+                    <div className="py-12 text-center text-sm text-slate-500">No seller verification requests are waiting for review.</div>
+                  ) : sellerVerifications.map((submission) => (
+                    <div key={submission.id} className={`${cardCls} p-4 space-y-3`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h5 className="font-bold text-slate-900">{submission.fullName}</h5>
+                          <p className="text-[11px] text-slate-500">Account UID: <span className="font-mono">{submission.uid}</span></p>
+                        </div>
+                        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-extrabold uppercase text-amber-800">Pending review</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
+                        <p><strong>Phone:</strong> {submission.phone}</p>
+                        <p><strong>Address:</strong> {submission.address}</p>
+                        <p><strong>ID type:</strong> {submission.idType}</p>
+                        <p><strong>ID number:</strong> <span className="font-mono">{submission.idNumber}</span></p>
+                        <p><strong>Submitted:</strong> {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString() : '—'}</p>
+                      </div>
+                      {submission.profileImage && (
+                        <p className="text-xs"><a href={submission.profileImage} target="_blank" rel="noreferrer" className="text-orange-700 underline">Open submitted profile / verification image</a></p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        <button onClick={() => onReviewSellerVerification(submission, 'approved')} className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white">Approve seller</button>
+                        <button onClick={() => onReviewSellerVerification(submission, 'rejected')} className="rounded-lg bg-red-50 px-4 py-2 text-xs font-bold text-red-700">Reject verification</button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
 
