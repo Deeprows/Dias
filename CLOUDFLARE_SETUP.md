@@ -12,7 +12,7 @@ Dias uses Cloudflare for its marketplace backend. Firebase is used only for Goog
 - Cloudflare Durable Objects / Queues: later real-time chat fanout and asynchronous notifications.
 - Firebase Authentication: Google sign-in only. The Worker verifies Firebase ID tokens and then creates the Dias account/session in D1.
 
-The API currently includes the initial account/session endpoints, Firebase Google-token verification, listing feed/create/update/delete endpoints, and authenticated R2 image/private-file upload endpoints. Other marketplace areas are migrated in subsequent stages; do not treat the entire migration as complete yet.
+The Worker API now includes Cloudflare account/session authentication, Firebase Google-token verification, listing feeds and creation/moderation, R2 public/private uploads, seller verification, manual payments, subscriptions, boost redemption, buyer/seller conversations, favourites, cart/order requests, reviews, listing reports, price alerts and in-app notifications. Some UI surfaces and the native Android client are still being migrated and require end-to-end testing.
 
 ## 1. Create Cloudflare resources
 
@@ -111,7 +111,7 @@ In Firebase Console, register the Android app using the Android package name in 
 
 Android account registration and email/password login use Cloudflare. Google sign-in uses Firebase only for Google identity, then the Worker issues the Dias session. R2 uploads use that Cloudflare session. The Android seller-verification flow uploads profile photos to public R2 and ID documents to the private R2 bucket.
 
-The Android migration is still in progress. Do not treat orders, full inbox chat, push delivery, every seller/admin screen, or all marketplace actions as production-ready until those individual flows have been connected and tested.
+The Android migration is still in progress. Account login, Google identity, listings, image uploads, saved listings, seller verification, boost redemption and in-app notification retrieval are being connected. Cart/order screens, full inbox chat, push delivery and all seller/admin screens still require migration and end-to-end testing. The current in-app notification refresh uses polling; it is not background push delivery.
 
 ## 8. Admin security
 
@@ -121,8 +121,8 @@ For the first admin, create the account normally, then update that account's `ro
 
 ## 9. Migration status and release rules
 
-- The D1 schema is the new source of truth.
-- The initial Worker is a foundation, not a completed marketplace migration.
-- Do not delete Firebase Firestore/Storage data until the matching Cloudflare endpoints and client screens are migrated and verified.
+- The D1 schema is the source of truth for all marketplace records.
+- Firebase is used only for Google identity. Dias does not use Firebase Firestore or Firebase Storage.
+- If the old project contains Firestore/Storage data, export anything that must be retained before deleting it. Do not copy old demo records into production D1.
 - Do not merge the branch or deploy production without the user's approval.
 - Test using separate buyer, seller and admin accounts, and test private document access independently from public listing images.
