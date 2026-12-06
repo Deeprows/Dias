@@ -90,7 +90,6 @@ export const Header: React.FC<HeaderProps> = ({
 
         recognition.onerror = () => {
           setIsListening(false);
-          simulateVoiceSearch();
         };
 
         recognition.onend = () => {
