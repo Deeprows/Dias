@@ -22,7 +22,7 @@ interface PostAdModalProps {
   countries: CountryHub[];
   activeCountry: CountryHub;
   activeCity: string;
-  onAddProduct: (product: Partial<Product>) => void;
+  onAddProduct: (product: Partial<Product>) => Promise<void> | void;
   sellerSubscription?: SellerSubscription;
   currentActiveCount?: number;
   onOpenPlansModal?: () => void;
@@ -93,8 +93,12 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
     setImages((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
+    if (images.length === 0) { setSubmitError('Upload at least one real product photo.'); return; }
+    if (isUploadingImages) { setSubmitError('Wait for your photos to finish uploading.'); return; }
+    if (!title.trim() || !Number.isFinite(Number(price)) || Number(price) <= 0) { setSubmitError('Enter a valid title and price.'); return; }
     const targetCountry = countries.find(c => c.code === countryCode) || activeCountry;
     
     const newProduct: Partial<Product> = {
@@ -108,11 +112,11 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
       categoryName: categories.find(c => c.id === categoryId)?.name || 'Food & Agriculture',
       condition: condition,
       stock: 5,
-      images: images.length > 0 ? images : ['https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800'],
+      images,
       seller: {
         id: 'seller-current-user',
         storeName: sellerName?.trim() || 'New Seller',
-        logo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80',
+        logo: '',
         description: 'Independent verified creator and diaspora trader.',
         rating: 0,
         reviewCount: 0,
@@ -158,8 +162,13 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
       createdAt: new Date().toISOString(),
     };
 
-    onAddProduct(newProduct);
-    setSubmitted(true);
+    try {
+      await onAddProduct(newProduct);
+      setSubmitted(true);
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Your listing could not be submitted.');
+      return;
+    }
     setTimeout(() => {
       setSubmitted(false);
       setStep(1);
@@ -408,6 +417,8 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
                 </div>
               )}
 
+              {submitError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] font-semibold text-red-700">{submitError}</p>}
+
               {step === 3 && (
                 <div className="space-y-3.5 animate-in fade-in">
                   <div>
@@ -444,22 +455,21 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
                       ))}
                     </div>
 
-                    <div className="flex gap-2">
-                      <input
-                        type="url"
-                        value={customImageUrl}
-                        onChange={(e) => setCustomImageUrl(e.target.value)}
-                        placeholder="Paste image URL (https://...)"
-                        className="flex-1 p-2 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleAddCustomImage}
-                        className="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-lg cursor-pointer flex items-center gap-1"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add Photo</span>
-                      </button>
+                    <div className="space-y-2">
+                      <label className="flex items-center justify-center gap-2 w-full p-3 rounded-xl border border-dashed border-orange-300 bg-orange-50 text-[#D94F00] text-xs font-bold cursor-pointer hover:bg-orange-100">
+                        <Upload className="w-4 h-4" />
+                        <span>{isUploadingImages ? 'Uploading photos…' : 'Choose photos from your device'}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          multiple
+                          disabled={isUploadingImages || images.length >= 10}
+                          onChange={(e) => { void handleUploadImages(e.target.files); e.currentTarget.value = ''; }}
+                          className="sr-only"
+                        />
+                      </label>
+                      <p className="text-[10px] text-slate-500">JPG, PNG or WebP · 8 MB maximum per photo · Up to 10 photos</p>
+                      {uploadError && <p role="alert" className="text-[11px] font-semibold text-red-600">{uploadError}</p>}
                     </div>
                   </div>
 
