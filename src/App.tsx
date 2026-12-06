@@ -33,7 +33,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { isFirebaseConfigured } from './lib/firebase';
 import { subscribeToDiasAccount, type DiasporaAccountProfile } from './lib/auth';
-import { activatePromotionAfterPayment, activateSellerPlanAfterPayment, createMarketplaceListing, moderateMarketplaceListing, recordConfirmedPaymentTransaction, reviewManualPaymentRequest, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribeSellerSubscription, type ManualPaymentRequest } from './lib/marketplace';
+import { activatePromotionAfterPayment, activateSellerPlanAfterPayment, createMarketplaceListing, moderateMarketplaceListing, recordConfirmedPaymentTransaction, reviewManualPaymentRequest, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePlatformTransactions, subscribeSellerSubscription, type ManualPaymentRequest } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -41,8 +41,7 @@ import {
   MOCK_PRODUCTS,
   DEFAULT_SELLER_PLANS,
   DEFAULT_PROMOTION_PACKAGES,
-  INITIAL_AD_CAMPAIGNS,
-  INITIAL_TRANSACTIONS
+  INITIAL_AD_CAMPAIGNS
 } from './data/mockData';
 import { 
   Product, 
@@ -149,6 +148,20 @@ export default function App() {
     }
   }, [accountProfile?.uid, isAdmin]);
   
+  useEffect(() => {
+    if (!isFirebaseConfigured || !isAdmin) {
+      setTransactions([]);
+      return;
+    }
+    try {
+      return subscribePlatformTransactions(setTransactions, (error) => {
+        console.error('Platform revenue ledger could not be loaded:', error);
+      });
+    } catch (error) {
+      console.error('Platform revenue ledger could not start:', error);
+    }
+  }, [isAdmin]);
+
   useEffect(() => {
     if (!isFirebaseConfigured || !isAdmin) {
       setPaymentRequests([]);
@@ -306,7 +319,7 @@ export default function App() {
   const [sellerPlans, setSellerPlans] = useState<SellerPlanConfig[]>(DEFAULT_SELLER_PLANS);
   const [promotionPackages, setPromotionPackages] = useState<PromotionPackage[]>(DEFAULT_PROMOTION_PACKAGES);
   const [adCampaigns, setAdCampaigns] = useState<AdBannerCampaign[]>(INITIAL_AD_CAMPAIGNS);
-  const [transactions, setTransactions] = useState<MonetizationTransaction[]>(INITIAL_TRANSACTIONS);
+  const [transactions, setTransactions] = useState<MonetizationTransaction[]>([]);
   const [sellerSubscription, setSellerSubscription] = useState<SellerSubscription>({
     planId: 'plan-free',
     tier: 'free',
