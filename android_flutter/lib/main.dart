@@ -196,6 +196,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   Map<String, dynamic>? _pushToast;
   Timer? _toastTimer;
   Timer? _notificationTimer;
+  Timer? _conversationTimer;
+  bool _hasLoadedNotifications = false;
 
   final List<AppNotification> _notifications = [];
 
@@ -218,12 +220,14 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     _loadPrefs();
     _restoreDiasSession();
     _notificationTimer = Timer.periodic(const Duration(seconds: 20), (_) => _loadNotifications());
+    _conversationTimer = Timer.periodic(const Duration(seconds: 6), (_) => _loadConversations());
   }
 
   @override
   void dispose() {
     _toastTimer?.cancel();
     _notificationTimer?.cancel();
+    _conversationTimer?.cancel();
     super.dispose();
   }
 
@@ -255,6 +259,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       await _loadSavedListings();
       await _loadSellerSubscription();
       await _loadNotifications();
+      await _loadConversations();
     } on DiasApiException catch (error) {
       if (error.statusCode != 401 && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
@@ -424,19 +429,59 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           read: row['read'] == true,
         );
       }).toList();
-      if (mounted) setState(() { _notifications..clear()..addAll(loaded); });
+      final previousIds = _notifications.map((item) => item.id).toSet();
+      final newUnread = _hasLoadedNotifications
+          ? loaded.where((item) => !item.read && !previousIds.contains(item.id)).toList()
+          : <AppNotification>[];
+      if (mounted) setState(() {
+        _notifications..clear()..addAll(loaded);
+        _hasLoadedNotifications = true;
+      });
+      if (newUnread.isNotEmpty && mounted) {
+        final item = newUnread.first;
+        _showToast(
+          title: item.title,
+          body: item.message,
+          isPriceDrop: item.type == 'price_drop',
+          productId: item.productId,
+        );
+      }
     } catch (_) {}
   }
 
-  void _addNotification({
-    required String title,
-    required String message,
-    required String type,
-    String? productId,
-  }) {
-    // Notifications are created by Cloudflare from confirmed server-side events.
-    // Refreshing here avoids adding client-generated demo records.
-    _loadNotifications();
+  Future<void> _loadConversations() async {
+    if (!_isLoggedIn) {
+      if (_chatThreads.isNotEmpty && mounted) setState(_chatThreads.clear);
+      return;
+    }
+    try {
+      final result = await DiasApi.fetchConversations();
+      final rows = List<Map<String, dynamic>>.from(result['conversations'] as List? ?? []);
+      final uid = (_currentUser['uid'] ?? '').toString();
+      final threads = rows.map((row) {
+        final isBuyer = (row['buyerUid'] ?? '').toString() == uid;
+        final unread = row['unreadCountByUid'] is Map
+            ? Map<String, dynamic>.from(row['unreadCountByUid'] as Map)
+            : <String, dynamic>{};
+        final stamp = DateTime.tryParse((row['updatedAt'] ?? '').toString())?.toLocal();
+        final time = stamp == null
+            ? ''
+            : '${stamp.hour.toString().padLeft(2, '0')}:${stamp.minute.toString().padLeft(2, '0')}';
+        return <String, dynamic>{
+          ...row,
+          'seller': (isBuyer ? row['sellerName'] : row['buyerName'])?.toString() ?? 'Dias member',
+          'itemTitle': (row['productTitle'] ?? '').toString(),
+          'lastMessage': (row['lastMessage'] ?? '').toString(),
+          'time': time,
+          'unreadCount': (unread[uid] as num?)?.toInt() ?? 0,
+        };
+      }).toList();
+      if (mounted) setState(() {
+        _chatThreads
+          ..clear()
+          ..addAll(threads);
+      });
+    } catch (_) {}
   }
 
   Map<String, dynamic>? _findProduct(String? id) {
@@ -2432,94 +2477,166 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   }
 
   void _openChatDialog(Map<String, dynamic> thread) {
+    final conversationId = (thread['id'] ?? '').toString();
+    if (conversationId.isEmpty) return;
     final textController = TextEditingController();
+    final messages = <Map<String, dynamic>>[];
+    bool loading = true;
+    bool sending = false;
+    bool active = true;
+    String? errorMessage;
+    Timer? refreshTimer;
 
-    showModalBottomSheet(
+    Future<void> loadMessages(StateSetter updateSheet) async {
+      try {
+        final result = await DiasApi.fetchConversationMessages(conversationId);
+        final rows = List<Map<String, dynamic>>.from(result['messages'] as List? ?? []);
+        final uid = (_currentUser['uid'] ?? '').toString();
+        final loaded = rows.map((row) => <String, dynamic>{
+          'from': (row['senderUid'] ?? '').toString() == uid ? 'me' : 'them',
+          'text': (row['text'] ?? '').toString(),
+          'createdAt': (row['createdAt'] ?? '').toString(),
+        }).toList();
+        if (!active) return;
+        updateSheet(() {
+          messages
+            ..clear()
+            ..addAll(loaded);
+          loading = false;
+          errorMessage = null;
+        });
+        await DiasApi.markConversationRead(conversationId);
+        await _loadConversations();
+      } catch (error) {
+        if (!active) return;
+        updateSheet(() {
+          loading = false;
+          errorMessage = error is DiasApiException ? error.message : 'Messages could not be loaded.';
+        });
+      }
+    }
+
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.white,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final messages = thread['messages'] as List;
-
+        builder: (ctx, updateSheet) {
+          refreshTimer ??= Timer.periodic(const Duration(seconds: 4), (_) {
+            if (active) loadMessages(updateSheet);
+          });
+          if (loading && messages.isEmpty && errorMessage == null) {
+            Future.microtask(() => loadMessages(updateSheet));
+          }
           return Padding(
             padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-            child: Container(
-              height: 450,
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(thread['seller'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                          Text(thread['itemTitle'] as String, style: const TextStyle(color: Colors.grey, fontSize: 11)),
-                        ],
-                      ),
-                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
-                    ],
-                  ),
-                  const Divider(),
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: messages.length,
-                      itemBuilder: (c, i) {
-                        final msg = messages[i];
-                        final isMe = msg['from'] == 'me';
-                        return Align(
-                          alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-                          child: Container(
-                            margin: const EdgeInsets.symmetric(vertical: 4),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: isMe ? const Color(0xFFFF6600) : Colors.grey.shade200,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              msg['text'] as String,
-                              style: TextStyle(color: isMe ? Colors.white : Colors.black87, fontSize: 12),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: textController,
-                          decoration: const InputDecoration(
-                            hintText: 'Type your message...',
-                            hintStyle: TextStyle(fontSize: 12),
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * 0.68,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(thread['seller'] as String? ?? 'Dias member', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                              Text(thread['itemTitle'] as String? ?? '', style: const TextStyle(color: Colors.grey, fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ],
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: const Icon(Icons.send, color: Color(0xFFFF6600)),
-                        onPressed: () {
-                          if (textController.text.trim().isNotEmpty) {
-                            setSheetState(() {
-                              messages.add({'from': 'me', 'text': textController.text.trim()});
-                            });
-                            textController.clear();
-                          }
+                        IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                      ],
+                    ),
+                    const Divider(),
+                    if (loading && messages.isEmpty) const Padding(
+                      padding: EdgeInsets.all(18),
+                      child: CircularProgressIndicator(color: kBrandOrange),
+                    ),
+                    if (errorMessage != null) Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(errorMessage!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+                    ),
+                    Expanded(
+                      child: ListView.builder(
+                        itemCount: messages.length,
+                        itemBuilder: (context, index) {
+                          final message = messages[index];
+                          final isMe = message['from'] == 'me';
+                          return Align(
+                            alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                            child: Container(
+                              constraints: const BoxConstraints(maxWidth: 300),
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: isMe ? kBrandOrange : Colors.grey.shade200,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                message['text'] as String? ?? '',
+                                style: TextStyle(color: isMe ? Colors.white : Colors.black87, fontSize: 12),
+                              ),
+                            ),
+                          );
                         },
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: textController,
+                            maxLength: 4000,
+                            onChanged: (_) => updateSheet(() {}),
+                            decoration: const InputDecoration(
+                              hintText: 'Type your message...',
+                              hintStyle: TextStyle(fontSize: 12),
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              counterText: '',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: sending
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: kBrandOrange))
+                              : const Icon(Icons.send, color: kBrandOrange),
+                          onPressed: sending ? null : () async {
+                            final text = textController.text.trim();
+                            if (text.isEmpty) return;
+                            updateSheet(() { sending = true; errorMessage = null; });
+                            try {
+                              await DiasApi.sendConversationMessage(conversationId, text);
+                              textController.clear();
+                              await loadMessages(updateSheet);
+                            } catch (error) {
+                              if (active) updateSheet(() {
+                                errorMessage = error is DiasApiException ? error.message : 'Message could not be sent.';
+                              });
+                            } finally {
+                              if (active) updateSheet(() => sending = false);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      active = false;
+      refreshTimer?.cancel();
+      textController.dispose();
+    });
   }
 
   // TAB 4: PROFILE & SELLER MONETIZATION
@@ -2804,39 +2921,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           isLoggedIn: _isLoggedIn,
           userName: _currentUser['name'] as String?,
           onTap: () => _showAuthModal(),
-        ),
-        const SizedBox(height: 12),
-
-        // Simulated push notification system
-        PushSimulatorCard(
-          onPriceDrop: () {
-            _showToast(
-              title: '📉 Price Drop Alert!',
-              body: 'Mercedes-Benz G-Class price dropped by ₦2,000,000!',
-              isPriceDrop: true,
-              productId: '1',
-            );
-            _addNotification(
-              title: 'Price Drop Alert',
-              message: 'Mercedes-Benz G-Class price dropped by ₦2,000,000!',
-              type: 'price',
-              productId: '1',
-            );
-          },
-          onNewMessage: () {
-            _showToast(
-              title: '💬 New Message from Seller',
-              body: 'Master G Autos sent you a message about Peugeot 508 2016.',
-              isPriceDrop: false,
-              productId: '2',
-            );
-            _addNotification(
-              title: 'New Message from Seller',
-              message: 'Master G Autos sent you a message about Peugeot 508 2016.',
-              type: 'message',
-              productId: '2',
-            );
-          },
         ),
         const SizedBox(height: 12),
 
