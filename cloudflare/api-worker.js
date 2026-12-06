@@ -848,6 +848,26 @@ async function marketplaceRoutes(request, env, url) {
     return response(request,env,{ok:true,status});
   }
 
+  const listingView=path.match(/^\/api\/listings\/([a-f0-9-]+)\/view$/i);
+  if(listingView && request.method==="POST"){
+    const auth=await requireUser(request,env);
+    const visitor=auth.error?(request.headers.get("CF-Connecting-IP")||"anonymous"):auth.user.id;
+    const day=new Date().toISOString().slice(0,10);
+    const visitorKey=await sha256(`${visitor}:${day}`);
+    const result=await env.DB.prepare("INSERT OR IGNORE INTO listing_views (id,listing_id,visitor_key) SELECT ?,id,? FROM listings WHERE id=? AND status='approved'")
+      .bind(uuid(),visitorKey,listingView[1]).run();
+    if(Number(result.meta?.changes||0)>0)await env.DB.prepare("UPDATE listings SET view_count=view_count+1 WHERE id=?").bind(listingView[1]).run();
+    return response(request,env,{ok:true});
+  }
+  if(path==="/api/seller/analytics" && request.method==="GET"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const listings=await env.DB.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN status='approved' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN status='sold' THEN 1 ELSE 0 END) AS sold, COALESCE(SUM(view_count),0) AS views FROM listings WHERE owner_id=?").bind(auth.user.id).first();
+    const orders=await env.DB.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END) AS completed FROM orders WHERE seller_id=?").bind(auth.user.id).first();
+    const revenue=await env.DB.prepare("SELECT COALESCE(SUM(amount_minor),0) AS total FROM transactions WHERE user_id=?").bind(auth.user.id).first();
+    const top=await env.DB.prepare("SELECT id,title,status,view_count,price_minor,currency FROM listings WHERE owner_id=? ORDER BY view_count DESC LIMIT 5").bind(auth.user.id).all();
+    return response(request,env,{listings,orders,revenueMinor:Number(revenue?.total||0),topListings:top.results});
+  }
+
   const listingReviews=path.match(/^\/api\/listings\/([a-f0-9-]+)\/reviews$/i);
   if(listingReviews && request.method==="GET"){
     const rows=await env.DB.prepare("SELECT r.id,r.rating,r.comment,r.created_at,u.display_name AS reviewer_name FROM reviews r JOIN users u ON u.id=r.reviewer_id WHERE r.listing_id=? ORDER BY r.created_at DESC LIMIT 100").bind(listingReviews[1]).all();
