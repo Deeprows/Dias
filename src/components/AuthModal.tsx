@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { loginWithEmail, loginWithGoogle, registerWithEmail, sendPasswordReset } from '../lib/auth';
+import { loginWithEmail, loginWithGoogle, registerWithEmail, sendPasswordReset, resendDiasVerification } from '../lib/auth';
 import {
   X, ShieldCheck, Mail, Lock, UserRound, ArrowRight, CheckCircle2,
   Eye, EyeOff, ShoppingBag, Sparkles, Globe2,
@@ -25,6 +25,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [successMsg, setSuccessMsg] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
+  const [resendMessage, setResendMessage] = useState('');
 
   if (!isOpen) return null;
 
@@ -37,12 +38,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setSuccessMessage(isRegister ? 'Your Dias account has been created. Check your inbox to verify your email before posting listings.' : 'You are signed in to Dias.');
       setSuccessMsg(true);
       onLoginSuccess(result.profile.displayName || result.user.email?.split('@')[0] || 'Dias Member', result.user.email || email);
-      window.setTimeout(() => {
-        setSuccessMsg(false);
-        onClose();
-      }, 700);
+      if (!isRegister) {
+        window.setTimeout(() => {
+          setSuccessMsg(false);
+          onClose();
+        }, 700);
+      }
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'Unable to authenticate. Please try again.');
+    }
+  };
+
+  const handleResendVerification = async () => {
+    try {
+      const result = await resendDiasVerification();
+      setResendMessage(result.message);
+    } catch (error) {
+      setResendMessage(error instanceof Error ? error.message : 'Verification email could not be sent.');
     }
   };
 
@@ -71,6 +83,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setIsRegister((current) => !current);
     setSuccessMsg(false);
     setSuccessMessage('');
+    setResendMessage('');
   };
 
   return (
@@ -127,6 +140,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <p className="max-w-xs text-sm leading-6 text-slate-500">
                 {successMessage || 'Your account details have been received.'}
               </p>
+              {isRegister && (
+                <div className="space-y-2">
+                  <button type="button" onClick={handleResendVerification} className="text-sm font-bold text-[#E85A00] hover:underline">
+                    Resend verification email
+                  </button>
+                  {resendMessage && <p role="status" className="text-xs text-slate-500">{resendMessage}</p>}
+                  <button type="button" onClick={onClose} className="block w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white">
+                    Continue to Dias
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="space-y-5">
