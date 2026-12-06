@@ -5,6 +5,16 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function owns(resourceData) {
+      return signedIn() && resourceData.ownerUid == request.auth.uid;
+    }
+
     match /users/{userId} {
       allow create: if signedIn()
         && request.auth.uid == userId
@@ -12,17 +22,82 @@ service cloud.firestore {
         && request.resource.data.role == 'buyer'
         && request.resource.data.sellerVerificationStatus == 'not_submitted';
 
-      allow read: if signedIn() && request.auth.uid == userId;
+      allow read: if (signedIn() && request.auth.uid == userId) || isAdmin();
 
-      // Users may edit their own non-privileged profile fields only.
-      // Role and seller verification status are reserved for trusted admin tooling.
-      allow update: if signedIn()
+      // Account owners cannot grant themselves seller/admin privileges or approve verification.
+      allow update: if isAdmin() || (
+        signedIn()
         && request.auth.uid == userId
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.role == resource.data.role
-        && request.resource.data.sellerVerificationStatus == resource.data.sellerVerificationStatus;
+        && request.resource.data.sellerVerificationStatus == resource.data.sellerVerificationStatus
+      );
 
+      allow delete: if isAdmin();
+    }
+
+    match /listings/{listingId} {
+      allow read: if resource.data.status == 'approved'
+        || owns(resource.data)
+        || isAdmin();
+
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.isPromoted == false
+        && request.resource.data.isPaidPromotion == false;
+
+      // Sellers can edit their own listing content but cannot approve or promote it.
+      allow update: if isAdmin() || (
+        owns(resource.data)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.isPromoted == resource.data.isPromoted
+        && request.resource.data.isPaidPromotion == resource.data.isPaidPromotion
+        && request.resource.data.promotion == resource.data.promotion
+      );
+
+      allow delete: if isAdmin() || (
+        owns(resource.data) && resource.data.status in ['pending', 'rejected', 'paused']
+      );
+    }
+
+    match /payment_requests/{requestId} {
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.currency == 'NGN'
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.reference is string;
+
+      allow read: if (signedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.amount == resource.data.amount
+        && request.resource.data.reference == resource.data.reference
+        && request.resource.data.status in ['approved', 'rejected'];
       allow delete: if false;
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if (signedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /seller_subscriptions/{userId} {
+      allow read: if (signedIn() && request.auth.uid == userId) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /ad_campaigns/{campaignId} {
+      allow read: if resource.data.status == 'active' || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if settingId == 'public_payment_details';
+      allow write: if isAdmin();
     }
 
     match /seller_verification_submissions/{userId} {
@@ -30,8 +105,12 @@ service cloud.firestore {
         && request.auth.uid == userId
         && request.resource.data.uid == userId
         && request.resource.data.status == 'pending_review';
-      allow read: if signedIn() && request.auth.uid == userId;
-      allow update, delete: if false;
+      allow read: if (signedIn() && request.auth.uid == userId) || isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
