@@ -713,7 +713,6 @@ export default function App() {
       throw new Error('Paid plans are activated only after an administrator confirms your bank transfer.');
     }
     await selectFreeSellerPlan();
-    await loadSellerSubscription();
   };
 
   const handleTogglePauseProduct = async (productId: string) => {
