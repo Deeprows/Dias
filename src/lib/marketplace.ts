@@ -1,94 +1,115 @@
-import {
-  addDoc,
-  collection,
-  doc,
-  getDoc,
-  increment,
-  onSnapshot,
-  orderBy,
-  query,
-  runTransaction,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  writeBatch,
-  type Unsubscribe,
-} from 'firebase/firestore';
-import { db, isFirebaseConfigured, firebaseSetupMessage } from './firebase';
-import type { Product, PromotionPackage, SellerPlanConfig } from '../types';
+import type { Product, PromotionPackage, SellerPlanConfig, MonetizationTransaction, SellerSubscription } from "../types";
+import { diasApi, subscribeByPolling, jsonBody } from "./api";
 
-function requireDb() {
-  if (!isFirebaseConfigured || !db) throw new Error(firebaseSetupMessage);
-  return db;
-}
+type Unsubscribe = () => void;
 
-function productFromSnapshot(id: string, data: Record<string, any>): Product {
+function toProduct(row: any): Product {
+  const createdAt = String(row.created_at || row.createdAt || new Date().toISOString());
+  const countryCode = String(row.country_code || "NG").toUpperCase();
+  const countryName = countryCode === "NG" ? "Nigeria" : countryCode;
+  const price = Number(row.price_minor ?? row.price ?? 0) / (row.price_minor != null ? 100 : 1);
+  const images = Array.isArray(row.images) ? row.images : [];
   return {
-    ...data,
-    id,
-    createdAt: data.createdAt?.toDate?.().toISOString?.() || data.createdAt || new Date().toISOString(),
-  } as Product;
+    id: String(row.id),
+    title: String(row.title || ""),
+    slug: String(row.slug || row.title || row.id).toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    description: String(row.description || ""),
+    price,
+    priceFormatted: `${row.currency === "USD" ? "$" : "₦"} ${price.toLocaleString()}`,
+    isNegotiable: !!row.negotiable,
+    categoryId: String(row.category || row.categoryId || "other"),
+    categoryName: String(row.category || row.categoryName || "Other"),
+    condition: (row.condition || "Good") as Product["condition"],
+    conditionBadge: String(row.condition || "Good"),
+    stock: 1,
+    images,
+    seller: {
+      id: String(row.owner_id || row.ownerUid || row.seller?.id || ""),
+      storeName: String(row.seller_name || row.display_name || row.seller?.storeName || "Dias Seller"),
+      logo: String(row.seller_photo || row.seller?.logo || ""),
+      description: "",
+      rating: 0,
+      reviewCount: 0,
+      completedOrders: 0,
+      location: { country: countryName, countryCode, city: String(row.city || ""), flag: countryCode === "NG" ? "🇳🇬" : "🌍" },
+      memberSince: createdAt.slice(0, 10),
+      isIdentityVerified: row.seller_verification_status === "approved",
+      isSellerVerified: row.seller_verification_status === "approved",
+      responseTime: "Not available",
+      phoneContact: String(row.phone || ""),
+    },
+    location: { country: countryName, countryCode, city: String(row.city || ""), flag: countryCode === "NG" ? "🇳🇬" : "🌍" },
+    isInspected: false,
+    inspectionType: "none",
+    deliveryOptions: { hubPickupAvailable: true, localDelivery: true, internationalShipping: false, estimatedDays: "To be agreed", shippingFeeUSD: 0 },
+    isPromoted: !!row.is_promoted,
+    isPaidPromotion: !!row.is_promoted,
+    promoType: row.promotion_type || undefined,
+    viewsCount: Number(row.view_count || 0),
+    likesCount: 0,
+    status: row.status,
+    createdAt,
+  };
 }
 
-/** Live marketplace feed. Only approved listings are public; a seller also sees their own review queue. */
+function asError(error: unknown) {
+  return error instanceof Error ? error : new Error("Unable to load marketplace data.");
+}
+
 export function subscribeMarketplaceListings(
   userId: string | null,
   onChange: (products: Product[]) => void,
   onError: (error: Error) => void,
   isAdmin = false,
 ): Unsubscribe {
-  const firestore = requireDb();
-  let publicItems: Product[] = [];
-  let ownItems: Product[] = [];
-
-  const emit = () => {
+  const load = async () => {
+    if (isAdmin) {
+      const result = await diasApi<{ listings: any[] }>("/api/admin/listings?status=all");
+      return result.listings.map(toProduct);
+    }
+    const publicResult = await diasApi<{ listings: any[] }>("/api/listings?country=NG&limit=100");
+    const ownResult = userId
+      ? await diasApi<{ listings: any[] }>("/api/listings?mine=1&limit=100")
+      : { listings: [] };
     const merged = new Map<string, Product>();
-    [...publicItems, ...ownItems].forEach((item) => merged.set(item.id, item));
-    onChange([...merged.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    [...publicResult.listings, ...ownResult.listings].forEach(row => merged.set(String(row.id), toProduct(row)));
+    return [...merged.values()].sort((a,b) => b.createdAt.localeCompare(a.createdAt));
   };
-
-  const publicQuery = isAdmin
-    ? collection(firestore, 'listings')
-    : query(collection(firestore, 'listings'), where('status', '==', 'approved'));
-  const stopPublic = onSnapshot(publicQuery, (snapshot) => {
-    publicItems = snapshot.docs.map((item) => productFromSnapshot(item.id, item.data()));
-    emit();
-  }, onError);
-
-  const stopOwn = userId && !isAdmin
-    ? onSnapshot(query(
-        collection(firestore, 'listings'),
-        where('ownerUid', '==', userId),
-      ), (snapshot) => {
-        ownItems = snapshot.docs.map((item) => productFromSnapshot(item.id, item.data()));
-        emit();
-      }, onError)
-    : () => {};
-
-  return () => {
-    stopPublic();
-    stopOwn();
-  };
+  return subscribeByPolling(load, onChange, onError, 10000);
 }
 
-export async function createMarketplaceListing(
-  listing: Omit<Product, 'id'>,
-  ownerUid: string,
-): Promise<string> {
-  const firestore = requireDb();
-  const created = await addDoc(collection(firestore, 'listings'), {
-    ...listing,
-    ownerUid,
-    status: 'pending',
-    isPromoted: false,
-    isPaidPromotion: false,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+function imageKeyFromUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    const key = decodeURIComponent(url.pathname.replace(/^\//, ""));
+    return key && /^[a-f0-9-]+\/(listing|profile)\/[A-Za-z0-9._-]+$/.test(key) ? key : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function createMarketplaceListing(listing: Omit<Product, "id">, ownerUid: string): Promise<string> {
+  const imageKeys = (listing.images || []).map(imageKeyFromUrl).filter((key): key is string => !!key);
+  if (!imageKeys.length) throw new Error("Upload at least one real listing photo before submitting.");
+  const result = await diasApi<{ id: string }>("/api/listings", {
+    method: "POST",
+    body: jsonBody({
+      title: listing.title,
+      description: listing.description,
+      category: listing.categoryId,
+      condition: listing.condition,
+      priceMinor: Math.round(Number(listing.price) * 100),
+      currency: "NGN",
+      negotiable: listing.isNegotiable,
+      countryCode: listing.location.countryCode,
+      city: listing.location.city,
+      location: listing.location.city,
+      imageKeys,
+      attributes: listing.specs || {},
+    }),
   });
-  return created.id;
+  return result.id;
 }
-
 
 export interface MarketplaceChatMessage {
   id: string;
@@ -96,7 +117,6 @@ export interface MarketplaceChatMessage {
   text: string;
   createdAt: string;
 }
-
 export interface MarketplaceConversation {
   id: string;
   participantUids: string[];
@@ -114,136 +134,50 @@ export interface MarketplaceConversation {
   unreadCountByUid: Record<string, number>;
 }
 
-function conversationFromSnapshot(id: string, data: Record<string, any>): MarketplaceConversation {
-  return {
-    ...data,
-    id,
-    updatedAt: data.updatedAt?.toDate?.().toISOString?.() || data.updatedAt || '',
-  } as MarketplaceConversation;
+export async function openMarketplaceConversation(product: Product, buyerUid: string, _buyerName: string): Promise<string> {
+  if (!product.seller.id || product.seller.id === buyerUid) throw new Error("You cannot message yourself about your own listing.");
+  const result = await diasApi<{ id: string }>("/api/conversations", {
+    method: "POST",
+    body: jsonBody({ listingId: product.id }),
+  });
+  return result.id;
 }
 
-/** Open or create the buyer's conversation for one listing. */
-export async function openMarketplaceConversation(
-  product: Product,
-  buyerUid: string,
-  buyerName: string,
-): Promise<string> {
-  const firestore = requireDb();
-  const sellerUid = product.seller.id;
-  if (!sellerUid) throw new Error('This listing does not have a valid seller account.');
-  if (sellerUid === buyerUid) throw new Error('You cannot message yourself about your own listing.');
-
-  const conversationId = `${product.id}_${buyerUid}`;
-  const conversationRef = doc(firestore, 'conversations', conversationId);
-  const existing = await getDoc(conversationRef);
-  if (!existing.exists()) {
-    await setDoc(conversationRef, {
-      participantUids: [buyerUid, sellerUid],
-      buyerUid,
-      sellerUid,
-      productId: product.id,
-      productTitle: product.title,
-      productPrice: product.price,
-      productImage: product.images?.[0] || '',
-      buyerName: buyerName || 'Dias buyer',
-      sellerName: product.seller.storeName || 'Seller',
-      sellerPhoto: product.seller.logo || '',
-      lastMessage: '',
-      updatedAt: serverTimestamp(),
-      unreadCountByUid: { [buyerUid]: 0, [sellerUid]: 0 },
-      createdAt: serverTimestamp(),
-    });
-  } else if (
-    !Array.isArray(existing.data().participantUids) ||
-    !existing.data().participantUids.includes(buyerUid) ||
-    existing.data().sellerUid !== sellerUid
-  ) {
-    throw new Error('This conversation could not be verified.');
-  }
-  return conversationId;
+export function subscribeMarketplaceConversations(userId: string, onChange: (items: MarketplaceConversation[]) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(async () => {
+    const result = await diasApi<{ conversations: MarketplaceConversation[] }>("/api/conversations");
+    return result.conversations;
+  }, onChange, onError, 5000);
 }
 
-export function subscribeMarketplaceConversations(
-  userId: string,
-  onChange: (items: MarketplaceConversation[]) => void,
-  onError: (error: Error) => void,
-): Unsubscribe {
-  const firestore = requireDb();
-  return onSnapshot(
-    query(collection(firestore, 'conversations'), where('participantUids', 'array-contains', userId)),
-    (snapshot) => {
-      const items = snapshot.docs.map((item) => conversationFromSnapshot(item.id, item.data()));
-      onChange(items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
-    },
-    onError,
-  );
+export function subscribeMarketplaceMessages(conversationId: string, onChange: (items: MarketplaceChatMessage[]) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(async () => {
+    const result = await diasApi<{ messages: MarketplaceChatMessage[] }>(`/api/conversations/${encodeURIComponent(conversationId)}/messages`);
+    return result.messages;
+  }, onChange, onError, 3000);
 }
 
-export function subscribeMarketplaceMessages(
-  conversationId: string,
-  onChange: (items: MarketplaceChatMessage[]) => void,
-  onError: (error: Error) => void,
-): Unsubscribe {
-  const firestore = requireDb();
-  return onSnapshot(
-    query(collection(firestore, 'conversations', conversationId, 'messages'), orderBy('createdAt', 'asc')),
-    (snapshot) => onChange(snapshot.docs.map((item) => ({
-      id: item.id,
-      senderUid: item.data().senderUid,
-      text: item.data().text,
-      createdAt: item.data().createdAt?.toDate?.().toISOString?.() || '',
-    }))),
-    onError,
-  );
-}
-
-export async function sendMarketplaceMessage(
-  conversationId: string,
-  senderUid: string,
-  text: string,
-) {
-  const firestore = requireDb();
+export async function sendMarketplaceMessage(conversationId: string, _senderUid: string, text: string) {
   const cleanText = text.trim();
-  if (!cleanText) throw new Error('Enter a message before sending.');
-  if (cleanText.length > 4000) throw new Error('Messages must be 4,000 characters or fewer.');
-
-  const conversationRef = doc(firestore, 'conversations', conversationId);
-  const conversationSnapshot = await getDoc(conversationRef);
-  if (!conversationSnapshot.exists() || !conversationSnapshot.data().participantUids?.includes(senderUid)) {
-    throw new Error('You do not have access to this conversation.');
-  }
-  const recipientUid = conversationSnapshot.data().participantUids.find((uid: string) => uid !== senderUid);
-  if (!recipientUid) throw new Error('The recipient could not be verified.');
-
-  await addDoc(collection(firestore, 'conversations', conversationId, 'messages'), {
-    senderUid,
-    text: cleanText,
-    createdAt: serverTimestamp(),
-  });
-  await updateDoc(conversationRef, {
-    lastMessage: cleanText,
-    updatedAt: serverTimestamp(),
-    [`unreadCountByUid.${recipientUid}`]: increment(1),
-    [`unreadCountByUid.${senderUid}`]: 0,
+  if (!cleanText) throw new Error("Enter a message before sending.");
+  if (cleanText.length > 4000) throw new Error("Messages must be 4,000 characters or fewer.");
+  await diasApi(`/api/conversations/${encodeURIComponent(conversationId)}/messages`, {
+    method: "POST", body: jsonBody({ text: cleanText }),
   });
 }
 
-export async function markMarketplaceConversationRead(conversationId: string, userId: string) {
-  const firestore = requireDb();
-  await updateDoc(doc(firestore, 'conversations', conversationId), {
-    [`unreadCountByUid.${userId}`]: 0,
-  });
+export async function markMarketplaceConversationRead(conversationId: string, _userId: string) {
+  await diasApi(`/api/conversations/${encodeURIComponent(conversationId)}/read`, { method: "POST" });
 }
 
-export type ManualPaymentPurpose = 'seller_subscription' | 'listing_promotion';
-export type ManualPaymentStatus = 'pending' | 'approved' | 'rejected';
-
+export type ManualPaymentPurpose = "seller_subscription" | "listing_promotion";
+export type ManualPaymentStatus = "pending" | "approved" | "rejected";
 export interface ManualPaymentRequest {
   id: string;
   userId: string;
   purpose: ManualPaymentPurpose;
   amount: number;
-  currency: 'NGN';
+  currency: "NGN";
   reference: string;
   packageId: string;
   packageName: string;
@@ -251,193 +185,64 @@ export interface ManualPaymentRequest {
   senderName: string;
   transferDate: string;
   receiptUrl?: string;
+  receiptKey?: string;
   status: ManualPaymentStatus;
   createdAt: string;
 }
+function mapPayment(row: any): ManualPaymentRequest {
+  return {
+    id: row.id, userId: row.user_id, purpose: row.purpose,
+    amount: Number(row.amount_minor || 0) / 100, currency: "NGN",
+    reference: row.bank_reference || "", packageId: row.package_id, packageName: row.package_name,
+    listingId: row.listing_id || undefined, senderName: row.sender_name || "",
+    transferDate: row.transfer_date || "", receiptKey: row.receipt_r2_key || undefined,
+    status: row.status, createdAt: row.created_at || "",
+  };
+}
 
-/** A transfer is always pending until an administrator verifies it. */
-export async function submitManualPaymentRequest(input: Omit<ManualPaymentRequest, 'id' | 'status' | 'createdAt'>) {
-  const firestore = requireDb();
-  const result = await addDoc(collection(firestore, 'payment_requests'), {
-    ...input,
-    currency: 'NGN',
-    status: 'pending',
-    createdAt: serverTimestamp(),
+export async function submitManualPaymentRequest(input: Omit<ManualPaymentRequest, "id" | "status" | "createdAt">) {
+  const result = await diasApi<{ id: string }>("/api/payment-requests", {
+    method: "POST",
+    body: jsonBody({
+      purpose: input.purpose, amountMinor: Math.round(input.amount * 100), packageId: input.packageId,
+      packageName: input.packageName, listingId: input.listingId, senderName: input.senderName,
+      transferDate: input.transferDate, bankReference: input.reference, receiptKey: input.receiptKey,
+    }),
   });
   return result.id;
 }
 
-export function subscribeMyPaymentRequests(
-  userId: string,
-  onChange: (items: ManualPaymentRequest[]) => void,
-  onError: (error: Error) => void,
-): Unsubscribe {
-  const firestore = requireDb();
-  const q = query(
-    collection(firestore, 'payment_requests'),
-    where('userId', '==', userId),
-    orderBy('createdAt', 'desc'),
-  );
-  return onSnapshot(q, (snapshot) => {
-    onChange(snapshot.docs.map((item) => ({
-      ...item.data(),
-      id: item.id,
-      createdAt: item.data().createdAt?.toDate?.().toISOString?.() || '',
-    } as ManualPaymentRequest)));
-  }, onError);
+export function subscribeMyPaymentRequests(userId: string, onChange: (items: ManualPaymentRequest[]) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(async () => {
+    const result = await diasApi<{ requests: any[] }>("/api/payment-requests");
+    return result.requests.map(mapPayment);
+  }, onChange, onError, 10000);
+}
+export function subscribePendingPaymentRequests(onChange: (items: ManualPaymentRequest[]) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(async () => {
+    const result = await diasApi<{ requests: any[] }>("/api/payment-requests?all=1");
+    return result.requests.map(mapPayment).filter(item => item.status === "pending");
+  }, onChange, onError, 10000);
 }
 
-export function subscribePendingPaymentRequests(
-  onChange: (items: ManualPaymentRequest[]) => void,
-  onError: (error: Error) => void,
-): Unsubscribe {
-  const firestore = requireDb();
-  const q = query(
-    collection(firestore, 'payment_requests'),
-    where('status', '==', 'pending'),
-    orderBy('createdAt', 'asc'),
-  );
-  return onSnapshot(q, (snapshot) => {
-    onChange(snapshot.docs.map((item) => ({
-      ...item.data(),
-      id: item.id,
-      createdAt: item.data().createdAt?.toDate?.().toISOString?.() || '',
-    } as ManualPaymentRequest)));
-  }, onError);
-}
-
-/** Admin-only review; Firestore rules enforce the administrator role. */
-
-/** Atomically activates the paid service, records revenue and closes the request. */
 export async function approveManualPaymentRequest(
   request: ManualPaymentRequest,
-  activation:
-    | { kind: 'promotion'; pkg: PromotionPackage }
-    | { kind: 'subscription'; plan: SellerPlanConfig; interval: 'monthly' | 'annual' },
+  activation: { kind: "promotion"; pkg: PromotionPackage } | { kind: "subscription"; plan: SellerPlanConfig; interval: "monthly" | "annual" },
 ) {
-  const firestore = requireDb();
-  const requestRef = doc(firestore, 'payment_requests', request.id);
-  const transactionRef = doc(firestore, 'transactions', request.id);
-
-  await runTransaction(firestore, async (transaction) => {
-    const requestSnapshot = await transaction.get(requestRef);
-    if (!requestSnapshot.exists() || requestSnapshot.data().status !== 'pending') {
-      throw new Error('This payment request has already been reviewed.');
-    }
-
-    if (activation.kind === 'promotion') {
-      if (!request.listingId) throw new Error('The payment request is missing its listing ID.');
-      if (request.amount !== activation.pkg.price) throw new Error('The submitted amount does not match the current promotion price.');
-      const listingRef = doc(firestore, 'listings', request.listingId);
-      const listingSnapshot = await transaction.get(listingRef);
-      if (!listingSnapshot.exists() || listingSnapshot.data().ownerUid !== request.userId) {
-        throw new Error('The listing could not be verified as belonging to this seller.');
-      }
-      const activatedAt = new Date();
-      const expiresAt = new Date(activatedAt.getTime() + activation.pkg.durationDays * 86400000);
-      transaction.update(listingRef, {
-        isPromoted: true,
-        isPaidPromotion: true,
-        promoType: activation.pkg.title,
-        promotion: {
-          type: activation.pkg.type,
-          packageTitle: activation.pkg.title,
-          activatedAt: activatedAt.toISOString(),
-          expiresAt: expiresAt.toISOString(),
-          isExpired: false,
-        },
-        updatedAt: serverTimestamp(),
-      });
-    } else {
-      const expectedAmount = activation.interval === 'monthly'
-        ? activation.plan.priceMonthly
-        : activation.plan.priceAnnual;
-      if (request.amount !== expectedAmount) throw new Error('The submitted amount does not match the current seller-plan price.');
-      const durationDays = activation.interval === 'monthly' ? 30 : 365;
-      const renewalDate = new Date(Date.now() + durationDays * 86400000).toISOString();
-      transaction.set(doc(firestore, 'seller_subscriptions', request.userId), {
-        userId: request.userId,
-        planId: activation.plan.id,
-        tier: activation.plan.tier,
-        name: activation.plan.name,
-        billingInterval: activation.interval,
-        pricePaid: request.amount,
-        currency: 'NGN',
-        listingLimit: activation.plan.listingLimit,
-        boostsRemaining: activation.plan.monthlyBoosts,
-        renewalDate,
-        status: 'active',
-        updatedAt: serverTimestamp(),
-      });
-    }
-
-    transaction.set(transactionRef, {
-      userId: request.userId,
-      sellerId: request.userId,
-      amount: request.amount,
-      currency: 'NGN',
-      type: request.purpose === 'listing_promotion' ? 'promotion' : 'subscription',
-      description: request.packageName,
-      status: 'successful',
-      timestamp: serverTimestamp(),
-      invoiceNumber: request.reference,
-      paymentRequestId: request.id,
-    });
-    transaction.update(requestRef, {
-      status: 'approved',
-      reviewedAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-  });
+  const payload = activation.kind === "promotion"
+    ? { status: "approved", durationDays: activation.pkg.durationDays }
+    : {
+        status: "approved", planId: activation.plan.id, planName: activation.plan.name,
+        boostsRemaining: activation.plan.monthlyBoosts, listingLimit: activation.plan.listingLimit,
+        interval: activation.interval,
+      };
+  await diasApi(`/api/admin/payment-requests/${encodeURIComponent(request.id)}/review`, { method: "POST", body: jsonBody(payload) });
 }
-
-export async function reviewManualPaymentRequest(
-  requestId: string,
-  status: Exclude<ManualPaymentStatus, 'pending'>,
-  adminNote = '',
-) {
-  const firestore = requireDb();
-  await updateDoc(doc(firestore, 'payment_requests', requestId), {
-    status,
-    adminNote,
-    reviewedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+export async function reviewManualPaymentRequest(requestId: string, status: Exclude<ManualPaymentStatus, "pending">, adminNote = "") {
+  await diasApi(`/api/admin/payment-requests/${encodeURIComponent(requestId)}/review`, { method: "POST", body: jsonBody({ status, adminNote }) });
 }
-
-
-export async function moderateMarketplaceListing(
-  listingId: string,
-  status: 'approved' | 'rejected',
-) {
-  const firestore = requireDb();
-  await updateDoc(doc(firestore, 'listings', listingId), {
-    status,
-    reviewedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-}
-
-/** Store a seller's verification submission for administrator review. */
-export async function submitSellerVerification(
-  userId: string,
-  details: {
-    fullName: string;
-    phone: string;
-    address: string;
-    profileImage?: string;
-    idType: string;
-    idNumber: string;
-  },
-) {
-  const firestore = requireDb();
-  await setDoc(doc(firestore, 'seller_verification_submissions', userId), {
-    uid: userId,
-    ...details,
-    status: 'pending_review',
-    submittedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+export async function moderateMarketplaceListing(listingId: string, status: "approved" | "rejected") {
+  await diasApi(`/api/admin/listings/${encodeURIComponent(listingId)}/review`, { method: "POST", body: jsonBody({ status }) });
 }
 
 export interface SellerVerificationSubmission {
@@ -447,45 +252,43 @@ export interface SellerVerificationSubmission {
   phone: string;
   address: string;
   profileImage?: string;
+  documentKey?: string;
   idType: string;
   idNumber: string;
-  status: 'pending_review' | 'approved' | 'rejected';
+  profession?: string;
+  status: "pending_review" | "approved" | "rejected";
   submittedAt: string;
 }
-
-export function subscribePendingSellerVerifications(
-  onChange: (items: SellerVerificationSubmission[]) => void,
-  onError: (error: Error) => void,
-): Unsubscribe {
-  const firestore = requireDb();
-  return onSnapshot(
-    query(collection(firestore, 'seller_verification_submissions'), where('status', '==', 'pending_review')),
-    (snapshot) => onChange(snapshot.docs.map((item) => ({
-      ...item.data(),
-      id: item.id,
-      submittedAt: item.data().submittedAt?.toDate?.().toISOString?.() || '',
-    } as SellerVerificationSubmission)).sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))),
-    onError,
-  );
+export async function submitSellerVerification(userId: string, details: {
+  fullName: string; phone: string; address: string; profileImage?: string;
+  idType: string; idNumber: string; country?: string; countryCode?: string;
+  profession?: string; bio?: string; documentKey?: string;
+}) {
+  if (!details.documentKey) throw new Error("Upload your identity document before submitting verification.");
+  await diasApi("/api/seller/verification", {
+    method: "POST",
+    body: jsonBody({
+      legalName: details.fullName, phone: details.phone, address: details.address,
+      countryCode: details.countryCode || details.country || "NG", profession: details.profession || "",
+      bio: details.bio || "", idType: details.idType, idNumber: details.idNumber,
+      documentKey: details.documentKey,
+    }),
+  });
 }
-
-export async function reviewSellerVerification(
-  submission: SellerVerificationSubmission,
-  decision: 'approved' | 'rejected',
-) {
-  const firestore = requireDb();
-  const batch = writeBatch(firestore);
-  batch.update(doc(firestore, 'seller_verification_submissions', submission.id), {
-    status: decision,
-    reviewedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+export function subscribePendingSellerVerifications(onChange: (items: SellerVerificationSubmission[]) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(async () => {
+    const result = await diasApi<{ submissions: any[] }>("/api/admin/seller-verifications?status=pending_review");
+    return result.submissions.map(row => ({
+      id: row.id, uid: row.user_id, fullName: row.legal_name, phone: row.phone, address: row.address,
+      idType: row.id_type, idNumber: row.id_number, profession: row.profession,
+      documentKey: row.document_r2_key, status: row.status, submittedAt: row.created_at,
+    }));
+  }, onChange, onError, 10000);
+}
+export async function reviewSellerVerification(submission: SellerVerificationSubmission, decision: "approved" | "rejected") {
+  await diasApi(`/api/admin/seller-verifications/${encodeURIComponent(submission.id)}`, {
+    method: "PATCH", body: jsonBody({ status: decision }),
   });
-  batch.update(doc(firestore, 'users', submission.uid), {
-    sellerVerificationStatus: decision,
-    ...(decision === 'approved' ? { role: 'seller', profileCompleted: true } : {}),
-    updatedAt: serverTimestamp(),
-  });
-  await batch.commit();
 }
 
 export interface PublicPaymentDetails {
@@ -494,159 +297,39 @@ export interface PublicPaymentDetails {
   accountNumber: string;
   instructions?: string;
 }
-
 export async function getPublicPaymentDetails(): Promise<PublicPaymentDetails | null> {
-  const firestore = requireDb();
-  const snapshot = await getDoc(doc(firestore, 'settings', 'public_payment_details'));
-  if (!snapshot.exists()) return null;
-  const data = snapshot.data();
-  return {
-    bankName: String(data.bankName || ''),
-    accountName: String(data.accountName || ''),
-    accountNumber: String(data.accountNumber || ''),
-    instructions: data.instructions ? String(data.instructions) : undefined,
-  };
+  const result = await diasApi<{ details: PublicPaymentDetails | null }>("/api/payment-details");
+  return result.details;
 }
 
-
-/** Atomically spend one seller boost credit and promote the seller's own listing. */
-export async function activatePromotionWithSellerCredit(
-  listingId: string,
-  userId: string,
-  pkg: PromotionPackage,
-) {
-  const firestore = requireDb();
-  const listingRef = doc(firestore, 'listings', listingId);
-  const subscriptionRef = doc(firestore, 'seller_subscriptions', userId);
-
-  await runTransaction(firestore, async (transaction) => {
-    const [listingSnapshot, subscriptionSnapshot] = await Promise.all([
-      transaction.get(listingRef),
-      transaction.get(subscriptionRef),
-    ]);
-    if (!listingSnapshot.exists() || listingSnapshot.data().ownerUid !== userId) {
-      throw new Error('You can only promote a listing that belongs to your account.');
-    }
-    if (!subscriptionSnapshot.exists() || Number(subscriptionSnapshot.data().boostsRemaining || 0) < 1) {
-      throw new Error('You do not have any promotion credits remaining.');
-    }
-    if (listingSnapshot.data().isPromoted === true) {
-      throw new Error('This listing is already promoted.');
-    }
-
-    const now = new Date();
-    const expiresAt = new Date(now.getTime() + pkg.durationDays * 86400000);
-    transaction.update(subscriptionRef, {
-      boostsRemaining: Number(subscriptionSnapshot.data().boostsRemaining) - 1,
-      updatedAt: serverTimestamp(),
-    });
-    transaction.update(listingRef, {
-      isPromoted: true,
-      isPaidPromotion: false,
-      promoType: pkg.title,
-      promotion: {
-        type: pkg.type,
-        packageTitle: pkg.title,
-        activatedAt: now.toISOString(),
-        expiresAt: expiresAt.toISOString(),
-        isExpired: false,
-      },
-      updatedAt: serverTimestamp(),
-    });
+export async function activatePromotionWithSellerCredit(listingId: string, _userId: string, pkg: PromotionPackage) {
+  await diasApi(`/api/listings/${encodeURIComponent(listingId)}/promote-credit`, {
+    method: "POST", body: jsonBody({ durationDays: pkg.durationDays, packageName: pkg.title }),
   });
 }
 
-export async function activatePromotionAfterPayment(
-  request: ManualPaymentRequest,
-  pkg: PromotionPackage,
-) {
-  if (!request.listingId) throw new Error('The payment request is missing its listing ID.');
-  const firestore = requireDb();
-  const activatedAt = new Date();
-  const expiresAt = new Date(activatedAt.getTime() + pkg.durationDays * 86400000);
-  await updateDoc(doc(firestore, 'listings', request.listingId), {
-    isPromoted: true,
-    isPaidPromotion: true,
-    promoType: pkg.title,
-    promotion: {
-      type: pkg.type,
-      packageTitle: pkg.title,
-      activatedAt: activatedAt.toISOString(),
-      expiresAt: expiresAt.toISOString(),
-      isExpired: false,
-    },
-    updatedAt: serverTimestamp(),
-  });
+export function subscribeSellerSubscription(userId: string, onChange: (subscription: Record<string, any> | null) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(async () => {
+    const result = await diasApi<{ subscription: any }>("/api/seller/subscription");
+    const row = result.subscription;
+    if (!row || row.plan_id === "free") return null;
+    return {
+      planId: row.plan_id, tier: row.plan_id, name: row.plan_name,
+      billingInterval: row.billing_interval, pricePaid: Number(row.price_paid_minor || 0) / 100,
+      currency: row.currency || "NGN", listingLimit: Number(row.listing_limit || 5),
+      boostsRemaining: Number(row.boosts_remaining || 0), renewalDate: row.expires_at || "",
+      status: row.status,
+    } as SellerSubscription;
+  }, onChange, onError, 15000);
 }
 
-export async function activateSellerPlanAfterPayment(
-  request: ManualPaymentRequest,
-  plan: SellerPlanConfig,
-  interval: 'monthly' | 'annual',
-) {
-  const firestore = requireDb();
-  const durationDays = interval === 'monthly' ? 30 : 365;
-  const renewalDate = new Date(Date.now() + durationDays * 86400000).toISOString();
-  await setDoc(doc(firestore, 'seller_subscriptions', request.userId), {
-    userId: request.userId,
-    planId: plan.id,
-    tier: plan.tier,
-    name: plan.name,
-    billingInterval: interval,
-    pricePaid: request.amount,
-    currency: 'NGN',
-    listingLimit: plan.listingLimit,
-    boostsRemaining: plan.monthlyBoosts,
-    renewalDate,
-    status: 'active',
-    updatedAt: serverTimestamp(),
-  });
-}
-
-export async function recordConfirmedPaymentTransaction(request: ManualPaymentRequest) {
-  const firestore = requireDb();
-  await setDoc(doc(firestore, 'transactions', request.id), {
-    userId: request.userId,
-    sellerId: request.userId,
-    amount: request.amount,
-    currency: 'NGN',
-    type: request.purpose === 'listing_promotion' ? 'promotion' : 'subscription',
-    description: request.packageName,
-    status: 'successful',
-    timestamp: serverTimestamp(),
-    invoiceNumber: request.reference,
-    paymentRequestId: request.id,
-  });
-}
-
-
-export function subscribeSellerSubscription(
-  userId: string,
-  onChange: (subscription: Record<string, any> | null) => void,
-  onError: (error: Error) => void,
-): Unsubscribe {
-  const firestore = requireDb();
-  return onSnapshot(doc(firestore, 'seller_subscriptions', userId), (snapshot) => {
-    onChange(snapshot.exists() ? snapshot.data() : null);
-  }, onError);
-}
-
-
-export function subscribePlatformTransactions(
-  onChange: (items: import('../types').MonetizationTransaction[]) => void,
-  onError: (error: Error) => void,
-): Unsubscribe {
-  const firestore = requireDb();
-  return onSnapshot(collection(firestore, 'transactions'), (snapshot) => {
-    const items = snapshot.docs.map((item) => {
-      const data = item.data();
-      const timestamp = data.timestamp?.toDate?.().toISOString?.() || data.timestamp || '';
-      return {
-        ...data,
-        id: item.id,
-        timestamp: typeof timestamp === 'string' ? timestamp : '',
-      } as import('../types').MonetizationTransaction;
-    });
-    onChange(items.sort((a, b) => b.timestamp.localeCompare(a.timestamp)));
-  }, onError);
+export function subscribePlatformTransactions(onChange: (items: MonetizationTransaction[]) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(async () => {
+    const result = await diasApi<{ transactions: any[] }>("/api/admin/transactions");
+    return result.transactions.map(row => ({
+      id: row.id, sellerId: row.user_id, amount: Number(row.amount_minor || 0) / 100,
+      currency: row.currency === "NGN" ? "₦" : row.currency, type: row.purpose === "listing_promotion" ? "promotion" : "subscription",
+      description: row.description, status: "successful", timestamp: row.confirmed_at, invoiceNumber: row.payment_request_id,
+    } as MonetizationTransaction));
+  }, onChange, onError, 15000);
 }
