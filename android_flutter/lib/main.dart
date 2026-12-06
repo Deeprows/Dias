@@ -10,6 +10,7 @@ import 'auth_screens.dart';
 import 'home_widgets.dart';
 import 'i18n.dart';
 import 'image_upload.dart';
+import 'dias_api.dart';
 import 'profile_widgets.dart';
 
 const Color kBrandOrange = Color(0xFFFF6600);
@@ -20,6 +21,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Portrait-only keeps the layout stable (no re-flow / shifting on rotate).
+  await initializeDiasFirebase().catchError((_) {});
+  ImageUploader.authTokenProvider = DiasApi.sessionToken;
+
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
@@ -158,8 +162,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   String _selectedCategory = 'All';
   RangeValues _priceRange = const RangeValues(0, 70000000);
   bool _showPriceFilter = false;
-  final Set<String> _savedProductIds = {'1', '3'};
-  bool _isAdmin = true;
+  final Set<String> _savedProductIds = {};
+  bool _isAdmin = false;
 
   // Authentication State
   bool _isLoggedIn = false;
@@ -177,9 +181,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   int _skillsCurrentPage = 1;
 
   // Seller Subscription Plan state
-  String _currentPlanName = 'Starter Seller';
-  int _listingLimit = 20;
-  int _boostsRemaining = 2;
+  String _currentPlanName = 'Free Basic Seller';
+  int _listingLimit = 5;
+  int _boostsRemaining = 0;
 
   // Language, toasts, notifications & profile state
   String _lang = 'en';
@@ -189,34 +193,16 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   String _sortBy = 'recommended';
   Map<String, dynamic>? _pushToast;
   Timer? _toastTimer;
-  Timer? _autoToastTimer;
 
-  final List<AppNotification> _notifications = [
-    AppNotification(
-      id: 'notif-1',
-      title: 'Diaspora Hub Escrow Secured',
-      message: 'Your payment for Mercedes-Benz G-Class is held in escrow until physical hub inspection.',
-      time: '2 hours ago',
-      type: 'order',
-      productId: '1',
-    ),
-    AppNotification(
-      id: 'notif-2',
-      title: 'Seller ID Verified',
-      message: 'Ikeja Certified Wheels has successfully passed NIN and physical storefront verification.',
-      time: '1 day ago',
-      type: 'verification',
-      read: true,
-    ),
-  ];
+  final List<AppNotification> _notifications = [];
 
   Map<String, String> _profile = {
-    'name': 'Diaspora Trader',
-    'phone': '+234 803 456 7890',
-    'idType': 'National Identity Card (NIN)',
-    'idNumber': 'NIN-89482910248',
-    'address': '14 Admiralty Way, Lekki Phase 1, Lagos (Hidden to public)',
-    'gps': '6.4474° N, 3.4723° E (Hub Verified)',
+    'name': '',
+    'phone': '',
+    'idType': '',
+    'idNumber': '',
+    'address': '',
+    'gps': '',
   };
 
   String _tr(String key) => AppStrings.of(_lang, key);
@@ -227,28 +213,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   void initState() {
     super.initState();
     _loadPrefs();
-    // Live price-drop push toast shortly after launch (as in the web build)
-    _autoToastTimer = Timer(const Duration(seconds: 5), () {
-      if (!mounted) return;
-      _showToast(
-        title: '📉 Price Drop Alert!',
-        body: 'Mercedes-Benz G-Class price dropped by ₦2,000,000 in your Saved Ads!',
-        isPriceDrop: true,
-        productId: '1',
-      );
-      _addNotification(
-        title: 'Price Drop Alert',
-        message: 'Mercedes-Benz G-Class price dropped by ₦2,000,000 in your Saved Ads!',
-        type: 'price',
-        productId: '1',
-      );
-    });
+    _restoreDiasSession();
   }
 
   @override
   void dispose() {
     _toastTimer?.cancel();
-    _autoToastTimer?.cancel();
     super.dispose();
   }
 
@@ -471,365 +441,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     {'id': 'agriculture', 'name': 'Food & Agriculture', 'icon': Icons.shopping_basket, 'color': Colors.lightGreen},
   ];
 
-  final List<Map<String, dynamic>> _products = [
-    {
-      'id': '1',
-      'title': 'Mercedes-Benz G-Class 2014 Gray (Inspection Verified)',
-      'price': '₦ 60,000,000',
-      'priceValue': 60000000,
-      'negotiable': true,
-      'marketPrice': '₦ 75.69 M ~ 85.6 M',
-      'condition': 'Foreign Used',
-      'location': 'Lagos Mainland Hub 🇳🇬',
-      'category': 'vehicles',
-      'sellerTenure': '5+ YEARS ON DIASPORA MALL',
-      'seller': 'Solam Energy & Auto',
-      'phone': '+234 802 334 5590',
-      'whatsapp': '2348023345590',
-      'badge': 'crown',
-      'isPromoted': true,
-      'promoType': 'Homepage Showcase',
-      'status': 'approved',
-      'isInspected': true,
-      'imageUrl': 'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-      'images': [
-        'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-        'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800',
-        'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=800',
-        'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?w=800',
-      ],
-      'description': 'Verified Mercedes-Benz G-Class 2014 in pristine condition. Custom cleared in Lagos Mainland Hub with complete paperwork.',
-      'specs': {
-        'Make': 'Mercedes-Benz',
-        'Model': 'G-Class',
-        'Year': '2014',
-        'Transmission': 'Automatic',
-        'Color': 'Matte Gray',
-      },
-    },
-    {
-      'id': '2',
-      'title': 'Peugeot 508 2016 Silver (Hub Tested)',
-      'price': '₦ 6,500,000',
-      'priceValue': 6500000,
-      'negotiable': true,
-      'marketPrice': '₦ 6.8 M ~ 7.4 M',
-      'condition': 'Local Used',
-      'location': 'Abuja Hub 🇳🇬',
-      'category': 'vehicles',
-      'sellerTenure': '3+ YEARS ON DIASPORA MALL',
-      'seller': 'Master G Autos',
-      'phone': '+234 813 892 4011',
-      'whatsapp': '2348138924011',
-      'badge': 'diamond',
-      'isPromoted': true,
-      'promoType': 'Top Placement',
-      'status': 'approved',
-      'isInspected': true,
-      'imageUrl': 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800',
-      'images': [
-        'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800',
-        'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-        'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=800',
-      ],
-      'description': 'Direct first-body Peugeot 508 2016 sedan. AC chilling, accident-free, tested engine and transmission.',
-      'specs': {
-        'Make': 'Peugeot',
-        'Model': '508',
-        'Year': '2016',
-        'Transmission': 'Automatic',
-        'Color': 'Silver',
-      },
-    },
-    {
-      'id': '3',
-      'title': 'iPhone 15 Pro Max 256GB Natural Titanium (Apple Warranty)',
-      'price': '₦ 1,850,000',
-      'priceValue': 1850000,
-      'negotiable': false,
-      'condition': 'Brand New',
-      'location': 'Lagos, Computer Village 🇳🇬',
-      'category': 'phones',
-      'sellerTenure': '4+ YEARS ON DIASPORA MALL',
-      'seller': 'Apex Gadgets Global',
-      'phone': '+234 809 111 2234',
-      'whatsapp': '2348091112234',
-      'badge': 'crown',
-      'isPromoted': true,
-      'promoType': 'Featured',
-      'status': 'approved',
-      'isInspected': true,
-      'imageUrl': 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800',
-      'images': [
-        'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800',
-        'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800',
-        'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?w=800',
-        'https://images.unsplash.com/photo-1580910051074-3eb694886505?w=800',
-      ],
-      'description': 'Factory unlocked Apple iPhone 15 Pro Max 256GB. Sealed box with 1-year official Apple warranty.',
-      'specs': {
-        'Storage': '256GB',
-        'RAM': '8GB',
-        'Battery Health': '100%',
-        'Color': 'Natural Titanium',
-      },
-    },
-    {
-      'id': '4',
-      'title': 'Hand-Woven Royal Kente Ceremonial Agbada & Stole',
-      'price': '₦ 280,000',
-      'priceValue': 280000,
-      'negotiable': true,
-      'condition': 'Brand New',
-      'location': 'Accra & Lagos Hubs 🇬🇭🇳🇬',
-      'category': 'fashion',
-      'sellerTenure': '6+ YEARS ON DIASPORA MALL',
-      'seller': 'Bonwire Master Weavers',
-      'phone': '+233 24 555 9182',
-      'whatsapp': '233245559182',
-      'badge': 'verified',
-      'isPromoted': false,
-      'status': 'approved',
-      'isInspected': true,
-      'imageUrl': 'https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=800',
-      'images': [
-        'https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=800',
-        'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800',
-        'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-      ],
-      'description': 'Authentic traditional West African handloom ceremonial attire. Ships worldwide with escrow protection.',
-      'specs': {
-        'Fabric': '100% Cotton & Silk Thread',
-        'Origin': 'Bonwire, Ashanti',
-        'Size': 'Custom tailored on order',
-      },
-    },
-    {
-      'id': '5',
-      'title': 'Toyota Land Cruiser Prado 2008 Black V6 4WD',
-      'price': '₦ 8,925,000',
-      'priceValue': 8925000,
-      'originalPrice': '₦ 12,000,000',
-      'discount': '-29%',
-      'negotiable': true,
-      'condition': 'Local Used',
-      'location': 'Lagos, Amuwo Odofin 🇳🇬',
-      'category': 'vehicles',
-      'sellerTenure': '5+ YEARS ON DIASPORA MALL',
-      'seller': 'Amuwo Direct Motors',
-      'phone': '+234 805 210 9942',
-      'whatsapp': '2348052109942',
-      'badge': 'crown',
-      'isPromoted': false,
-      'status': 'approved',
-      'isInspected': true,
-      'imageUrl': 'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=800',
-      'images': [
-        'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=800',
-        'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-        'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800',
-      ],
-      'description': 'Strong 4WD Toyota Prado 2008. Sound V6 engine, leather interior, inspected at physical hub.',
-      'specs': {
-        'Make': 'Toyota',
-        'Model': 'Land Cruiser Prado',
-        'Year': '2008',
-        'Color': 'Black',
-      },
-    },
-    {
-      'id': '6',
-      'title': 'Hyundai Sonata 2021 Black Leather Edition',
-      'price': '₦ 16,800,000',
-      'priceValue': 16800000,
-      'negotiable': true,
-      'condition': 'Foreign Used',
-      'location': 'Lagos, Lekki Hub 🇳🇬',
-      'category': 'vehicles',
-      'sellerTenure': '5+ YEARS ON DIASPORA MALL',
-      'seller': 'Lekki Auto Vault',
-      'phone': '+234 809 111 2234',
-      'whatsapp': '2348091112234',
-      'badge': 'verified',
-      'isPromoted': true,
-      'promoType': 'Trending Special',
-      'status': 'approved',
-      'isInspected': true,
-      'imageUrl': 'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?w=800',
-      'images': [
-        'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?w=800',
-        'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800',
-        'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-      ],
-      'description': 'Clean Hyundai Sonata 2021 with panoramic sunroof, reverse camera, and certified engine diagnostics.',
-      'specs': {
-        'Make': 'Hyundai',
-        'Model': 'Sonata',
-        'Year': '2021',
-        'Color': 'Black',
-      },
-    },
-  ];
+  final List<Map<String, dynamic>> _products = [];
 
-  final List<Map<String, dynamic>> _skills = [
-    {
-      'id': 'skill-01',
-      'name': 'Master Tailor Ibrahim',
-      'profession': 'Traditional & Haute Couture Tailor',
-      'category': 'fashion',
-      'experience': '15 Years Experience',
-      'rating': 4.95,
-      'jobs': 184,
-      'skillBadge': 'Top Rated Tailor',
-      'skillLevel': 'Master Bespoke Artisan (Level 5)',
-      'location': 'Lagos Mainland 🇳🇬',
-      'bio': 'Specialist in Senegalese caftans, bespoke Agbada, Senator wears, and diaspora custom measurement fittings.',
-      'phone': '+234 803 555 1290',
-      'whatsapp': '2348035551290',
-      'linkedin': 'https://linkedin.com/in/master-tailor-ibrahim',
-      'avatar': 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
-      'portfolio': [
-        'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=600',
-        'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600',
-      ],
-      'isVerified': true,
-    },
-    {
-      'id': 'skill-02',
-      'name': 'Engr. Chidi Okafor',
-      'profession': 'Master Automobile & Diagnostics Specialist',
-      'category': 'vehicles',
-      'experience': '12 Years Experience',
-      'rating': 4.92,
-      'jobs': 240,
-      'skillBadge': 'Verified Auto Tech',
-      'skillLevel': 'Master Diagnostic Tech (Level 5)',
-      'location': 'Ikeja Hub, Lagos 🇳🇬',
-      'bio': 'Certified Mercedes-Benz, BMW, and Toyota computerized engine diagnostics & gearbox rebuilding.',
-      'phone': '+234 802 918 3340',
-      'whatsapp': '2348029183340',
-      'linkedin': 'https://linkedin.com/in/engr-chidi-okafor',
-      'avatar': 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150',
-      'portfolio': [
-        'https://images.unsplash.com/photo-1486006920555-c77dce18193b?w=600',
-        'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=600',
-      ],
-      'isVerified': true,
-    },
-    {
-      'id': 'skill-03',
-      'name': 'Amina & Sarah Interiors',
-      'profession': 'Interior Designer & Custom Furniture Maker',
-      'category': 'home',
-      'experience': '8 Years Experience',
-      'rating': 4.88,
-      'jobs': 95,
-      'skillBadge': 'Top Rated Interior Decorator',
-      'skillLevel': 'Master Interior Artisan (Level 5)',
-      'location': 'Nairobi & Mombasa 🇰🇪',
-      'bio': 'Transforming diaspora homes and apartments with custom velvet sofas, mahogany dining sets, and modern African aesthetics.',
-      'phone': '+254 712 345 678',
-      'whatsapp': '254712345678',
-      'linkedin': 'https://linkedin.com/in/amina-sarah-interiors',
-      'avatar': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-      'portfolio': [
-        'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600',
-        'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=600',
-      ],
-      'isVerified': true,
-    },
-    {
-      'id': 'skill-04',
-      'name': 'Kofi Mensah Software Pro',
-      'profession': 'Full-Stack Software Engineer & App Developer',
-      'category': 'electronics',
-      'experience': '9 Years Experience',
-      'rating': 4.96,
-      'jobs': 112,
-      'skillBadge': 'Top Rated Tech Pro',
-      'skillLevel': 'Lead Software Architect (Level 5)',
-      'location': 'Accra Hub 🇬🇭',
-      'bio': 'Building robust mobile apps, fintech platforms, and e-commerce stores for diaspora businesses expanding into Africa.',
-      'phone': '+233 24 111 2233',
-      'whatsapp': '233241112233',
-      'linkedin': 'https://linkedin.com/in/kofi-mensah-tech',
-      'avatar': 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=150',
-      'portfolio': [
-        'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=600',
-        'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600',
-      ],
-      'isVerified': true,
-    },
-    {
-      'id': 'skill-05',
-      'name': 'Dr. Folashade Adeleke',
-      'profession': 'Legal & Immigration Consultant',
-      'category': 'services',
-      'experience': '14 Years Experience',
-      'rating': 4.98,
-      'jobs': 160,
-      'skillBadge': 'Top Rated Consultant',
-      'skillLevel': 'Senior Legal & Trade Consultant (Level 5)',
-      'location': 'London Hub 🇬🇧',
-      'bio': 'Assisting diaspora families with UK visa applications, property acquisition back home, and business incorporation.',
-      'phone': '+44 20 7946 0912',
-      'whatsapp': '442079460912',
-      'linkedin': 'https://linkedin.com/in/folashade-adeleke-legal',
-      'avatar': 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
-      'portfolio': [
-        'https://images.unsplash.com/photo-1450133064473-71024230f91b?w=600',
-      ],
-      'isVerified': true,
-    },
-    {
-      'id': 'skill-06',
-      'name': 'Tunde Bakare Motors & Spares',
-      'profession': 'Heavy Duty Truck & Transmission Specialist',
-      'category': 'vehicles',
-      'experience': '11 Years Experience',
-      'rating': 4.9,
-      'jobs': 88,
-      'skillBadge': 'Verified Auto Tech',
-      'skillLevel': 'Master Diagnostic Tech (Level 5)',
-      'location': 'Apapa Port, Lagos 🇳🇬',
-      'bio': 'Direct importation and installation of Mack & Mercedes Actros transmission gearboxes and diesel engines.',
-      'phone': '+234 803 992 1100',
-      'whatsapp': '2348039921100',
-      'linkedin': 'https://linkedin.com/in/tunde-bakare-motors',
-      'avatar': 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
-      'portfolio': [
-        'https://images.unsplash.com/photo-1486006920555-c77dce18193b?w=600',
-      ],
-      'isVerified': true,
-    },
-  ];
+  final List<Map<String, dynamic>> _skills = [];
 
-  final List<Map<String, dynamic>> _chatThreads = [
-    {
-      'id': 'thread-1',
-      'seller': 'Solam Energy & Auto',
-      'itemTitle': 'Mercedes-Benz G-Class 2014',
-      'lastMessage': 'Yes, you can inspect it tomorrow at Lagos Mainland Hub at 10 AM.',
-      'time': '10:45 AM',
-      'unread': 1,
-      'messages': [
-        {'from': 'me', 'text': 'Hello, is this car still available for Hub inspection?'},
-        {'from': 'seller', 'text': 'Yes, you can inspect it tomorrow at Lagos Mainland Hub at 10 AM.'},
-      ],
-    },
-    {
-      'id': 'thread-2',
-      'seller': 'Apex Gadgets Global',
-      'itemTitle': 'iPhone 15 Pro Max 256GB',
-      'lastMessage': 'Payment is held safely in Hub Escrow until you inspect the box seal.',
-      'time': 'Yesterday',
-      'unread': 0,
-      'messages': [
-        {'from': 'me', 'text': 'Is this brand new sealed with official warranty?'},
-        {'from': 'seller', 'text': 'Payment is held safely in Hub Escrow until you inspect the box seal.'},
-      ],
-    },
-  ];
+  final List<Map<String, dynamic>> _chatThreads = [];
 
   List<Map<String, dynamic>> get _filteredProducts {
     final list = _products.where((item) {
