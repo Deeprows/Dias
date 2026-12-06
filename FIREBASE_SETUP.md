@@ -40,6 +40,7 @@ The marketplace uses these collections:
 - `seller_subscriptions/{uid}` — active seller plan; administrators manage plan fields, while a seller may only decrement one existing boost credit during an atomic promotion.
 - `ad_campaigns/{campaignId}` — sponsored campaigns.
 - `seller_verification_submissions/{uid}` — seller identity/contact details awaiting administrator review.
+- `conversations/{conversationId}` and `conversations/{conversationId}/messages/{messageId}` — private buyer/seller chats, latest-message previews and unread counts. Only the two conversation participants can read the thread.
 - `settings/public_payment_details` — public bank-transfer instructions (never store secret credentials here).
 
 A newly submitted listing is saved with `status: pending`. Only an administrator can approve it. Public users can read approved listings; sellers can read their own listings and pending review status.
@@ -73,7 +74,7 @@ To configure the public bank instructions, create `settings/public_payment_detai
 - Publish Firestore and Storage rules.
 - Create the first admin profile as described above.
 - Configure the business bank account and customer support contact.
-- Test registration, email verification, Google sign-in, listing creation, moderation, payment claims and admin approval using separate buyer and admin accounts.
+- Test registration, email verification, Google sign-in, listing creation, moderation, payment claims, admin approval and buyer/seller messaging using separate buyer, seller and admin accounts.
 - Enable Firebase App Check and set budget alerts.
 - Configure Firestore indexes only if the console requests them.
 - Do not announce paid plans until the bank transfer review flow and activation process have been tested end-to-end.
