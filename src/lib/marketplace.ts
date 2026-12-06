@@ -1,4 +1,4 @@
-import type { Product, PromotionPackage, SellerPlanConfig, MonetizationTransaction, SellerSubscription, CartItem } from "../types";
+import type { Product, PromotionPackage, SellerPlanConfig, MonetizationTransaction, SellerSubscription, CartItem, AdBannerCampaign } from "../types";
 import { diasApi, subscribeByPolling, jsonBody } from "./api";
 
 type Unsubscribe = () => void;
