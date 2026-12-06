@@ -56,8 +56,7 @@ typedef DiasporaAuthCallback = void Function(DiasporaAuthResult result);
 
 /// Opens the sign in / register dialog.
 ///
-/// [onPickIdDocument] can return the chosen file name (wire it to
-/// image_picker / file_picker). When it is null a demo attachment is used.
+/// [onPickIdDocument] returns a local file path selected by the platform file picker.
 Future<void> showDiasporaAuthDialog(
   BuildContext context, {
   bool initialRegister = false,
@@ -156,7 +155,6 @@ class _AuthFlowState extends State<_AuthFlow> {
   final _pBio = TextEditingController();
   final _pPhone = TextEditingController();
   final _pAddress = TextEditingController();
-  final _pPhoto = TextEditingController();
   final _pIdNumber = TextEditingController();
   String _profession = _professions.first.value;
   String _country = 'NG';
@@ -534,6 +532,7 @@ class _AuthFlowState extends State<_AuthFlow> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_errors['auth'] != null) _errorText(_errors['auth']!),
         _GoogleButton(onTap: _busy ? null : _continueWithGoogle),
         const SizedBox(height: 20),
         Row(
