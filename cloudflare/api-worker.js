@@ -659,6 +659,26 @@ async function marketplaceRoutes(request, env, url) {
     return response(request,env,{ok:true});
   }
 
+  if(path==="/api/favorites" && request.method==="GET"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const rows=await env.DB.prepare("SELECT listing_id FROM favorites WHERE user_id=? ORDER BY created_at DESC").bind(auth.user.id).all();
+    return response(request,env,{listingIds:rows.results.map(row=>row.listing_id)});
+  }
+  if(path==="/api/favorites" && request.method==="POST"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const body=await parseJson(request), listingId=String(body.listingId||"");
+    const listing=await env.DB.prepare("SELECT id,status FROM listings WHERE id=?").bind(listingId).first();
+    if(!listing||listing.status!=="approved")return fail("This listing is not available to save.",404);
+    await env.DB.prepare("INSERT OR IGNORE INTO favorites (user_id,listing_id) VALUES (?,?)").bind(auth.user.id,listingId).run();
+    return response(request,env,{ok:true});
+  }
+  const favoriteMatch=path.match(/^\/api\/favorites\/([a-f0-9-]+)$/i);
+  if(favoriteMatch && request.method==="DELETE"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    await env.DB.prepare("DELETE FROM favorites WHERE user_id=? AND listing_id=?").bind(auth.user.id,favoriteMatch[1]).run();
+    return response(request,env,{ok:true});
+  }
+
   return null;
 }
 
