@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
@@ -45,7 +44,6 @@ class ImageUploader {
   }
 
   static bool get isConfigured => endpoint.startsWith('https://');
-  static bool get isPreviewMode => !isConfigured && !kReleaseMode;
 
   static Future<String> upload(
     XFile file, {
@@ -53,11 +51,7 @@ class ImageUploader {
     void Function(double progress)? onProgress,
   }) async {
     if (!isConfigured) {
-      if (isPreviewMode) {
-        onProgress?.call(1);
-        return file.path;
-      }
-      throw ImageUploadException('Photo upload is not available right now.');
+      throw ImageUploadException('Cloudflare photo uploads are not configured. Connect the Dias API before posting.');
     }
 
     final length = await file.length();
