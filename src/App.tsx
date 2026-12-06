@@ -35,7 +35,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { subscribeToDiasAccount, updateDiasAccountProfile, verifyDiasEmail, type DiasporaAccountProfile } from './lib/auth';
 import { uploadDiasFile } from './lib/api';
-import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
+import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -134,6 +134,7 @@ export default function App() {
   // User saved ads & products list
   const [products, setProducts] = useState<Product[]>([]);
   const [savedProductIds, setSavedProductIds] = useState<string[]>([]);
+  const [priceAlertListingIds, setPriceAlertListingIds] = useState<string[]>([]);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
 
@@ -191,6 +192,16 @@ export default function App() {
     }
     return subscribeDiasNotifications(setNotifications, (error) => {
       console.error('Dias notifications could not be loaded:', error);
+    });
+  }, [accountProfile?.uid]);
+
+  useEffect(() => {
+    if (!accountProfile?.uid) {
+      setPriceAlertListingIds([]);
+      return;
+    }
+    return subscribePriceAlertIds(accountProfile.uid, setPriceAlertListingIds, (error) => {
+      console.error('Price alerts could not be loaded:', error);
     });
   }, [accountProfile?.uid]);
 
@@ -602,6 +613,28 @@ export default function App() {
     });
   }, [products, searchQuery, selectedCategoryId, minPrice, maxPrice]);
 
+  const handleTogglePriceAlert = async (listingId: string) => {
+    if (!accountProfile?.uid) {
+      setIsAuthOpen(true);
+      return;
+    }
+    const enabled = !priceAlertListingIds.includes(listingId);
+    try {
+      await setListingPriceAlert(listingId, enabled);
+      setPriceAlertListingIds(previous => enabled ? [...previous, listingId] : previous.filter(id => id !== listingId));
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Price alert could not be updated.');
+    }
+  };
+
+  const handleReportListing = async (listingId: string, reason: string, details: string) => {
+    if (!accountProfile?.uid) {
+      setIsAuthOpen(true);
+      throw new Error('Sign in to report a listing.');
+    }
+    await reportMarketplaceListing(listingId, reason, details);
+  };
+
   const handleAddToCart = async (listingId: string) => {
     if (!accountProfile?.uid) {
       setIsAuthOpen(true);
@@ -1012,6 +1045,9 @@ export default function App() {
             }
             onStartConversation={handleStartConversation}
             onAddToCart={handleAddToCart}
+            isPriceAlertActive={priceAlertListingIds.includes(selectedProduct.id)}
+            onTogglePriceAlert={handleTogglePriceAlert}
+            onReportListing={handleReportListing}
             t={t}
             currentLanguage={currentLanguage}
           />
