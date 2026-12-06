@@ -294,25 +294,18 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
       </div>
 
       <div className="max-w-lg mx-auto">
-        {/* ESCROW / TRUST STATUS BANNER */}
-        <div className="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between text-xs border-b border-slate-800">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-full bg-[#FF6600]/20 text-[#FF6600] flex items-center justify-center shrink-0 border border-[#FF6600]/30">
-              <ShieldCheck className="w-3.5 h-3.5" />
-            </div>
-            <div>
-              <p className="font-bold">Diaspora Hub Escrow Protection</p>
-              <p className="text-[10px] text-slate-400">Funds remain locked until physical Hub inspection confirmed.</p>
-            </div>
-          </div>
-          <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
-            100% Secured
-          </span>
+        <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2.5 text-xs">
+          <span className="font-semibold text-slate-600">Dias Marketplace listing</span>
+          {product.seller.isSellerVerified
+            ? <span className="flex items-center gap-1 font-bold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" /> Seller verified</span>
+            : <span className="text-slate-500">Seller verification not confirmed</span>}
         </div>
 
         {/* Immersive Masonry Grid Layout for Product Photos */}
         <div className="relative w-full bg-slate-950 select-none">
-          {images.length === 1 ? (
+          {images.length === 0 ? (
+            <div className="flex h-64 w-full items-center justify-center bg-slate-100 text-sm font-semibold text-slate-500">No listing photos available</div>
+          ) : images.length === 1 ? (
             <div 
               className="relative w-full aspect-4/3 bg-black overflow-hidden cursor-zoom-in group"
               onClick={() => {
