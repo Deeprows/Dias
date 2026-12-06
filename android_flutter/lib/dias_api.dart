@@ -216,6 +216,10 @@ class DiasApi {
 
   static Future<Map<String, dynamic>> fetchNotifications() => _jsonRequest('/api/notifications');
 
+  static Future<void> markNotificationRead(String id) async {
+    await _jsonRequest('/api/notifications/$id/read', method: 'POST');
+  }
+
   static Future<void> markAllNotificationsRead() async {
     await _jsonRequest('/api/notifications/read-all', method: 'POST');
   }
