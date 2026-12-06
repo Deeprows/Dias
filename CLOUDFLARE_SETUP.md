@@ -12,7 +12,7 @@ Dias uses Cloudflare for its marketplace backend. Firebase is used only for Goog
 - Cloudflare Durable Objects / Queues: later real-time chat fanout and asynchronous notifications.
 - Firebase Authentication: Google sign-in only. The Worker verifies Firebase ID tokens and then creates the Dias account/session in D1.
 
-The Worker API now includes Cloudflare account/session authentication, Firebase Google-token verification, listing feeds and creation/moderation, R2 public/private uploads, seller verification, manual payments, subscriptions, boost redemption, buyer/seller conversations, favourites, cart/order requests, reviews, listing reports, price alerts and in-app notifications. Some UI surfaces and the native Android client are still being migrated and require end-to-end testing.
+The Worker API now includes Cloudflare account/session authentication, Firebase Google-token verification, listing feeds and creation/moderation, R2 public/private uploads, seller verification, manual payments, subscriptions, boost redemption, buyer/seller conversations, favourites, cart/order requests, reviews, listing reports, price alerts, persistent seller-plan and promotion settings, ad campaign management, and in-app notifications. Some UI surfaces and the native Android client still require end-to-end testing.
 
 ## 1. Create Cloudflare resources
 
@@ -33,7 +33,7 @@ Keep the public and private R2 buckets separate:
 
 ## 2. Apply the D1 schema
 
-The initial SQL migration is `cloudflare/migrations/0001_initial.sql`.
+The D1 schema is managed by the numbered SQL migrations in `cloudflare/migrations/` (currently `0001_initial.sql` and `0002_ad_campaigns.sql`). The second migration adds persistent ad campaign records.
 
 ```bash
 cd cloudflare
