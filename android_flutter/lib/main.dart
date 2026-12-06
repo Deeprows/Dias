@@ -250,6 +250,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       });
       await _loadMarketplace();
       await _loadSavedListings();
+      await _loadSellerSubscription();
     } on DiasApiException catch (error) {
       if (error.statusCode != 401 && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
@@ -321,6 +322,20 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Marketplace listings could not be loaded.')));
     }
+  }
+
+  Future<void> _loadSellerSubscription() async {
+    if (!_isLoggedIn) return;
+    try {
+      final result = await DiasApi.fetchSubscription();
+      final row = Map<String, dynamic>.from(result['subscription'] as Map? ?? {});
+      if (!mounted) return;
+      setState(() {
+        _currentPlanName = (row['plan_name'] ?? 'Free Basic Seller').toString();
+        _listingLimit = (row['listing_limit'] as num?)?.toInt() ?? 5;
+        _boostsRemaining = (row['boosts_remaining'] as num?)?.toInt() ?? 0;
+      });
+    } catch (_) {}
   }
 
   Future<void> _loadSavedListings() async {
@@ -450,26 +465,30 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   Future<void> _refreshListings() => _loadMarketplace();
 
-  void _boostListing(Map<String, dynamic> item) {
+  Future<void> _boostListing(Map<String, dynamic> item) async {
+    if (!_isLoggedIn) {
+      _showAuthModal();
+      return;
+    }
     if (_boostsRemaining <= 0) {
       _showInfo('No boost credits left', 'Upgrade your seller plan to get more free monthly boosts.');
       return;
     }
-    setState(() {
-      item['isPromoted'] = true;
-      item['promoType'] = 'Boosted Listing';
-      _boostsRemaining -= 1;
-    });
-    _addNotification(
-      title: '🚀 Listing Promotion Live!',
-      message: '"${item['title']}" is now boosted on the Front Page Showcase.',
-      type: 'promo',
-      productId: item['id'] as String?,
-    );
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('🚀 Listing boosted to the Front Page!')),
-    );
+    try {
+      await DiasApi.redeemPromotionCredit(item['id'].toString());
+      await _loadMarketplace();
+      await _loadSellerSubscription();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your listing promotion has been activated.')),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error is DiasApiException ? error.message : 'Your listing could not be promoted.')),
+      );
+    }
   }
+
 
   List<Map<String, dynamic>> _applySort(List<Map<String, dynamic>> list) {
     final result = List<Map<String, dynamic>>.from(list);
