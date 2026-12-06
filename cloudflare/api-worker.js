@@ -463,6 +463,82 @@ async function listingsRoute(request, env, url) {
 async function marketplaceRoutes(request, env, url) {
   const path = url.pathname;
 
+  if(path==="/api/marketplace/config" && request.method==="GET"){
+    const rows=await env.DB.prepare("SELECT key,value_json FROM settings WHERE key IN ('seller_plans','promotion_packages')").all();
+    const saved=Object.fromEntries(rows.results.map(row=>[row.key,JSON.parse(row.value_json)]));
+    const user=await currentUser(request,env);
+    const campaigns=user?.role==="admin"
+      ? await env.DB.prepare("SELECT * FROM ad_campaigns ORDER BY created_at DESC LIMIT 100").all()
+      : await env.DB.prepare("SELECT * FROM ad_campaigns WHERE status='active' AND start_date<=? AND end_date>=? ORDER BY created_at DESC LIMIT 50").bind(new Date().toISOString().slice(0,10),new Date().toISOString().slice(0,10)).all();
+    return response(request,env,{
+      sellerPlans:saved.seller_plans||null,
+      promotionPackages:saved.promotion_packages||null,
+      adCampaigns:campaigns.results.map(row=>({
+        id:row.id,title:row.title,advertiserName:row.advertiser_name,imageUrl:row.image_url,targetUrl:row.target_url,
+        placement:row.placement,startDate:row.start_date,endDate:row.end_date,status:row.status,
+        impressions:Number(row.impressions||0),clicks:Number(row.clicks||0)
+      }))
+    });
+  }
+
+  if(path==="/api/admin/marketplace/config" && request.method==="PUT"){
+    const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
+    const body=await parseJson(request), statements=[];
+    if("sellerPlans" in body){
+      if(!Array.isArray(body.sellerPlans)||body.sellerPlans.length>20)return fail("Invalid seller plan configuration.");
+      for(const plan of body.sellerPlans){
+        if(!plan.id||!plan.name||!Number.isFinite(Number(plan.priceMonthly))||Number(plan.priceMonthly)<0||!Number.isInteger(Number(plan.listingLimit))||Number(plan.listingLimit)<1||!Number.isInteger(Number(plan.monthlyBoosts))||Number(plan.monthlyBoosts)<0||!Array.isArray(plan.features))return fail("A seller plan contains invalid values.");
+      }
+      statements.push(env.DB.prepare("INSERT INTO settings (key,value_json,updated_by,updated_at) VALUES ('seller_plans',?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
+        .bind(JSON.stringify(body.sellerPlans),admin.user.id,nowIso()));
+    }
+    if("promotionPackages" in body){
+      if(!Array.isArray(body.promotionPackages)||body.promotionPackages.length>30)return fail("Invalid promotion package configuration.");
+      for(const pkg of body.promotionPackages){
+        if(!pkg.id||!pkg.title||!Number.isFinite(Number(pkg.price))||Number(pkg.price)<0||!Number.isInteger(Number(pkg.durationDays))||Number(pkg.durationDays)<1||!Array.isArray(pkg.features))return fail("A promotion package contains invalid values.");
+      }
+      statements.push(env.DB.prepare("INSERT INTO settings (key,value_json,updated_by,updated_at) VALUES ('promotion_packages',?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
+        .bind(JSON.stringify(body.promotionPackages),admin.user.id,nowIso()));
+    }
+    if(!statements.length)return fail("No marketplace settings were provided.");
+    await env.DB.batch(statements);
+    await audit(env,admin.user.id,"marketplace.config.updated","settings","marketplace",{
+      sellerPlans:"sellerPlans" in body,promotionPackages:"promotionPackages" in body
+    });
+    return response(request,env,{ok:true});
+  }
+
+  if(path==="/api/admin/ad-campaigns" && request.method==="PUT"){
+    const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
+    const body=await parseJson(request), campaigns=body.campaigns;
+    if(!Array.isArray(campaigns)||campaigns.length>100)return fail("Provide up to 100 ad campaigns.");
+    const allowedPlacements=["homepage_banner","category_banner","search_sponsor","detail_sponsor"];
+    const allowedStatuses=["active","paused","scheduled","ended"];
+    const statements=[];
+    for(const campaign of campaigns){
+      const id=String(campaign.id||"").slice(0,80),title=String(campaign.title||"").trim(),advertiser=String(campaign.advertiserName||"").trim();
+      const imageUrl=String(campaign.imageUrl||""),targetUrl=String(campaign.targetUrl||"");
+      const placement=String(campaign.placement||"homepage_banner"),status=String(campaign.status||"paused");
+      const startDate=String(campaign.startDate||""),endDate=String(campaign.endDate||"");
+      if(!id||!title||title.length>160||!advertiser||advertiser.length>160||!allowedPlacements.includes(placement)||!allowedStatuses.includes(status)||!/^\d{4}-\d{2}-\d{2}$/.test(startDate)||!/^\d{4}-\d{2}-\d{2}$/.test(endDate)||endDate<startDate)return fail("An ad campaign contains invalid details.");
+      for(const candidate of [imageUrl,targetUrl])if(candidate){try{if(new URL(candidate).protocol!=="https:")return fail("Ad campaign links must use HTTPS.");}catch{return fail("Enter valid HTTPS links for ad campaign media and destination.");}}
+      statements.push(env.DB.prepare("INSERT INTO ad_campaigns (id,title,advertiser_name,image_url,target_url,placement,start_date,end_date,status,created_by) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,advertiser_name=excluded.advertiser_name,image_url=excluded.image_url,target_url=excluded.target_url,placement=excluded.placement,start_date=excluded.start_date,end_date=excluded.end_date,status=excluded.status,updated_at=?")
+        .bind(id,title,advertiser,imageUrl,targetUrl,placement,startDate,endDate,status,admin.user.id,nowIso()));
+    }
+    if(statements.length)await env.DB.batch(statements);
+    await audit(env,admin.user.id,"ad_campaigns.saved","ad_campaigns","all",{count:campaigns.length});
+    return response(request,env,{ok:true});
+  }
+
+  const adEvent=path.match(/^\/api\/ad-campaigns\/([A-Za-z0-9_-]+)\/(impression|click)$/);
+  if(adEvent && request.method==="POST"){
+    const column=adEvent[2]==="click"?"clicks":"impressions";
+    const result=await env.DB.prepare(`UPDATE ad_campaigns SET ${column}=${column}+1,updated_at=? WHERE id=? AND status='active' AND start_date<=? AND end_date>=?`)
+      .bind(nowIso(),adEvent[1],new Date().toISOString().slice(0,10),new Date().toISOString().slice(0,10)).run();
+    if(!(result.meta?.changes>0))return fail("This campaign is not currently active.",404);
+    return response(request,env,{ok:true});
+  }
+
   if (path === "/api/profile" && request.method === "GET") {
     const auth = await requireUser(request,env); if(auth.error)return auth.error;
     return response(request,env,{user:publicUser(auth.user)});
