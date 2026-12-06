@@ -106,7 +106,16 @@ service cloud.firestore {
         && request.resource.data.uid == userId
         && request.resource.data.status == 'pending_review';
       allow read: if (signedIn() && request.auth.uid == userId) || isAdmin();
-      allow update, delete: if isAdmin();
+      // A seller may correct and resubmit a rejected verification; only admins can approve it.
+      allow update: if isAdmin() || (
+        signedIn()
+        && request.auth.uid == userId
+        && resource.data.uid == userId
+        && resource.data.status == 'rejected'
+        && request.resource.data.uid == userId
+        && request.resource.data.status == 'pending_review'
+      );
+      allow delete: if isAdmin();
     }
 
     match /{document=**} {
