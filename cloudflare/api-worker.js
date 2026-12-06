@@ -616,7 +616,11 @@ async function marketplaceRoutes(request, env, url) {
     if(!Number.isSafeInteger(amount)||amount<=0)return fail("Enter a valid payment amount.");
     if(!body.packageId||!body.packageName||!body.senderName||!body.transferDate||!body.bankReference)return fail("Complete the bank transfer details.");
     const receiptKey=body.receiptKey?String(body.receiptKey):null;
-    if(receiptKey && !receiptKey.startsWith(auth.user.id+"/receipt/"))return fail("The receipt does not belong to your account.",403);
+    if(receiptKey){
+      if(!receiptKey.startsWith(auth.user.id+"/receipt/"))return fail("The receipt does not belong to your account.",403);
+      const receipt=await env.PRIVATE_FILES.head(receiptKey);
+      if(!receipt || receipt.customMetadata?.ownerId!==auth.user.id || receipt.customMetadata?.purpose!=="receipt")return fail("The uploaded payment receipt could not be verified.",403);
+    }
     const id=uuid();
     await env.DB.prepare("INSERT INTO payment_requests (id,user_id,purpose,listing_id,amount_minor,currency,package_id,package_name,sender_name,transfer_date,bank_reference,receipt_r2_key,receipt_url) VALUES (?,?,?,?,?,'NGN',?,?,?,?,?,?,?)")
       .bind(id,auth.user.id,purpose,body.listingId||null,amount,String(body.packageId),String(body.packageName),String(body.senderName),String(body.transferDate),String(body.bankReference),receiptKey,null).run();
