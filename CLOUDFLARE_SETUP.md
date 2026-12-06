@@ -97,9 +97,21 @@ The browser uses secure HttpOnly cookie sessions with `credentials: include`. Th
 
 ## 7. Native Android
 
-The native Flutter app must use the same Worker API and D1 records as the website. Its Google sign-in flow must obtain a Firebase ID token and exchange it with `POST /api/auth/google`; it must never create a separate local-only account. Native sessions should be stored in Android secure storage, not ordinary preferences. Image uploads use the authenticated Worker endpoints.
+The native Flutter app is being moved to the same Worker API and D1 records as the website. The Android client now has a Cloudflare API client, stores its session token in Android secure storage, uses Firebase only to obtain a Google ID token, and exchanges that token with `POST /api/auth/google`. Listing feed, saved listings, R2 photo uploads, seller verification uploads, seller boost redemption and in-app notification reads are being connected to the same Worker.
 
-The existing native app still contains simulated sign-in and local demo marketplace data. Those flows must be migrated before the Android app is considered production-ready.
+Add these GitHub Actions repository secrets for Android builds:
+- `DIAS_API_URL`: Worker API origin, e.g. the exact Cloudflare API hostname without a trailing slash.
+- `FIREBASE_API_KEY`
+- `FIREBASE_APP_ID`
+- `FIREBASE_MESSAGING_SENDER_ID`
+- `FIREBASE_PROJECT_ID`
+- `FIREBASE_WEB_CLIENT_ID`: OAuth 2.0 Web client ID from the same Firebase/Google Cloud project.
+
+In Firebase Console, register the Android app using the Android package name in the repository, add the SHA-1 and SHA-256 signing certificate fingerprints used by your release build, and enable Google as the only sign-in provider. The Android build uses explicit Firebase options from the build secrets; do not add Firestore or Firebase Storage configuration.
+
+Android account registration and email/password login use Cloudflare. Google sign-in uses Firebase only for Google identity, then the Worker issues the Dias session. R2 uploads use that Cloudflare session. The Android seller-verification flow uploads profile photos to public R2 and ID documents to the private R2 bucket.
+
+The Android migration is still in progress. Do not treat orders, full inbox chat, push delivery, every seller/admin screen, or all marketplace actions as production-ready until those individual flows have been connected and tested.
 
 ## 8. Admin security
 
