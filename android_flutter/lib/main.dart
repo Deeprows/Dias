@@ -2170,6 +2170,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               item: item,
               isSaved: isSaved,
               onToggleSave: () => _toggleBookmark(item['id'] as String),
+              onMessageSeller: () => _startConversation(item),
             ),
           ),
         );
