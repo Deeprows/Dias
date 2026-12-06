@@ -4139,7 +4139,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
       return List<String>.from(raw);
     }
     final single = widget.item['imageUrl'] as String?;
-    return [single ?? 'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800'];
+    return single == null || single.isEmpty ? <String>[] : [single];
   }
 
   void _chatOnWhatsApp() {
@@ -4152,7 +4152,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
       return;
     }
 
-    final prefilledMessage = 'Hello $sellerName, I am interested in buying "$title" ($price) listed on Diaspora Mall.\n\nProduct Link: https://diasporamall.com/?product=${widget.item['id']}';
+    final prefilledMessage = 'Hello $sellerName, I am interested in buying "$title" ($price) listed on Diaspora Mall. Is it still available?';
 
     Clipboard.setData(ClipboardData(text: prefilledMessage));
 
@@ -4373,6 +4373,9 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   Widget _buildMasonryPhotoGrid() {
     final images = _images;
 
+    if (images.isEmpty) {
+      return Container(height: 220, color: Colors.grey.shade100, child: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.image_not_supported_outlined, size: 42, color: Colors.grey), SizedBox(height: 8), Text('No listing photos available', style: TextStyle(color: Colors.grey, fontSize: 12))])));
+    }
     if (images.length == 1) {
       return GestureDetector(
         onTap: () => _openTapToZoom(0),
@@ -4797,7 +4800,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                 const SizedBox(height: 16),
                 const Text('Description', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
-                Text(item['description'] as String? ?? 'Authentic item on Diaspora Mall.', style: const TextStyle(fontSize: 12, color: Colors.black87, height: 1.4)),
+                Text(item['description'] as String? ?? '', style: const TextStyle(fontSize: 12, color: Colors.black87, height: 1.4)),
 
                 if (item['specs'] != null) ...[
                   const SizedBox(height: 16),
