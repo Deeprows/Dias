@@ -234,6 +234,15 @@ async function authRoutes(request, env, url) {
     if (token) await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await sha256(token)).run();
     return response(request, env, { ok: true }, 200, { "Set-Cookie": clearCookie(), "x-dias-session": "" });
   }
+  if (path === "/api/auth/verify-email/resend" && request.method === "POST") {
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    if(auth.user.email_verified)return response(request,env,{ok:true,message:"Your email is already verified."});
+    if(!env.EMAIL||!env.MAIL_FROM||!env.APP_ORIGIN)return fail("Cloudflare Email Service is not configured.",503);
+    const token=await issueAuthToken(env,auth.user.id,"email_verify",24);
+    const link=`${env.APP_ORIGIN}/verify-email?token=${encodeURIComponent(token)}`;
+    await sendMail(env,auth.user.email,"Verify your Dias account",`Verify your email address: ${link}`,`<p><a href="${link}">Verify your email address</a></p><p>This link expires in 24 hours.</p>`);
+    return response(request,env,{ok:true,message:"Verification email sent. Check your inbox and spam folder."});
+  }
   if (path === "/api/auth/verify-email" && request.method === "POST") {
     const body = await parseJson(request);
     const tokenHash = await sha256(String(body.token || ""));
