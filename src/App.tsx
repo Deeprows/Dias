@@ -37,10 +37,8 @@ import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createM
 import { 
   SUPPORTED_COUNTRIES, 
   CATEGORIES, 
-  MOCK_PRODUCTS,
   DEFAULT_SELLER_PLANS,
   DEFAULT_PROMOTION_PACKAGES,
-  INITIAL_AD_CAMPAIGNS
 } from './data/mockData';
 import { 
   Product, 
@@ -116,8 +114,8 @@ export default function App() {
   const [startY, setStartY] = useState(0);
 
   // User saved ads & products list
-  const [products, setProducts] = useState<Product[]>(MOCK_PRODUCTS);
-  const [savedProductIds, setSavedProductIds] = useState<string[]>(['jiji-car-01']);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [savedProductIds, setSavedProductIds] = useState<string[]>([]);
 
   // Admin role & panel state
   const [accountProfile, setAccountProfile] = useState<DiasporaAccountProfile | null>(null);
@@ -217,27 +215,10 @@ export default function App() {
   const [isPushModalOpen, setIsPushModalOpen] = useState(false);
 
   // Notifications & Interacted Sellers Retention State
-  const [notifications, setNotifications] = useState<AppNotification[]>([
-    {
-      id: 'notif-1',
-      title: 'Diaspora Hub Escrow Secured',
-      message: 'Your payment for Mercedes-Benz G-Class is held in escrow until physical hub inspection.',
-      timestamp: '2 hours ago',
-      read: false,
-      type: 'order',
-    },
-    {
-      id: 'notif-2',
-      title: 'Seller ID Verified',
-      message: 'Ikeja Certified Wheels has successfully passed NIN and physical storefront verification.',
-      timestamp: '1 day ago',
-      read: true,
-      type: 'verification',
-    },
-  ]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [notifyInteractedSellers, setNotifyInteractedSellers] = useState(true);
-  const [interactedSellerIds, setInteractedSellerIds] = useState<string[]>(['seller-ikeja-01', 'seller-lekki-02']);
+  const [interactedSellerIds, setInteractedSellerIds] = useState<string[]>([]);
   const [shareProfileToast, setShareProfileToast] = useState<string | null>(null);
   const [legalModalType, setLegalModalType] = useState<'terms' | 'privacy' | null>(null);
   const [isAndroidModalOpen, setIsAndroidModalOpen] = useState(false);
@@ -263,13 +244,6 @@ export default function App() {
         // ignore
       }
     }
-    setPushNotification({
-      id: 'welcome-push-' + Date.now(),
-      title: '🔔 Push Notifications Enabled!',
-      body: 'You will now receive live push alerts for price drops, Escrow releases, and messages.',
-      type: 'message',
-      productId: 'jiji-car-01',
-    });
   };
 
   const handleDismissPush = () => {
@@ -277,31 +251,34 @@ export default function App() {
     setIsPushModalOpen(false);
   };
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setPushNotification({
-        id: 'notif-' + Date.now(),
-        title: '📉 Price Drop Alert!',
-        body: 'Mercedes-Benz G-Class price dropped by ₦2,000,000 in your Saved Ads!',
-        type: 'price_drop',
-        productId: 'jiji-car-01',
-      });
-    }, 5000);
-    return () => clearTimeout(timer);
-  }, []);
-
   // Profile Upgrade state
   const [profileData, setProfileData] = useState({
-    name: 'Diaspora Trader',
-    phone: '+234 803 456 7890',
-    isPhoneVerified: true,
-    idType: 'National Identity Card (NIN)',
-    idNumber: 'NIN-89482910248',
-    isIdVerified: true,
-    address: '14 Admiralty Way, Lekki Phase 1, Lagos (Hidden to public)',
-    profileImage: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-    gpsCoords: '6.4474° N, 3.4723° E (Hub Verified)',
+    name: '',
+    phone: '',
+    isPhoneVerified: false,
+    idType: '',
+    idNumber: '',
+    isIdVerified: false,
+    address: '',
+    profileImage: '',
+    gpsCoords: '',
   });
+
+  useEffect(() => {
+    if (!accountProfile) {
+      setProfileData({ name: '', phone: '', isPhoneVerified: false, idType: '', idNumber: '', isIdVerified: false, address: '', profileImage: '', gpsCoords: '' });
+      return;
+    }
+    setProfileData(previous => ({
+      ...previous,
+      name: accountProfile.displayName || '',
+      phone: accountProfile.phone || '',
+      address: accountProfile.address || '',
+      profileImage: accountProfile.photoURL || '',
+      isPhoneVerified: false,
+      isIdVerified: accountProfile.sellerVerificationStatus === 'approved',
+    }));
+  }, [accountProfile]);
   const viewedUser: PublicUser | null = useMemo(() => {
     if (!viewedUserId) return null;
     if (viewedUserId === CURRENT_USER_ID) {
@@ -340,7 +317,7 @@ export default function App() {
   // Monetization & Freemium Marketplace state
   const [sellerPlans, setSellerPlans] = useState<SellerPlanConfig[]>(DEFAULT_SELLER_PLANS);
   const [promotionPackages, setPromotionPackages] = useState<PromotionPackage[]>(DEFAULT_PROMOTION_PACKAGES);
-  const [adCampaigns, setAdCampaigns] = useState<AdBannerCampaign[]>(INITIAL_AD_CAMPAIGNS);
+  const [adCampaigns, setAdCampaigns] = useState<AdBannerCampaign[]>([]);
   const [transactions, setTransactions] = useState<MonetizationTransaction[]>([]);
   const [sellerSubscription, setSellerSubscription] = useState<SellerSubscription>({
     planId: 'plan-free',
