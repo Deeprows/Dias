@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'auth_screens.dart';
 import 'home_widgets.dart';
@@ -3929,9 +3930,13 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     final sellerName = widget.item['seller'] as String? ?? 'Seller';
     final title = widget.item['title'] as String;
     final price = widget.item['price'] as String;
-    final phone = (widget.item['phone'] as String? ?? '+2348023345590').replaceAll(RegExp(r'\D'), '');
+    final phone = (widget.item['phone'] as String? ?? '').replaceAll(RegExp(r'\D'), '');
+    if (phone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This seller has not provided a WhatsApp number. Use Message seller on Dias instead.')));
+      return;
+    }
 
-    final prefilledMessage = 'Hello $sellerName, I am interested in buying "$title" ($price) listed on Diaspora Mall.\n\nProduct Link: https://diasporamall.com/?product=${widget.item['id']}\n\nIs this available for Hub inspection?';
+    final prefilledMessage = 'Hello $sellerName, I am interested in buying "$title" ($price) listed on Diaspora Mall.\n\nProduct Link: https://diasporamall.com/?product=${widget.item['id']}';
 
     Clipboard.setData(ClipboardData(text: prefilledMessage));
 
@@ -3964,13 +3969,15 @@ class _ProductDetailViewState extends State<ProductDetailView> {
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(c);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Launching WhatsApp with $sellerName...')),
-              );
+              final uri = Uri.parse('https://wa.me/$phone?text=${Uri.encodeComponent(prefilledMessage)}');
+              final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+              if (!launched && mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('WhatsApp could not be opened on this device.')));
+              }
             },
-            child: const Text('Launch WhatsApp', style: TextStyle(color: Colors.white)),
+            child: const Text('Open WhatsApp', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -4517,11 +4524,11 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
-                        onPressed: () {
+                        onPressed: (item['phone'] as String? ?? '').isEmpty ? null : () {
                           setState(() => _showPhone = !_showPhone);
                         },
                         icon: const Icon(Icons.phone, size: 18),
-                        label: Text(_showPhone ? (item['phone'] as String? ?? '+234 802 334 5590') : 'Show Contact', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        label: Text(_showPhone ? ((item['phone'] as String? ?? '').isEmpty ? 'Contact unavailable' : item['phone'] as String) : 'Show Contact', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                       ),
                     ),
                   ],
@@ -4667,7 +4674,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                   setState(() => _showPhone = !_showPhone);
                 },
                 icon: const Icon(Icons.call, size: 16),
-                label: Text(_showPhone ? (item['phone'] as String? ?? 'Call') : 'Call Seller', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                label: Text(_showPhone ? ((item['phone'] as String? ?? '').isEmpty ? 'Contact unavailable' : item['phone'] as String) : 'Call Seller', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
               ),
             ),
             const SizedBox(width: 8),
