@@ -254,7 +254,7 @@ export async function activateSellerPlanAfterPayment(
 
 export async function recordConfirmedPaymentTransaction(request: ManualPaymentRequest) {
   const firestore = requireDb();
-  await addDoc(collection(firestore, 'transactions'), {
+  await setDoc(doc(firestore, 'transactions', request.id), {
     userId: request.userId,
     sellerId: request.userId,
     amount: request.amount,
@@ -266,4 +266,16 @@ export async function recordConfirmedPaymentTransaction(request: ManualPaymentRe
     invoiceNumber: request.reference,
     paymentRequestId: request.id,
   });
+}
+
+
+export function subscribeSellerSubscription(
+  userId: string,
+  onChange: (subscription: Record<string, any> | null) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  const firestore = requireDb();
+  return onSnapshot(doc(firestore, 'seller_subscriptions', userId), (snapshot) => {
+    onChange(snapshot.exists() ? snapshot.data() : null);
+  }, onError);
 }
