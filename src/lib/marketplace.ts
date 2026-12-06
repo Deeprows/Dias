@@ -6,6 +6,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -159,6 +160,90 @@ export function subscribePendingPaymentRequests(
 }
 
 /** Admin-only review; Firestore rules enforce the administrator role. */
+
+/** Atomically activates the paid service, records revenue and closes the request. */
+export async function approveManualPaymentRequest(
+  request: ManualPaymentRequest,
+  activation:
+    | { kind: 'promotion'; pkg: PromotionPackage }
+    | { kind: 'subscription'; plan: SellerPlanConfig; interval: 'monthly' | 'annual' },
+) {
+  const firestore = requireDb();
+  const requestRef = doc(firestore, 'payment_requests', request.id);
+  const transactionRef = doc(firestore, 'transactions', request.id);
+
+  await runTransaction(firestore, async (transaction) => {
+    const requestSnapshot = await transaction.get(requestRef);
+    if (!requestSnapshot.exists() || requestSnapshot.data().status !== 'pending') {
+      throw new Error('This payment request has already been reviewed.');
+    }
+
+    if (activation.kind === 'promotion') {
+      if (!request.listingId) throw new Error('The payment request is missing its listing ID.');
+      if (request.amount !== activation.pkg.price) throw new Error('The submitted amount does not match the current promotion price.');
+      const listingRef = doc(firestore, 'listings', request.listingId);
+      const listingSnapshot = await transaction.get(listingRef);
+      if (!listingSnapshot.exists() || listingSnapshot.data().ownerUid !== request.userId) {
+        throw new Error('The listing could not be verified as belonging to this seller.');
+      }
+      const activatedAt = new Date();
+      const expiresAt = new Date(activatedAt.getTime() + activation.pkg.durationDays * 86400000);
+      transaction.update(listingRef, {
+        isPromoted: true,
+        isPaidPromotion: true,
+        promoType: activation.pkg.title,
+        promotion: {
+          type: activation.pkg.type,
+          packageTitle: activation.pkg.title,
+          activatedAt: activatedAt.toISOString(),
+          expiresAt: expiresAt.toISOString(),
+          isExpired: false,
+        },
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const expectedAmount = activation.interval === 'monthly'
+        ? activation.plan.priceMonthly
+        : activation.plan.priceAnnual;
+      if (request.amount !== expectedAmount) throw new Error('The submitted amount does not match the current seller-plan price.');
+      const durationDays = activation.interval === 'monthly' ? 30 : 365;
+      const renewalDate = new Date(Date.now() + durationDays * 86400000).toISOString();
+      transaction.set(doc(firestore, 'seller_subscriptions', request.userId), {
+        userId: request.userId,
+        planId: activation.plan.id,
+        tier: activation.plan.tier,
+        name: activation.plan.name,
+        billingInterval: activation.interval,
+        pricePaid: request.amount,
+        currency: 'NGN',
+        listingLimit: activation.plan.listingLimit,
+        boostsRemaining: activation.plan.monthlyBoosts,
+        renewalDate,
+        status: 'active',
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    transaction.set(transactionRef, {
+      userId: request.userId,
+      sellerId: request.userId,
+      amount: request.amount,
+      currency: 'NGN',
+      type: request.purpose === 'listing_promotion' ? 'promotion' : 'subscription',
+      description: request.packageName,
+      status: 'successful',
+      timestamp: serverTimestamp(),
+      invoiceNumber: request.reference,
+      paymentRequestId: request.id,
+    });
+    transaction.update(requestRef, {
+      status: 'approved',
+      reviewedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  });
+}
+
 export async function reviewManualPaymentRequest(
   requestId: string,
   status: Exclude<ManualPaymentStatus, 'pending'>,
