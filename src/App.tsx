@@ -33,6 +33,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { isFirebaseConfigured } from './lib/firebase';
 import { subscribeToDiasAccount, type DiasporaAccountProfile } from './lib/auth';
+import { createMarketplaceListing, subscribeMarketplaceListings } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -113,6 +114,19 @@ export default function App() {
       console.error('Firebase session could not start:', error);
     }
   }, []);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured) return;
+    try {
+      return subscribeMarketplaceListings(accountProfile?.uid || null, (items) => {
+        setProducts(items);
+      }, (error) => {
+        console.error('Marketplace listings could not be loaded:', error);
+      });
+    } catch (error) {
+      console.error('Marketplace listing feed could not start:', error);
+    }
+  }, [accountProfile?.uid]);
 
 
   // Price Range Slider Filter state
@@ -477,33 +491,45 @@ export default function App() {
     );
   };
 
-  const handleAddProduct = (newProd: Partial<Product>) => {
+  const handleAddProduct = async (newProd: Partial<Product>) => {
+    if (!accountProfile) {
+      alert('Please sign in before posting an advert.');
+      setIsAuthOpen(true);
+      return;
+    }
+    if (!isFirebaseConfigured) {
+      alert('Dias is not connected to Firebase yet. Complete the Firebase setup before posting adverts.');
+      return;
+    }
     if (accountStatus !== 'approved') {
       alert('Your account is currently under review by admin moderation. Once approved, you can post products.');
       return;
     }
-    const createdProduct = newProd as Product;
-    setProducts((prev) => [createdProduct, ...prev]);
 
-    setPushNotification({
-      id: 'admin-notif-' + Date.now(),
-      title: '📋 New Ad Pending Review',
-      body: `"${newProd.title}" was submitted by ${newProd.seller?.storeName} and is awaiting admin approval.`,
-      type: 'message',
-      productId: newProd.id || '1',
-    });
+    try {
+      const createdProduct = {
+        ...newProd,
+        seller: {
+          ...newProd.seller!,
+          id: accountProfile.uid,
+          storeName: accountProfile.displayName || newProd.seller?.storeName || 'Dias Seller',
+        },
+        status: 'pending',
+        isPromoted: false,
+        isPaidPromotion: false,
+      } as Product;
+      const { id: _temporaryId, ...listingData } = createdProduct;
+      const listingId = await createMarketplaceListing(listingData, accountProfile.uid);
 
-    if (notifyInteractedSellers) {
-      const newNotif: AppNotification = {
-        id: 'notif-seller-' + Date.now(),
-        title: `🔔 Seller Alert: ${createdProduct.seller?.storeName || 'Favorite Seller'}`,
-        message: `A seller you previously interacted with just posted a new product: "${createdProduct.title}".`,
-        timestamp: 'Just now',
-        read: false,
-        type: 'promo',
-        actionUrl: createdProduct.id,
-      };
-      setNotifications(prev => [newNotif, ...prev]);
+      setPushNotification({
+        id: 'admin-notif-' + Date.now(),
+        title: '📋 New Ad Pending Review',
+        body: `"${createdProduct.title}" was submitted and is awaiting admin approval.`,
+        type: 'message',
+        productId: listingId,
+      });
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Your advert could not be submitted. Please try again.');
     }
   };
 
