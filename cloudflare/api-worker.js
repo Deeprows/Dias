@@ -803,6 +803,11 @@ async function marketplaceRoutes(request, env, url) {
     }
     return response(request,env,{subscription:row||{plan_id:"free",plan_name:"Free Basic Seller",listing_limit:5,status:"active",boosts_remaining:0}});
   }
+  if(path==="/api/seller/transactions" && request.method==="GET"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const rows=await env.DB.prepare("SELECT * FROM transactions WHERE user_id=? ORDER BY confirmed_at DESC LIMIT 200").bind(auth.user.id).all();
+    return response(request,env,{transactions:rows.results});
+  }
   if(path==="/api/admin/transactions" && request.method==="GET"){
     const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
     const rows=await env.DB.prepare("SELECT t.*,u.email FROM transactions t JOIN users u ON u.id=t.user_id ORDER BY t.confirmed_at DESC LIMIT 500").all();
