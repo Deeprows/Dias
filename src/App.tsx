@@ -1716,6 +1716,7 @@ export default function App() {
           onClose={() => setIsPlansModalOpen(false)}
           plans={sellerPlans}
           currentSubscription={sellerSubscription}
+          userId={accountProfile?.uid || null}
           onSelectPlan={handleUpgradeSubscription}
         />
 
