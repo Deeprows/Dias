@@ -31,7 +31,7 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [countryCode, setCountryCode] = useState('NG');
-  const [profession, setProfession] = useState('');
+  const [profession, setProfession] = useState('Tailor & Fashion Designer');
   const [portfolioBio, setPortfolioBio] = useState('');
   const [idType, setIdType] = useState('National Identification Number (NIN)');
   const [idNumber, setIdNumber] = useState('');
@@ -53,6 +53,10 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
     e.preventDefault();
     if (!agreedTerms || !agreedPrivacy || !agreedCommission) {
       alert('Please agree to the Terms of Use, Privacy Policy, and 5% Seller Commission policy.');
+      return;
+    }
+    if (!profileImage) {
+      setUploadError('Upload your profile photo before submitting.');
       return;
     }
     if (!documentKey) {
