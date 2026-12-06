@@ -776,7 +776,7 @@ class _AuthFlowState extends State<_AuthFlow> {
             children: [
               const Icon(Icons.shield_outlined, color: _orange, size: 30),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Google account: ${_email.text}. Upload your documents to apply for seller verification.',
                   style: TextStyle(color: Color(0xFF7C2D12), fontSize: 14, height: 1.4, fontWeight: FontWeight.w500),
