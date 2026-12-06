@@ -208,7 +208,7 @@ class _AuthFlowState extends State<_AuthFlow> {
     setState(() { _errors = {}; _busy = true; });
     try {
       final response = _register
-          ? await DiasApi.register(_name.text.trim(), email, _pass.text)
+          ? await DiasApi.register(_name.text.trim(), email, _pass.text, phone: _phone.text.trim())
           : await DiasApi.login(email, _pass.text);
       final user = Map<String, dynamic>.from(response['user'] as Map);
       if (!mounted) return;
