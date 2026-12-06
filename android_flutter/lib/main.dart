@@ -3885,6 +3885,30 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   void initState() {
     super.initState();
     _saved = widget.isSaved;
+    _loadPriceAlert();
+  }
+
+  Future<void> _loadPriceAlert() async {
+    try {
+      final ids = await DiasApi.fetchPriceAlertIds();
+      if (mounted) setState(() => _isPriceAlertActive = ids.contains((widget.item['id'] ?? '').toString()));
+    } catch (_) {}
+  }
+
+  Future<void> _togglePriceAlert() async {
+    final listingId = (widget.item['id'] ?? '').toString();
+    final enabled = !_isPriceAlertActive;
+    try {
+      await DiasApi.setPriceAlert(listingId, enabled);
+      if (mounted) setState(() => _isPriceAlertActive = enabled);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(enabled ? 'Price alert saved to your Dias account.' : 'Price alert removed.')),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error is DiasApiException ? error.message : 'Price alert could not be updated.')),
+      );
+    }
   }
 
   List<String> get _images {
@@ -4456,12 +4480,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                         side: BorderSide(color: _isPriceAlertActive ? Colors.amber : Colors.grey.shade400),
                         backgroundColor: _isPriceAlertActive ? Colors.amber.shade50 : Colors.transparent,
                       ),
-                      onPressed: () {
-                        setState(() => _isPriceAlertActive = !_isPriceAlertActive);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(_isPriceAlertActive ? '🔔 Price alert set for ${item['title']}!' : 'Price alert removed.')),
-                        );
-                      },
+                      onPressed: _togglePriceAlert,
                       icon: Icon(Icons.notifications_active, size: 14, color: _isPriceAlertActive ? Colors.amber.shade800 : Colors.grey),
                       label: Text(
                         _isPriceAlertActive ? 'Alert Active' : 'Set Price Alert',
