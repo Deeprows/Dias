@@ -208,6 +208,13 @@ class DiasApi {
   static Future<Map<String, dynamic>> fetchListings({bool mine = false}) =>
       _jsonRequest('/api/listings?limit=100${mine ? '&mine=1' : ''}');
 
+  static Future<Map<String, dynamic>> fetchMarketplaceConfig() => _jsonRequest('/api/marketplace/config');
+
+  static Future<Map<String, dynamic>> fetchPaymentDetails() => _jsonRequest('/api/payment-details');
+
+  static Future<Map<String, dynamic>> createPaymentRequest(Map<String, dynamic> values) =>
+      _jsonRequest('/api/payment-requests', method: 'POST', body: values);
+
   static Future<Map<String, dynamic>> fetchSubscription() => _jsonRequest('/api/seller/subscription');
 
   static Future<Map<String, dynamic>> fetchSellerAnalytics() => _jsonRequest('/api/seller/analytics');
