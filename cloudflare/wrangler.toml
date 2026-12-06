@@ -1,0 +1,11 @@
+name = "diaspora-image-upload"
+main = "upload-worker.js"
+compatibility_date = "2024-11-01"
+
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "diaspora-listing-images"
+
+[vars]
+# Public address of the R2 bucket (custom domain recommended)
+PUBLIC_BASE_URL = "https://images.example.com"
