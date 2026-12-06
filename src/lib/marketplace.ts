@@ -2,6 +2,7 @@ import {
   addDoc,
   collection,
   doc,
+  getDoc,
   onSnapshot,
   orderBy,
   query,
@@ -181,4 +182,24 @@ export async function moderateMarketplaceListing(
     reviewedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+}
+
+export interface PublicPaymentDetails {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  instructions?: string;
+}
+
+export async function getPublicPaymentDetails(): Promise<PublicPaymentDetails | null> {
+  const firestore = requireDb();
+  const snapshot = await getDoc(doc(firestore, 'settings', 'public_payment_details'));
+  if (!snapshot.exists()) return null;
+  const data = snapshot.data();
+  return {
+    bankName: String(data.bankName || ''),
+    accountName: String(data.accountName || ''),
+    accountNumber: String(data.accountNumber || ''),
+    instructions: data.instructions ? String(data.instructions) : undefined,
+  };
 }
