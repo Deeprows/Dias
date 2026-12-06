@@ -128,7 +128,10 @@ service cloud.firestore {
     }
 
     match /conversations/{conversationId} {
-      allow read: if signedIn() && request.auth.uid in resource.data.participantUids;
+      allow get: if signedIn()
+        && (!exists(/databases/$(database)/documents/conversations/$(conversationId))
+          || request.auth.uid in resource.data.participantUids);
+      allow list: if signedIn() && request.auth.uid in resource.data.participantUids;
 
       allow create: if signedIn()
         && request.resource.data.buyerUid == request.auth.uid
