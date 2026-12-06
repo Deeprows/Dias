@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -74,14 +73,6 @@ class DiasApi {
       throw DiasApiException(data['error'] is String ? data['error'] as String : 'Dias request failed (${response.statusCode}).', response.statusCode);
     }
     return data;
-  }
-
-  static Future<Map<String, dynamic>> request(String path, {String method = 'GET', Map<String, dynamic>? body}) async {
-    final response = await http
-        .Request(method, _uri(path))
-        .send()
-        .then(http.Response.fromStream);
-    return _decode(response);
   }
 
   static Future<Map<String, dynamic>> _jsonRequest(String path, {String method = 'GET', Map<String, dynamic>? body}) async {
