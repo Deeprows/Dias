@@ -1,12 +1,20 @@
 import React from 'react';
 import { Home, Bookmark, PlusCircle, MessageSquare, User } from 'lucide-react';
 
+type Tab = 'home' | 'saved' | 'sell' | 'messages' | 'profile';
+
 interface BottomNavProps {
-  activeTab: 'home' | 'saved' | 'sell' | 'messages' | 'profile';
-  onTabChange: (tab: 'home' | 'saved' | 'sell' | 'messages' | 'profile') => void;
+  activeTab: Tab;
+  onTabChange: (tab: Tab) => void;
   savedCount: number;
   unreadMessagesCount: number;
 }
+
+const Badge: React.FC<{ count: number }> = ({ count }) => (
+  <span className="absolute -top-1.5 -right-3 min-w-[20px] h-5 px-1 bg-[#FF6600] text-white text-[11px] font-bold rounded-full flex items-center justify-center border-2 border-white shadow-sm">
+    {count > 99 ? '99+' : count}
+  </span>
+);
 
 export const BottomNav: React.FC<BottomNavProps> = ({
   activeTab,
@@ -14,72 +22,66 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   savedCount,
   unreadMessagesCount,
 }) => {
+  const itemClass = (tab: Tab) =>
+    `flex flex-col items-center justify-center gap-1 h-full transition-colors cursor-pointer active:scale-95 ${
+      activeTab === tab ? 'text-[#FF6600]' : 'text-slate-400 hover:text-slate-700'
+    }`;
+
+  const labelClass = (tab: Tab) =>
+    `text-xs leading-none ${activeTab === tab ? 'font-bold' : 'font-semibold'}`;
+
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200/90 shadow-lg px-2 max-w-[430px] mx-auto">
-      <div className="grid grid-cols-5 items-center h-14">
+    <nav
+      className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] px-2 max-w-[430px] mx-auto"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+    >
+      <div className="grid grid-cols-5 items-center h-[68px]">
         {/* Home */}
-        <button
-          onClick={() => onTabChange('home')}
-          className={`flex flex-col items-center justify-center py-1 transition-colors cursor-pointer active:scale-95 ${
-            activeTab === 'home' ? 'text-[#FF6600]' : 'text-slate-400 hover:text-slate-700'
-          }`}
-        >
-          <Home className={`w-5 h-5 ${activeTab === 'home' ? 'stroke-[2.5]' : 'stroke-2'}`} />
-          <span className="text-[10px] font-semibold mt-0.5">Home</span>
+        <button onClick={() => onTabChange('home')} className={itemClass('home')}>
+          <Home className={`w-6 h-6 ${activeTab === 'home' ? 'stroke-[2.4]' : 'stroke-2'}`} />
+          <span className={labelClass('home')}>Home</span>
         </button>
 
         {/* Saved */}
-        <button
-          onClick={() => onTabChange('saved')}
-          className={`relative flex flex-col items-center justify-center py-1 transition-colors cursor-pointer active:scale-95 ${
-            activeTab === 'saved' ? 'text-[#FF6600]' : 'text-slate-400 hover:text-slate-700'
-          }`}
-        >
-          <Bookmark className={`w-5 h-5 ${activeTab === 'saved' ? 'fill-orange-600 stroke-[2.5]' : 'stroke-2'}`} />
-          {savedCount > 0 && (
-            <span className="absolute top-1 right-3 min-w-[16px] h-4 px-1 bg-[#FF6600] text-white text-[9px] font-bold rounded-full flex items-center justify-center shadow-xs">
-              {savedCount}
-            </span>
-          )}
-          <span className="text-[10px] font-semibold mt-0.5">Saved</span>
+        <button onClick={() => onTabChange('saved')} className={itemClass('saved')}>
+          <span className="relative">
+            <Bookmark
+              className={`w-6 h-6 ${activeTab === 'saved' ? 'fill-orange-500 stroke-[2.4]' : 'stroke-2'}`}
+            />
+            {savedCount > 0 && <Badge count={savedCount} />}
+          </span>
+          <span className={labelClass('saved')}>Saved</span>
         </button>
 
-        {/* Sell Button (Center Highlighted Floating Action) */}
+        {/* Sell (raised centre action) */}
         <button
           onClick={() => onTabChange('sell')}
-          className="flex flex-col items-center justify-center -mt-3.5 cursor-pointer group active:scale-95"
+          className="flex flex-col items-center justify-end h-full -mt-9 cursor-pointer group"
+          aria-label="Sell an item"
         >
-          <div className="w-12 h-12 rounded-full bg-[#FF6600] flex items-center justify-center text-white shadow-md shadow-orange-900/20 group-active:scale-90 transition-transform border-2 border-white">
-            <PlusCircle className="w-6 h-6 stroke-[2.5]" />
-          </div>
-          <span className="text-[10px] font-bold text-[#FF6600] mt-0.5">SELL</span>
+          <span className="flex items-center justify-center w-[72px] h-[72px] rounded-full bg-white shadow-[0_6px_18px_rgba(255,102,0,0.35)] group-active:scale-95 transition-transform">
+            <span className="flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-b from-[#FF7A1F] to-[#FF6600] text-white">
+              <PlusCircle className="w-9 h-9 stroke-[2]" />
+            </span>
+          </span>
+          <span className="text-xs font-extrabold text-[#FF6600] leading-none mt-1.5 mb-2">SELL</span>
         </button>
 
         {/* Messages */}
-        <button
-          onClick={() => onTabChange('messages')}
-          className={`relative flex flex-col items-center justify-center py-1 transition-colors cursor-pointer active:scale-95 ${
-            activeTab === 'messages' ? 'text-[#FF6600]' : 'text-slate-400 hover:text-slate-700'
-          }`}
-        >
-          <MessageSquare className={`w-5 h-5 ${activeTab === 'messages' ? 'stroke-[2.5]' : 'stroke-2'}`} />
-          {unreadMessagesCount > 0 && (
-            <span className="absolute top-1 right-3 min-w-[16px] h-4 px-1 bg-amber-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center shadow-xs">
-              {unreadMessagesCount}
-            </span>
-          )}
-          <span className="text-[10px] font-semibold mt-0.5">Messages</span>
+        <button onClick={() => onTabChange('messages')} className={itemClass('messages')}>
+          <span className="relative">
+            <MessageSquare
+              className={`w-6 h-6 ${activeTab === 'messages' ? 'stroke-[2.4]' : 'stroke-2'}`}
+            />
+            {unreadMessagesCount > 0 && <Badge count={unreadMessagesCount} />}
+          </span>
+          <span className={labelClass('messages')}>Messages</span>
         </button>
 
         {/* Profile */}
-        <button
-          onClick={() => onTabChange('profile')}
-          className={`flex flex-col items-center justify-center py-1 transition-colors cursor-pointer active:scale-95 ${
-            activeTab === 'profile' ? 'text-[#FF6600]' : 'text-slate-400 hover:text-slate-700'
-          }`}
-        >
-          <User className={`w-5 h-5 ${activeTab === 'profile' ? 'stroke-[2.5]' : 'stroke-2'}`} />
-          <span className="text-[10px] font-semibold mt-0.5">Profile</span>
+        <button onClick={() => onTabChange('profile')} className={itemClass('profile')}>
+          <User className={`w-6 h-6 ${activeTab === 'profile' ? 'stroke-[2.4]' : 'stroke-2'}`} />
+          <span className={labelClass('profile')}>Profile</span>
         </button>
       </div>
     </nav>
