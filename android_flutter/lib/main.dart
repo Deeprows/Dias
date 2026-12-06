@@ -2912,6 +2912,18 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   // Guided three-step seller listing flow based on the Diaspora Mall web prototype.
   void _showPostAdModal() {
+    if (!_isLoggedIn) {
+      _showAuthModal();
+      return;
+    }
+    if (_currentUser['isVerified'] != true) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Verify your email before posting a listing.')));
+      return;
+    }
+    if (_currentUser['role'] != 'seller' && _currentUser['role'] != 'admin') {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seller verification must be approved before you can post listings.')));
+      return;
+    }
     final titleCtrl = TextEditingController();
     final priceCtrl = TextEditingController();
     final descriptionCtrl = TextEditingController();
