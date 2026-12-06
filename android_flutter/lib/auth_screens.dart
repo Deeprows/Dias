@@ -1,6 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import 'dias_api.dart';
+import 'image_upload.dart';
 
 // Diaspora Mall - Sign In / Register flow.
 // Mirrors the webview: Sign in sheet -> Complete Your Verified Profile
@@ -21,6 +25,7 @@ class DiasporaAuthResult {
   const DiasporaAuthResult({
     required this.name,
     required this.email,
+    this.uid = '',
     this.phone = '',
     this.role = 'buyer',
     this.verified = true,
@@ -34,6 +39,7 @@ class DiasporaAuthResult {
 
   final String name;
   final String email;
+  final String uid;
   final String phone;
   final String role;
   final bool verified;
@@ -129,8 +135,6 @@ class _AuthFlow extends StatefulWidget {
 }
 
 class _AuthFlowState extends State<_AuthFlow> {
-  static const String _googleEmail = 'user.gmail@gmail.com';
-
   late bool _register = widget.initialRegister;
   _Stage _stage = _Stage.auth;
   bool _busy = false;
@@ -157,6 +161,10 @@ class _AuthFlowState extends State<_AuthFlow> {
   String _country = 'NG';
   String _idType = _idTypes.first;
   String? _docName;
+  String? _docPath;
+  String? _profilePhotoPath;
+  String? _profilePhotoUrl;
+  Map<String, dynamic>? _googleDiasUser;
   bool _agreeCommission = false;
   bool _agreePrivacy = false;
   bool _agreeTerms = false;
@@ -164,7 +172,7 @@ class _AuthFlowState extends State<_AuthFlow> {
   @override
   void dispose() {
     _scroll.dispose();
-    for (final c in [_name, _phone, _email, _pass, _pName, _pBio, _pPhone, _pAddress, _pPhoto, _pIdNumber]) {
+    for (final c in [_name, _phone, _email, _pass, _pName, _pBio, _pPhone, _pAddress, _pIdNumber]) {
       c.dispose();
     }
     super.dispose();
@@ -190,42 +198,67 @@ class _AuthFlowState extends State<_AuthFlow> {
     FocusScope.of(context).unfocus();
     final errs = <String, String>{};
     final email = _email.text.trim();
-    if (_register && _name.text.trim().length < 2) {
-      errs['name'] = 'Please enter your full name.';
-    }
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      errs['email'] = 'Enter a valid email address.';
-    }
-    if (_pass.text.length < 6) {
-      errs['pass'] = 'Password must be at least 6 characters.';
-    }
+    if (_register && _name.text.trim().length < 2) errs['name'] = 'Please enter your full name.';
+    if (!RegExp(r'^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$').hasMatch(email)) errs['email'] = 'Enter a valid email address.';
+    if (_pass.text.length < 10) errs['pass'] = 'Password must be at least 10 characters.';
     if (errs.isNotEmpty) {
       setState(() => _errors = errs);
       return;
     }
 
-    setState(() {
-      _errors = {};
-      _busy = true;
-    });
-    await Future<void>.delayed(const Duration(milliseconds: 700));
-    if (!mounted) return;
-
-    final name = _register ? _name.text.trim() : email.split('@').first;
-    widget.onAuthenticated(DiasporaAuthResult(
-      name: name.isNotEmpty ? name : 'Verified Member',
-      email: email,
-      phone: _register ? _phone.text.trim() : '',
-      role: _role,
-      verified: true,
-      isNewAccount: _register,
-    ));
-    Navigator.of(context).pop();
+    setState(() { _errors = {}; _busy = true; });
+    try {
+      final response = _register
+          ? await DiasApi.register(_name.text.trim(), email, _pass.text)
+          : await DiasApi.login(email, _pass.text);
+      final user = Map<String, dynamic>.from(response['user'] as Map);
+      if (!mounted) return;
+      widget.onAuthenticated(DiasporaAuthResult(
+        uid: (user['uid'] ?? user['id'] ?? '').toString(),
+        name: (user['displayName'] ?? email.split('@').first).toString(),
+        email: (user['email'] ?? email).toString(),
+        phone: (user['phone'] ?? '').toString(),
+        role: (user['role'] ?? 'buyer').toString(),
+        verified: user['emailVerified'] == true,
+        isNewAccount: _register,
+      ));
+      Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted) setState(() => _errors = {'auth': error is DiasApiException ? error.message : 'Unable to authenticate. Please try again.'});
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
-  void _continueWithGoogle() {
+  Future<void> _continueWithGoogle() async {
     FocusScope.of(context).unfocus();
-    _setStage(_Stage.profile);
+    setState(() { _busy = true; _errors = {}; });
+    try {
+      final response = await DiasApi.signInWithGoogle();
+      final user = Map<String, dynamic>.from(response['user'] as Map);
+      _googleDiasUser = user;
+      _email.text = (user['email'] ?? '').toString();
+      _pName.text = (user['displayName'] ?? '').toString();
+      _pPhone.text = (user['phone'] ?? '').toString();
+      if (!mounted) return;
+      if (user['sellerVerificationStatus'] == 'approved') {
+        widget.onAuthenticated(DiasporaAuthResult(
+          uid: (user['uid'] ?? user['id'] ?? '').toString(),
+          name: (user['displayName'] ?? '').toString(),
+          email: (user['email'] ?? '').toString(),
+          phone: (user['phone'] ?? '').toString(),
+          role: (user['role'] ?? 'seller').toString(),
+          verified: user['emailVerified'] == true,
+        ));
+        Navigator.of(context).pop();
+      } else {
+        _setStage(_Stage.profile);
+      }
+    } catch (error) {
+      if (mounted) setState(() => _errors = {'auth': error is DiasApiException ? error.message : 'Google sign-in failed. Please try again.'});
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _pickDocument() async {
