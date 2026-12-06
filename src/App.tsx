@@ -560,7 +560,7 @@ export default function App() {
   const handleActivatePromotion = (
     product: Product, 
     pkg: PromotionPackage, 
-    paymentMethod: 'subscription_credit' | 'card' | 'bank_transfer'
+    paymentMethod: 'subscription_credit' | 'bank_transfer'
   ) => {
     if (paymentMethod === 'subscription_credit') {
       setSellerSubscription(prev => ({
@@ -1707,6 +1707,7 @@ export default function App() {
           product={selectedProductToPromote}
           packages={promotionPackages}
           subscription={sellerSubscription}
+          userId={accountProfile?.uid || null}
           onActivatePromotion={handleActivatePromotion}
         />
 
