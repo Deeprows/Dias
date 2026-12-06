@@ -9,7 +9,7 @@ import {
   updateProfile,
   type User,
 } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured, firebaseSetupMessage } from './firebase';
 
 function requireFirebase() {
@@ -112,17 +112,39 @@ export function subscribeToDiasAccount(
   onChange: (user: User | null, profile: DiasporaAccountProfile | null) => void,
   onError?: (error: Error) => void,
 ) {
-  const { auth } = requireFirebase();
-  return onAuthStateChanged(auth, async (user) => {
+  const { auth, db } = requireFirebase();
+  let stopProfile: (() => void) | null = null;
+  const stopAuth = onAuthStateChanged(auth, async (user) => {
+    stopProfile?.();
+    stopProfile = null;
     if (!user) {
       onChange(null, null);
       return;
     }
     try {
-      const profile = await createOrLoadAccount(user);
-      onChange(user, profile);
+      await createOrLoadAccount(user);
+      stopProfile = onSnapshot(doc(db, 'users', user.uid), (snapshot) => {
+        if (!snapshot.exists()) {
+          onChange(user, null);
+          return;
+        }
+        const saved = snapshot.data();
+        onChange(user, {
+          uid: user.uid,
+          email: user.email || saved.email || '',
+          displayName: saved.displayName || user.displayName || '',
+          photoURL: saved.photoURL ?? user.photoURL,
+          role: saved.role === 'admin' || saved.role === 'seller' ? saved.role : 'buyer',
+          profileCompleted: saved.profileCompleted === true,
+          sellerVerificationStatus: saved.sellerVerificationStatus || 'not_submitted',
+        });
+      }, (error) => onError?.(error));
     } catch (error) {
       onError?.(error instanceof Error ? error : new Error('Unable to load your account.'));
     }
   }, (error) => onError?.(error));
+  return () => {
+    stopProfile?.();
+    stopAuth();
+  };
 }
