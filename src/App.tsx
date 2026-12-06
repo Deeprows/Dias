@@ -34,7 +34,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { subscribeToDiasAccount, updateDiasAccountProfile, verifyDiasEmail, type DiasporaAccountProfile } from './lib/auth';
 import { uploadDiasFile } from './lib/api';
-import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, updateMarketplaceListing, deleteMarketplaceListing, selectFreeSellerPlan, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
+import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, subscribeSellerAnalytics, updateMarketplaceListing, deleteMarketplaceListing, selectFreeSellerPlan, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -196,6 +196,22 @@ export default function App() {
 
   useEffect(() => {
     if (!accountProfile?.uid) {
+      setSellerAnalytics(null);
+      setIsAnalyticsLoading(false);
+      return;
+    }
+    setIsAnalyticsLoading(true);
+    return subscribeSellerAnalytics(accountProfile.uid, (data) => {
+      setSellerAnalytics(data);
+      setIsAnalyticsLoading(false);
+    }, (error) => {
+      console.error('Seller analytics could not be loaded:', error);
+      setIsAnalyticsLoading(false);
+    });
+  }, [accountProfile?.uid]);
+
+  useEffect(() => {
+    if (!accountProfile?.uid) {
       setPriceAlertListingIds([]);
       return;
     }
@@ -343,6 +359,8 @@ export default function App() {
   const [promotionPackages, setPromotionPackages] = useState<PromotionPackage[]>(DEFAULT_PROMOTION_PACKAGES);
   const [adCampaigns, setAdCampaigns] = useState<AdBannerCampaign[]>([]);
   const [transactions, setTransactions] = useState<MonetizationTransaction[]>([]);
+  const [sellerAnalytics, setSellerAnalytics] = useState<any | null>(null);
+  const [isAnalyticsLoading, setIsAnalyticsLoading] = useState(false);
   const [sellerSubscription, setSellerSubscription] = useState<SellerSubscription>({
     planId: 'plan-free',
     tier: 'free',
@@ -1263,7 +1281,7 @@ export default function App() {
                   </div>
                 )}
 
-                <MySalesAnalytics />
+                <MySalesAnalytics data={sellerAnalytics} loading={isAnalyticsLoading} />
 
                 {isAdmin && (
                   <div 
