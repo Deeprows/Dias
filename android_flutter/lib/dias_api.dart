@@ -170,6 +170,22 @@ class DiasApi {
     return _decode(await http.Response.fromStream(streamed));
   }
 
-  static Future<Map<String, dynamic>> fetchListings({String? mine}) =>
-      _jsonRequest('/api/listings?limit=100${mine == null ? '' : '&mine=1'}');
+  static Future<Map<String, dynamic>> fetchListings({bool mine = false}) =>
+      _jsonRequest('/api/listings?limit=100${mine ? '&mine=1' : ''}');
+
+  static Future<List<String>> fetchFavoriteIds() async {
+    final result = await _jsonRequest('/api/favorites');
+    return (result['listingIds'] as List? ?? []).map((value) => value.toString()).toList();
+  }
+
+  static Future<void> setFavorite(String listingId, bool saved) async {
+    if (saved) {
+      await _jsonRequest('/api/favorites', method: 'POST', body: {'listingId': listingId});
+    } else {
+      final request = http.Request('DELETE', _uri('/api/favorites/$listingId'));
+      request.headers.addAll(await _headers());
+      final streamed = await request.send().timeout(const Duration(seconds: 30));
+      await _decode(await http.Response.fromStream(streamed));
+    }
+  }
 }
