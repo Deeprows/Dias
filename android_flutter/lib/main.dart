@@ -3108,8 +3108,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           _profile['phone'] = result.phone;
           if (result.address != null) _profile['address'] = result.address!;
         });
-        _loadMarketplace();
-        _loadSavedListings();
+        unawaited(_restoreDiasSession());
         if (result.pendingReview) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
