@@ -22,6 +22,7 @@ import { PriceRangeFilter } from './components/PriceRangeFilter';
 import { PushPermissionModal } from './components/PushPermissionModal';
 import { MySalesAnalytics } from './components/MySalesAnalytics';
 import { NotificationsModal } from './components/NotificationsModal';
+import { CartDrawer } from './components/CartDrawer';
 import { SkillsPortfolioSection } from './components/SkillsPortfolioSection';
 import { LegalModal } from './components/LegalModal';
 import { Footer } from './components/Footer';
@@ -34,7 +35,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { subscribeToDiasAccount, updateDiasAccountProfile, verifyDiasEmail, type DiasporaAccountProfile } from './lib/auth';
 import { uploadDiasFile } from './lib/api';
-import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
+import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -44,6 +45,7 @@ import {
 } from './data/mockData';
 import { 
   Product, 
+  CartItem,
   CountryHub, 
   AppNotification,
   SellerSubscription,
@@ -132,6 +134,8 @@ export default function App() {
   // User saved ads & products list
   const [products, setProducts] = useState<Product[]>([]);
   const [savedProductIds, setSavedProductIds] = useState<string[]>([]);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [isCartOpen, setIsCartOpen] = useState(false);
 
   // Admin role & panel state
   const [accountProfile, setAccountProfile] = useState<DiasporaAccountProfile | null>(null);
@@ -189,6 +193,18 @@ export default function App() {
       console.error('Dias notifications could not be loaded:', error);
     });
   }, [accountProfile?.uid]);
+
+  useEffect(() => {
+    if (!accountProfile?.uid) {
+      setCartItems([]);
+      return;
+    }
+    return subscribeCart(accountProfile.uid, setCartItems, (error) => {
+      console.error('Dias cart could not be loaded:', error);
+    });
+  }, [accountProfile?.uid]);
+
+
 
   useEffect(() => {
     if (!isAdmin) {
@@ -586,6 +602,43 @@ export default function App() {
     });
   }, [products, searchQuery, selectedCategoryId, minPrice, maxPrice]);
 
+  const handleAddToCart = async (listingId: string) => {
+    if (!accountProfile?.uid) {
+      setIsAuthOpen(true);
+      return;
+    }
+    try {
+      await addListingToCart(listingId);
+      setIsCartOpen(true);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'This listing could not be added to your basket.');
+    }
+  };
+
+  const handleRemoveCartItem = async (listingId: string) => {
+    try {
+      await removeCartListing(listingId);
+      setCartItems(previous => previous.filter(item => item.product.id !== listingId));
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'This basket item could not be removed.');
+    }
+  };
+
+  const handleClearCart = async () => {
+    try {
+      await clearDiasCart();
+      setCartItems([]);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Your basket could not be cleared.');
+    }
+  };
+
+  const handleCreateOrder = async () => {
+    const result = await createDiasOrder();
+    setCartItems([]);
+    return result.orderIds.join(', ');
+  };
+
   const toggleBookmark = async (id: string) => {
     if (!accountProfile?.uid) {
       setIsAuthOpen(true);
@@ -958,6 +1011,7 @@ export default function App() {
               openProfile(isCurrentUserProduct(selectedProduct) ? CURRENT_USER_ID : seller.id, selectedProduct)
             }
             onStartConversation={handleStartConversation}
+            onAddToCart={handleAddToCart}
             t={t}
             currentLanguage={currentLanguage}
           />
@@ -1029,6 +1083,11 @@ export default function App() {
               onLanguageChange={setCurrentLanguage}
               searchPlaceholder={t.searchPlaceholder}
               unreadNotificationsCount={unreadNotificationsCount}
+              cartItemCount={cartItems.reduce((sum, item) => sum + item.quantity, 0)}
+              onOpenCart={() => {
+                if (!accountProfile?.uid) { setIsAuthOpen(true); return; }
+                setIsCartOpen(true);
+              }}
               onOpenNotifications={() => setIsNotificationsOpen(true)}
               onOpenAuth={() => setIsAuthOpen(true)}
             />
@@ -1879,6 +1938,18 @@ export default function App() {
           isOpen={isPushModalOpen}
           onAllow={handleAllowPush}
           onDismiss={handleDismissPush}
+        />
+
+        <CartDrawer
+          isOpen={isCartOpen}
+          onClose={() => setIsCartOpen(false)}
+          cartItems={cartItems}
+          onRemoveItem={handleRemoveCartItem}
+          onClearCart={handleClearCart}
+          onCreateOrder={handleCreateOrder}
+          selectedCurrency="NGN"
+          currencyRate={1}
+          currencySymbol="₦"
         />
 
         <NotificationsModal
