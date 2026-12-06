@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { loginWithEmail, loginWithGoogle, registerWithEmail } from '../lib/auth';
+import { loginWithEmail, loginWithGoogle, registerWithEmail, sendPasswordReset } from '../lib/auth';
 import {
   X, ShieldCheck, Mail, Lock, UserRound, ArrowRight, CheckCircle2,
   Eye, EyeOff, ShoppingBag, Sparkles, Globe2,
@@ -41,6 +41,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }, 700);
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'Unable to authenticate. Please try again.');
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    const resetEmail = email.trim() || window.prompt('Enter the email address for your account:')?.trim() || '';
+    if (!resetEmail) return;
+    try {
+      await sendPasswordReset(resetEmail);
+      window.alert('Password reset email sent. Check your inbox and spam folder.');
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Could not send a password reset email.');
     }
   };
 
@@ -240,6 +251,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </form>
+
+              {!isRegister && (
+                <div className="text-right">
+                  <button type="button" onClick={handlePasswordReset} className="text-xs font-bold text-[#E85A00] hover:underline">
+                    Forgot password?
+                  </button>
+                </div>
+              )}
 
               <div className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50/70 px-3 py-3 text-center text-[11px] font-semibold text-slate-600">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
