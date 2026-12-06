@@ -305,7 +305,7 @@ export function subscribePendingSellerVerifications(onChange: (items: SellerVeri
     return result.submissions.map(row => ({
       id: row.id, uid: row.user_id, fullName: row.legal_name, phone: row.phone, address: row.address,
       idType: row.id_type, idNumber: row.id_number, profession: row.profession,
-      documentKey: row.document_r2_key, status: row.status, submittedAt: row.created_at,
+      profileImage: row.photo_url || undefined, documentKey: row.document_r2_key, status: row.status, submittedAt: row.created_at,
     }));
   }, onChange, onError, 10000);
 }
