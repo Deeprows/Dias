@@ -33,7 +33,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { isFirebaseConfigured } from './lib/firebase';
 import { subscribeToDiasAccount, type DiasporaAccountProfile } from './lib/auth';
-import { approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
+import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -696,49 +696,33 @@ export default function App() {
     setIsPromoteModalOpen(true);
   };
 
-  const handleActivatePromotion = (
-    product: Product, 
-    pkg: PromotionPackage, 
+  const handleActivatePromotion = async (
+    product: Product,
+    pkg: PromotionPackage,
     paymentMethod: 'subscription_credit' | 'bank_transfer'
   ) => {
-    if (paymentMethod === 'subscription_credit') {
-      setSellerSubscription(prev => ({
-        ...prev,
-        boostsRemaining: Math.max(0, prev.boostsRemaining - 1),
-      }));
-    }
+    if (paymentMethod !== 'subscription_credit') return;
+    if (!accountProfile?.uid) throw new Error('Please sign in before using a promotion credit.');
 
-    const expiryTime = new Date(Date.now() + pkg.durationDays * 86400000).toISOString();
-
-    setProducts(prev => prev.map(p => {
-      if (p.id === product.id) {
-        return {
-          ...p,
-          isPromoted: true,
-          promotion: {
-            type: pkg.type,
-            packageTitle: pkg.title,
-            activatedAt: new Date().toISOString(),
-            expiresAt: expiryTime,
-            isExpired: false,
-          }
-        };
-      }
-      return p;
+    await activatePromotionWithSellerCredit(product.id, accountProfile.uid, pkg);
+    setSellerSubscription(prev => ({
+      ...prev,
+      boostsRemaining: Math.max(0, prev.boostsRemaining - 1),
     }));
 
-    const newTx: MonetizationTransaction = {
-      id: `tx-${Date.now()}`,
-      sellerId: 'seller-current-user',
-      amount: paymentMethod === 'subscription_credit' ? 0 : pkg.price,
-      currency: '₦',
-      type: 'promotion',
-      description: `${pkg.title} for "${product.title}"`,
-      status: 'successful',
-      timestamp: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
-      invoiceNumber: `INV-${Date.now().toString().slice(-6)}`,
-    };
-    setTransactions(prev => [newTx, ...prev]);
+    const expiryTime = new Date(Date.now() + pkg.durationDays * 86400000).toISOString();
+    setProducts(prev => prev.map(p => p.id === product.id ? {
+      ...p,
+      isPromoted: true,
+      isPaidPromotion: false,
+      promotion: {
+        type: pkg.type,
+        packageTitle: pkg.title,
+        activatedAt: new Date().toISOString(),
+        expiresAt: expiryTime,
+        isExpired: false,
+      },
+    } : p));
 
     setNotifications(prev => [
       {
