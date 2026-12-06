@@ -35,6 +35,7 @@ interface SellerListingsManagerProps {
 
 export const SellerListingsManager: React.FC<SellerListingsManagerProps> = ({
   products,
+  userId,
   subscription,
   transactions,
   onOpenPromoteModal,
@@ -47,10 +48,8 @@ export const SellerListingsManager: React.FC<SellerListingsManagerProps> = ({
   const [filterStatus, setFilterStatus] = useState<'all' | 'approved' | 'pending' | 'paused' | 'sold'>('all');
   const [activeSubTab, setActiveSubTab] = useState<'listings' | 'transactions'>('listings');
 
-  // Filter products for this seller (matching 'seller-current-user' or mock products created by current trader)
-  const sellerProducts = products.filter(
-    p => p.seller.id === 'seller-current-user' || p.seller.storeName === 'Diaspora Trader' || p.seller.storeName === 'My Verified Store'
-  );
+  // Only show listings owned by the currently authenticated Cloudflare account.
+  const sellerProducts = userId ? products.filter(p => p.seller.id === userId) : [];
 
   const activeCount = sellerProducts.filter(p => p.status === 'approved' || !p.status).length;
   const pendingCount = sellerProducts.filter(p => p.status === 'pending').length;
