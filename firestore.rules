@@ -47,14 +47,24 @@ service cloud.firestore {
         && request.resource.data.isPromoted == false
         && request.resource.data.isPaidPromotion == false;
 
-      // Sellers can edit their own listing content but cannot approve or promote it.
+      // Sellers can edit listing content; a boost requires an atomic credit decrement.
       allow update: if isAdmin() || (
         owns(resource.data)
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.status == resource.data.status
-        && request.resource.data.isPromoted == resource.data.isPromoted
         && request.resource.data.isPaidPromotion == resource.data.isPaidPromotion
+        && request.resource.data.isPromoted == resource.data.isPromoted
         && request.resource.data.promotion == resource.data.promotion
+      ) || (
+        owns(resource.data)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.isPromoted == true
+        && request.resource.data.isPaidPromotion == false
+        && resource.data.isPromoted == false
+        && request.resource.data.promotion != resource.data.promotion
+        && getAfter(/databases/$(database)/documents/seller_subscriptions/$(request.auth.uid)).data.boostsRemaining
+          == get(/databases/$(database)/documents/seller_subscriptions/$(request.auth.uid)).data.boostsRemaining - 1
       );
 
       allow delete: if isAdmin() || (
@@ -87,7 +97,14 @@ service cloud.firestore {
 
     match /seller_subscriptions/{userId} {
       allow read: if (signedIn() && request.auth.uid == userId) || isAdmin();
-      allow write: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['boostsRemaining', 'updatedAt'])
+        && request.resource.data.boostsRemaining == resource.data.boostsRemaining - 1
+        && request.resource.data.boostsRemaining >= 0
+      );
     }
 
     match /ad_campaigns/{campaignId} {
