@@ -28,7 +28,7 @@ interface PromoteListingModalProps {
     product: Product, 
     pkg: PromotionPackage, 
     paymentMethod: 'subscription_credit' | 'bank_transfer'
-  ) => void;
+  ) => void | Promise<void>;
 }
 
 export const PromoteListingModal: React.FC<PromoteListingModalProps> = ({
@@ -73,7 +73,7 @@ export const PromoteListingModal: React.FC<PromoteListingModalProps> = ({
     if (paymentMethod === 'subscription_credit') {
       setIsProcessing(true);
       try {
-        onActivatePromotion(product, selectedPkg, 'subscription_credit');
+        await onActivatePromotion(product, selectedPkg, 'subscription_credit');
         setSuccessReceipt({ invoiceNumber: 'CREDIT-' + Date.now().toString().slice(-8), pkgTitle: selectedPkg.title, expiresAt: new Date(Date.now() + selectedPkg.durationDays * 86400000).toLocaleDateString(), amountPaid: 0, pending: false });
       } catch (error) {
         window.alert(error instanceof Error ? error.message : 'The boost credit could not be used.');
