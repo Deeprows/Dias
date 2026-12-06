@@ -390,6 +390,223 @@ async function listingsRoute(request, env, url) {
   return null;
 }
 
+
+async function marketplaceRoutes(request, env, url) {
+  const path = url.pathname;
+
+  if (path === "/api/profile" && request.method === "GET") {
+    const auth = await requireUser(request,env); if(auth.error)return auth.error;
+    return response(request,env,{user:publicUser(auth.user)});
+  }
+  if (path === "/api/profile" && request.method === "PATCH") {
+    const auth = await requireUser(request,env); if(auth.error)return auth.error;
+    const body=await parseJson(request);
+    const allowed=["displayName","phone","photoURL","countryCode","city","address","bio","profession"];
+    const columns={displayName:"display_name",phone:"phone",photoURL:"photo_url",countryCode:"country_code",city:"city",address:"address",bio:"bio",profession:"profession"};
+    const fields=[],values=[];
+    for(const key of allowed) if(key in body) {
+      const value=String(body[key] ?? "").trim();
+      if(value.length>500) return fail("One of the profile fields is too long.");
+      fields.push(columns[key]+"=?"); values.push(value);
+    }
+    if(fields.length) {
+      fields.push("updated_at=?"); values.push(nowIso(),auth.user.id);
+      await env.DB.prepare(`UPDATE users SET ${fields.join(",")} WHERE id=?`).bind(...values).run();
+    }
+    const user=await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(auth.user.id).first();
+    return response(request,env,{user:publicUser(user)});
+  }
+
+  if (path === "/api/conversations" && request.method === "GET") {
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const rows=await env.DB.prepare(`SELECT c.*,l.title AS listing_title,l.price_minor,l.currency,l.id AS listing_id,b.display_name AS buyer_name,b.photo_url AS buyer_photo,s.display_name AS seller_name,s.photo_url AS seller_photo
+      FROM conversations c JOIN listings l ON l.id=c.listing_id JOIN users b ON b.id=c.buyer_id JOIN users s ON s.id=c.seller_id
+      WHERE c.buyer_id=? OR c.seller_id=? ORDER BY c.updated_at DESC LIMIT 100`).bind(auth.user.id,auth.user.id).all();
+    return response(request,env,{conversations:rows.results.map(c=>({
+      id:c.id,participantUids:[c.buyer_id,c.seller_id],buyerUid:c.buyer_id,sellerUid:c.seller_id,
+      productId:c.listing_id,productTitle:c.listing_title,productPrice:c.price_minor/100,
+      productImage:"",buyerName:c.buyer_name,sellerName:c.seller_name,sellerPhoto:c.seller_photo||"",
+      lastMessage:c.last_message,updatedAt:c.updated_at,
+      unreadCountByUid:{[c.buyer_id]:c.buyer_unread,[c.seller_id]:c.seller_unread}
+    }))});
+  }
+  if (path === "/api/conversations" && request.method === "POST") {
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const body=await parseJson(request), listingId=String(body.listingId||"");
+    const listing=await env.DB.prepare("SELECT id,owner_id,status FROM listings WHERE id=?").bind(listingId).first();
+    if(!listing||listing.status!=="approved")return fail("This listing is no longer available.",404);
+    if(listing.owner_id===auth.user.id)return fail("You cannot message yourself about your own listing.");
+    const id=uuid();
+    await env.DB.prepare("INSERT OR IGNORE INTO conversations (id,listing_id,buyer_id,seller_id) VALUES (?,?,?,?)")
+      .bind(id,listingId,auth.user.id,listing.owner_id).run();
+    const saved=await env.DB.prepare("SELECT id FROM conversations WHERE listing_id=? AND buyer_id=?").bind(listingId,auth.user.id).first();
+    return response(request,env,{id:saved.id},201);
+  }
+  const conversationMatch=path.match(/^\/api\/conversations\/([a-f0-9-]+)(?:\/(messages|read))?$/i);
+  if(conversationMatch){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const conversationId=conversationMatch[1], action=conversationMatch[2]||"";
+    const conversation=await env.DB.prepare("SELECT * FROM conversations WHERE id=? AND (buyer_id=? OR seller_id=?)")
+      .bind(conversationId,auth.user.id,auth.user.id).first();
+    if(!conversation)return fail("Conversation not found.",404);
+    if(action==="messages" && request.method==="GET"){
+      const rows=await env.DB.prepare("SELECT id,sender_id,body,read_at,created_at FROM messages WHERE conversation_id=? ORDER BY created_at ASC LIMIT 500").bind(conversationId).all();
+      return response(request,env,{messages:rows.results.map(m=>({id:m.id,senderUid:m.sender_id,text:m.body,createdAt:m.created_at}))});
+    }
+    if(action==="messages" && request.method==="POST"){
+      const body=await parseJson(request), text=String(body.text||"").trim();
+      if(!text||text.length>4000)return fail("Messages must contain between 1 and 4,000 characters.");
+      const recipient=conversation.buyer_id===auth.user.id?conversation.seller_id:conversation.buyer_id;
+      const unreadColumn=conversation.buyer_id===auth.user.id?"seller_unread":"buyer_unread";
+      const messageId=uuid(), stamp=nowIso();
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO messages (id,conversation_id,sender_id,body) VALUES (?,?,?,?)").bind(messageId,conversationId,auth.user.id,text),
+        env.DB.prepare(`UPDATE conversations SET last_message=?,last_message_at=?,updated_at=?,${unreadColumn}=${unreadColumn}+1 WHERE id=?`).bind(text,stamp,stamp,conversationId)
+      ]);
+      return response(request,env,{id:messageId,senderUid:auth.user.id,text,createdAt:stamp},201);
+    }
+    if(action==="read" && request.method==="POST"){
+      const column=conversation.buyer_id===auth.user.id?"buyer_unread":"seller_unread";
+      await env.DB.prepare(`UPDATE conversations SET ${column}=0 WHERE id=?`).bind(conversationId).run();
+      await env.DB.prepare("UPDATE messages SET read_at=? WHERE conversation_id=? AND sender_id<>? AND read_at IS NULL").bind(nowIso(),conversationId,auth.user.id).run();
+      return response(request,env,{ok:true});
+    }
+  }
+
+  if(path==="/api/seller/verification" && request.method==="POST"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const body=await parseJson(request);
+    const fields=["legalName","phone","address","profession","idType","idNumber","documentKey"];
+    if(fields.some(k=>!String(body[k]||"").trim()))return fail("Complete all seller verification fields and upload your identity document.");
+    const key=String(body.documentKey);
+    if(!key.startsWith(auth.user.id+"/verification/"))return fail("The identity document does not belong to your account.",403);
+    const file=await env.PRIVATE_FILES.head(key);
+    if(!file||file.customMetadata?.ownerId!==auth.user.id)return fail("The uploaded identity document could not be verified.",404);
+    const id=uuid();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO seller_verification_submissions (id,user_id,legal_name,phone,country_code,address,profession,id_type,id_number,document_r2_key,document_url) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(id,auth.user.id,String(body.legalName),String(body.phone),String(body.countryCode||"NG"),String(body.address),String(body.profession),String(body.idType),String(body.idNumber),key,""),
+      env.DB.prepare("UPDATE users SET display_name=?,phone=?,country_code=?,address=?,profession=?,seller_verification_status='pending_review',updated_at=? WHERE id=?")
+        .bind(String(body.legalName),String(body.phone),String(body.countryCode||"NG"),String(body.address),String(body.profession),nowIso(),auth.user.id)
+    ]);
+    await audit(env,auth.user.id,"seller.verification.submitted","seller_verification",id);
+    return response(request,env,{id,status:"pending_review"},201);
+  }
+  if(path==="/api/admin/seller-verifications" && request.method==="GET"){
+    const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
+    const status=url.searchParams.get("status")||"pending_review";
+    const rows=await env.DB.prepare("SELECT v.*,u.email FROM seller_verification_submissions v JOIN users u ON u.id=v.user_id WHERE v.status=? ORDER BY v.created_at ASC").bind(status).all();
+    return response(request,env,{submissions:rows.results.map(v=>({...v,uid:v.user_id,fullName:v.legal_name,submittedAt:v.created_at,documentKey:v.document_r2_key}))});
+  }
+  const verificationReview=path.match(/^\/api\/admin\/seller-verifications\/([a-f0-9-]+)$/i);
+  if(verificationReview && request.method==="PATCH"){
+    const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
+    const body=await parseJson(request), decision=String(body.status);
+    if(!["approved","rejected"].includes(decision))return fail("Choose approved or rejected.");
+    const submission=await env.DB.prepare("SELECT * FROM seller_verification_submissions WHERE id=? AND status='pending_review'").bind(verificationReview[1]).first();
+    if(!submission)return fail("This verification has already been reviewed or does not exist.",404);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE seller_verification_submissions SET status=?,admin_note=?,reviewed_by=?,reviewed_at=? WHERE id=?")
+        .bind(decision,String(body.adminNote||""),admin.user.id,nowIso(),submission.id),
+      env.DB.prepare("UPDATE users SET seller_verification_status=?,role=CASE WHEN ?='approved' THEN 'seller' ELSE role END,profile_completed=CASE WHEN ?='approved' THEN 1 ELSE profile_completed END,updated_at=? WHERE id=?")
+        .bind(decision,decision,decision,nowIso(),submission.user_id)
+    ]);
+    await audit(env,admin.user.id,"seller.verification."+decision,"seller_verification",submission.id);
+    return response(request,env,{ok:true});
+  }
+
+  if(path==="/api/payment-details" && request.method==="GET"){
+    const row=await env.DB.prepare("SELECT value_json FROM settings WHERE key='public_payment_details'").first();
+    return response(request,env,{details:row?JSON.parse(row.value_json):null});
+  }
+  if(path==="/api/payment-requests" && request.method==="POST"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const body=await parseJson(request);
+    const purpose=String(body.purpose||"");
+    if(!["seller_subscription","listing_promotion"].includes(purpose))return fail("Invalid payment purpose.");
+    const amount=Number(body.amountMinor);
+    if(!Number.isSafeInteger(amount)||amount<=0)return fail("Enter a valid payment amount.");
+    if(!body.packageId||!body.packageName||!body.senderName||!body.transferDate||!body.bankReference)return fail("Complete the bank transfer details.");
+    const receiptKey=body.receiptKey?String(body.receiptKey):null;
+    if(receiptKey && !receiptKey.startsWith(auth.user.id+"/receipt/"))return fail("The receipt does not belong to your account.",403);
+    const id=uuid();
+    await env.DB.prepare("INSERT INTO payment_requests (id,user_id,purpose,listing_id,amount_minor,currency,package_id,package_name,sender_name,transfer_date,bank_reference,receipt_r2_key,receipt_url) VALUES (?,?,?,?,?,'NGN',?,?,?,?,?,?,?)")
+      .bind(id,auth.user.id,purpose,body.listingId||null,amount,String(body.packageId),String(body.packageName),String(body.senderName),String(body.transferDate),String(body.bankReference),receiptKey,null).run();
+    return response(request,env,{id,status:"pending"},201);
+  }
+  if(path==="/api/payment-requests" && request.method==="GET"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const rows=auth.user.role==="admin" && url.searchParams.get("all")==="1"
+      ? await env.DB.prepare("SELECT p.*,u.email FROM payment_requests p JOIN users u ON u.id=p.user_id ORDER BY p.created_at DESC LIMIT 200").all()
+      : await env.DB.prepare("SELECT * FROM payment_requests WHERE user_id=? ORDER BY created_at DESC LIMIT 100").bind(auth.user.id).all();
+    return response(request,env,{requests:rows.results});
+  }
+  const paymentReview=path.match(/^\/api\/admin\/payment-requests\/([a-f0-9-]+)\/review$/i);
+  if(paymentReview && request.method==="POST"){
+    const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
+    const body=await parseJson(request), status=String(body.status);
+    if(!["approved","rejected"].includes(status))return fail("Choose approved or rejected.");
+    const item=await env.DB.prepare("SELECT * FROM payment_requests WHERE id=? AND status='pending'").bind(paymentReview[1]).first();
+    if(!item)return fail("This payment request has already been reviewed.",404);
+    const statements=[
+      env.DB.prepare("UPDATE payment_requests SET status=?,admin_note=?,reviewed_by=?,reviewed_at=? WHERE id=?")
+        .bind(status,String(body.adminNote||""),admin.user.id,nowIso(),item.id)
+    ];
+    if(status==="approved"){
+      if(item.purpose==="listing_promotion"){
+        const listing=await env.DB.prepare("SELECT owner_id FROM listings WHERE id=?").bind(item.listing_id).first();
+        if(!listing||listing.owner_id!==item.user_id)return fail("The listing owner could not be verified.",409);
+        const days=Math.min(Math.max(Number(body.durationDays||7),1),90);
+        const expires=new Date(Date.now()+days*86400000).toISOString();
+        statements.push(env.DB.prepare("UPDATE listings SET is_promoted=1,promotion_type=?,updated_at=? WHERE id=?").bind(item.package_name,nowIso(),item.listing_id));
+      } else {
+        const planId=String(body.planId||"");
+        const planName=String(body.planName||item.package_name);
+        const boosts=Math.max(0,Math.min(Number(body.boostsRemaining||0),100));
+        const limit=Math.max(1,Math.min(Number(body.listingLimit||5),10000));
+        const expires=new Date(Date.now()+(body.interval==="annual"?365:30)*86400000).toISOString();
+        statements.push(env.DB.prepare("INSERT INTO seller_subscriptions (user_id,plan_id,status,starts_at,expires_at,boosts_remaining,updated_at) VALUES (?,?,'active',?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET plan_id=excluded.plan_id,status='active',starts_at=excluded.starts_at,expires_at=excluded.expires_at,boosts_remaining=excluded.boosts_remaining,updated_at=excluded.updated_at")
+          .bind(item.user_id,planId||"seller-plan",nowIso(),expires,boosts,nowIso()));
+      }
+      statements.push(env.DB.prepare("INSERT OR IGNORE INTO transactions (id,payment_request_id,user_id,amount_minor,currency,purpose,description,confirmed_by) VALUES (?,?,?,?,?,?,?,?)")
+        .bind(uuid(),item.id,item.user_id,item.amount_minor,item.currency,item.purpose,item.package_name,admin.user.id));
+    }
+    await env.DB.batch(statements);
+    await audit(env,admin.user.id,"payment."+status,"payment_request",item.id);
+    return response(request,env,{ok:true,status});
+  }
+
+  if(path==="/api/seller/subscription" && request.method==="GET"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const row=await env.DB.prepare("SELECT * FROM seller_subscriptions WHERE user_id=?").bind(auth.user.id).first();
+    return response(request,env,{subscription:row||{plan_id:"free",status:"active",boosts_remaining:0}});
+  }
+  if(path==="/api/admin/transactions" && request.method==="GET"){
+    const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
+    const rows=await env.DB.prepare("SELECT t.*,u.email FROM transactions t JOIN users u ON u.id=t.user_id ORDER BY t.confirmed_at DESC LIMIT 500").all();
+    return response(request,env,{transactions:rows.results});
+  }
+
+  if(path==="/api/admin/listings" && request.method==="GET"){
+    const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
+    const status=url.searchParams.get("status")||"pending";
+    const rows=await env.DB.prepare("SELECT l.*,u.email,u.display_name FROM listings l JOIN users u ON u.id=l.owner_id WHERE l.status=? ORDER BY l.created_at ASC LIMIT 200").bind(status).all();
+    return response(request,env,{listings:rows.results});
+  }
+  const listingReview=path.match(/^\/api\/admin\/listings\/([a-f0-9-]+)\/review$/i);
+  if(listingReview && request.method==="POST"){
+    const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
+    const body=await parseJson(request), status=String(body.status);
+    if(!["approved","rejected"].includes(status))return fail("Choose approved or rejected.");
+    await env.DB.prepare("UPDATE listings SET status=?,rejection_reason=?,updated_at=? WHERE id=?")
+      .bind(status,String(body.reason||""),nowIso(),listingReview[1]).run();
+    await audit(env,admin.user.id,"listing."+status,"listing",listingReview[1]);
+    return response(request,env,{ok:true});
+  }
+
+  return null;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -403,6 +620,8 @@ export default {
       if (url.pathname === "/api/uploads/private" && request.method === "POST") return attachCors(await uploadRoute(request,env,"private"), request, env);
       const listingResponse = await listingsRoute(request,env,url);
       if (listingResponse) return attachCors(listingResponse, request, env);
+      const marketplaceResponse = await marketplaceRoutes(request,env,url);
+      if (marketplaceResponse) return attachCors(marketplaceResponse, request, env);
       return response(request,env,{error:"Not found."},404);
     } catch (error) {
       return response(request,env,{error:error instanceof Error ? error.message : "Unexpected server error."},500);
