@@ -33,7 +33,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { isFirebaseConfigured } from './lib/firebase';
 import { subscribeToDiasAccount, type DiasporaAccountProfile } from './lib/auth';
-import { activatePromotionAfterPayment, activateSellerPlanAfterPayment, createMarketplaceListing, moderateMarketplaceListing, recordConfirmedPaymentTransaction, reviewManualPaymentRequest, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePlatformTransactions, subscribeSellerSubscription, type ManualPaymentRequest } from './lib/marketplace';
+import { activatePromotionAfterPayment, activateSellerPlanAfterPayment, createMarketplaceListing, moderateMarketplaceListing, recordConfirmedPaymentTransaction, reviewManualPaymentRequest, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePlatformTransactions, subscribeSellerSubscription, type ManualPaymentRequest } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -1779,17 +1779,28 @@ export default function App() {
           isOpen={isCompleteRegOpen}
           onClose={() => setIsCompleteRegOpen(false)}
           userEmail={completeRegEmail}
-          onCompleteSubmission={(data) => {
-            setProfileData(prev => ({
-              ...prev,
-              name: data.fullName,
-              phone: data.phone,
-              address: data.address,
-              profileImage: data.profileImage,
-              idType: data.idType,
-              idNumber: data.idNumber,
-            }));
-            setAccountStatus('pending_review');
+          onCompleteSubmission={async (data) => {
+            if (!accountProfile?.uid) {
+              alert('Please sign in before submitting seller verification.');
+              setIsAuthOpen(true);
+              return;
+            }
+            try {
+              await submitSellerVerification(accountProfile.uid, data);
+              setProfileData(prev => ({
+                ...prev,
+                name: data.fullName,
+                phone: data.phone,
+                address: data.address,
+                profileImage: data.profileImage,
+                idType: data.idType,
+                idNumber: data.idNumber,
+              }));
+              setAccountStatus('pending_review');
+              alert('Your seller verification details have been submitted for admin review.');
+            } catch (error) {
+              alert(error instanceof Error ? error.message : 'Your verification details could not be submitted.');
+            }
           }}
         />
 
