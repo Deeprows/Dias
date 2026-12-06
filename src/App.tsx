@@ -104,6 +104,26 @@ export default function App() {
 
   const t = useMemo(() => getTranslations(currentLanguage), [currentLanguage]);
 
+  // Price Range Slider Filter state
+  const [minPrice, setMinPrice] = useState<number>(0);
+  const [maxPrice, setMaxPrice] = useState<number>(70000000);
+  const [isPriceFilterOpen, setIsPriceFilterOpen] = useState<boolean>(false);
+
+  // Pull to refresh state
+  const [pullDistance, setPullDistance] = useState(0);
+  const [isPulling, setIsPulling] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshToast, setRefreshToast] = useState<string | null>(null);
+  const [startY, setStartY] = useState(0);
+
+  // User saved ads & products list
+  const [products, setProducts] = useState<Product[]>(MOCK_PRODUCTS);
+  const [savedProductIds, setSavedProductIds] = useState<string[]>(['jiji-car-01']);
+
+  // Admin role & panel state
+  const [accountProfile, setAccountProfile] = useState<DiasporaAccountProfile | null>(null);
+  const isAdmin = accountProfile?.role === 'admin';
+
   useEffect(() => {
     if (!isFirebaseConfigured) return;
     try {
@@ -128,26 +148,6 @@ export default function App() {
     }
   }, [accountProfile?.uid, isAdmin]);
 
-
-  // Price Range Slider Filter state
-  const [minPrice, setMinPrice] = useState<number>(0);
-  const [maxPrice, setMaxPrice] = useState<number>(70000000);
-  const [isPriceFilterOpen, setIsPriceFilterOpen] = useState<boolean>(false);
-
-  // Pull to refresh state
-  const [pullDistance, setPullDistance] = useState(0);
-  const [isPulling, setIsPulling] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [refreshToast, setRefreshToast] = useState<string | null>(null);
-  const [startY, setStartY] = useState(0);
-
-  // User saved ads & products list
-  const [products, setProducts] = useState<Product[]>(MOCK_PRODUCTS);
-  const [savedProductIds, setSavedProductIds] = useState<string[]>(['jiji-car-01']);
-
-  // Admin role & panel state
-  const [accountProfile, setAccountProfile] = useState<DiasporaAccountProfile | null>(null);
-  const isAdmin = accountProfile?.role === 'admin';
   const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
 
   // Account Review & Verification State
