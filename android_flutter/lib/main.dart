@@ -1031,11 +1031,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 const SizedBox(width: 6),
                 _buildQuickChip('💻 ${_tr('applyJob')}', () => setState(() { _selectedCategory = 'services'; _isFullSkillsPageOpen = false; _currentIndex = 0; })),
                 const SizedBox(width: 6),
-                _buildQuickChip('🛒 ${_tr('howToBuy')}', () => _showInfo('How to buy', 'Search items, chat on WhatsApp or call the seller directly, and inspect items at Hubs before paying!')),
+                _buildQuickChip('🛒 ${_tr('howToBuy')}', () => _showInfo('How to buy', 'Browse approved listings, message the seller on Dias or use the seller contact details, then agree on payment and delivery directly. Verify the item and seller before paying.')),
                 const SizedBox(width: 6),
                 _buildQuickChip('🌟 ${_tr('skills')}', () => setState(() { _isFullSkillsPageOpen = true; _currentIndex = 0; })),
                 const SizedBox(width: 6),
-                _buildQuickChip('🛡️ ${_tr('escrow')}', _showEscrowInfo),
+                _buildQuickChip('🛡️ Payment safety', _showEscrowInfo),
                 const SizedBox(width: 6),
                 _buildQuickChip('💼 ${_tr('plans')}', _showUpgradePlansModal),
               ],
@@ -2709,8 +2709,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        // My Sales & Escrow Analytics dashboard
-        SalesAnalyticsCard(traderName: _profile['name'] ?? 'Diaspora Trader'),
+        // Live Cloudflare seller activity dashboard
+        SalesAnalyticsCard(traderName: _profile['name'] ?? 'Dias seller', isLoggedIn: _isLoggedIn),
         const SizedBox(height: 12),
 
         if (_isAdmin) ...[
@@ -2814,7 +2814,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             children: [
                               Text('Welcome to Diaspora Mall', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                               SizedBox(height: 2),
-                              Text('Sign in or register to post ads with photos, negotiate with sellers, and use Hub Escrow.', style: TextStyle(color: Colors.black54, fontSize: 11)),
+                              Text('Sign in or register to post adverts with photos, message sellers, save listings and manage your account.', style: TextStyle(color: Colors.black54, fontSize: 11)),
                             ],
                           ),
                         ),
@@ -2989,7 +2989,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         ),
         const SizedBox(height: 12),
 
-        // Valid ID, secured address & GPS tracker
+        // Account details
         IdentityCard(
           profile: _profile,
           onSave: (updated) async {
@@ -3045,7 +3045,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               ListTile(
                 title: Text(_tr('trustPolicy'), style: const TextStyle(fontSize: 13, color: Color(0xFFC2410C), fontWeight: FontWeight.bold)),
                 trailing: const Text('🛡️'),
-                onTap: () => _showInfo('Diaspora Mall Trust & Hub Verification', 'All items are physically inspected before payments are captured.'),
+                onTap: () => _showInfo('Seller verification', 'Seller verification applications and identity documents are reviewed by the Dias admin team. Dias does not currently provide physical hub inspections or escrow payments.'),
               ),
             ],
           ),
@@ -3841,11 +3841,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             padding: EdgeInsets.all(16),
             child: Text('Select Marketplace Hub Country', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ),
-          ListTile(title: const Text('Lagos, Nigeria 🇳🇬 (Ikeja Hub)'), onTap: () { setState(() => _selectedCity = 'Lagos 🇳🇬'); Navigator.pop(ctx); }),
-          ListTile(title: const Text('Abuja, Nigeria 🇳🇬 (Garki Hub)'), onTap: () { setState(() => _selectedCity = 'Abuja 🇳🇬'); Navigator.pop(ctx); }),
-          ListTile(title: const Text('Accra, Ghana 🇬🇭 (Airport City Hub)'), onTap: () { setState(() => _selectedCity = 'Accra 🇬🇭'); Navigator.pop(ctx); }),
-          ListTile(title: const Text('Nairobi, Kenya 🇰🇪 (Westlands Hub)'), onTap: () { setState(() => _selectedCity = 'Nairobi 🇰🇪'); Navigator.pop(ctx); }),
-          ListTile(title: const Text('London, UK 🇬🇧 (Diaspora Logistics Hub)'), onTap: () { setState(() => _selectedCity = 'London 🇬🇧'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('Lagos, Nigeria 🇳🇬'), onTap: () { setState(() => _selectedCity = 'Lagos 🇳🇬'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('Abuja, Nigeria 🇳🇬'), onTap: () { setState(() => _selectedCity = 'Abuja 🇳🇬'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('Accra, Ghana 🇬🇭'), onTap: () { setState(() => _selectedCity = 'Accra 🇬🇭'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('Nairobi, Kenya 🇰🇪'), onTap: () { setState(() => _selectedCity = 'Nairobi 🇰🇪'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('London, UK 🇬🇧'), onTap: () { setState(() => _selectedCity = 'London 🇬🇧'); Navigator.pop(ctx); }),
           ListTile(title: const Text('Atlanta, US 🇺🇸 (Global Trade Center)'), onTap: () { setState(() => _selectedCity = 'Atlanta 🇺🇸'); Navigator.pop(ctx); }),
         ],
       ),
