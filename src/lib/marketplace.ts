@@ -117,6 +117,13 @@ export async function createMarketplaceListing(listing: Omit<Product, "id">, own
   return result.id;
 }
 
+export async function recordMarketplaceListingView(listingId: string) {
+  await diasApi(`/api/listings/${encodeURIComponent(listingId)}/view`, { method: "POST", body: jsonBody({}) });
+}
+export function subscribeSellerAnalytics(userId: string, onChange: (data: any) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(async () => diasApi("/api/seller/analytics"), onChange, onError, 20000);
+}
+
 export function subscribePriceAlertIds(userId: string, onChange: (ids: string[]) => void, onError: (error: Error) => void): Unsubscribe {
   return subscribeByPolling(async () => {
     const result = await diasApi<{ listingIds: string[] }>("/api/price-alerts");
