@@ -1,7 +1,7 @@
 import React from 'react';
 import { Home, Bookmark, PlusCircle, MessageSquare, User } from 'lucide-react';
 
-type Tab = 'home' | 'saved' | 'sell' | 'messages' | 'profile';
+type Tab = 'home' | 'saved' | 'sell' | 'messages' | 'profile' | 'orders';
 
 interface BottomNavProps {
   activeTab: Tab;
