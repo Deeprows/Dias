@@ -1,0 +1,399 @@
+/**
+ * Dias Marketplace API — Cloudflare Workers + D1 + R2 + Email Service.
+ * Firebase is used only to establish Google identity; all Dias accounts and
+ * sessions are issued and stored here.
+ */
+const SESSION_DAYS = 30;
+const PASSWORD_ITERATIONS = 210000;
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_PRIVATE_BYTES = 10 * 1024 * 1024;
+const IMAGE_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const PRIVATE_TYPES = { ...IMAGE_TYPES, "application/pdf": "pdf" };
+
+const nowIso = () => new Date().toISOString();
+const uuid = () => crypto.randomUUID();
+const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
+  status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
+});
+const fail = (message, status = 400) => json({ error: message }, status);
+const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+const decodeB64url = (value) => Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4)), c => c.charCodeAt(0));
+const sha256 = async (value) => b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+const randomToken = (size = 32) => b64url(crypto.getRandomValues(new Uint8Array(size)));
+const cleanEmail = (value) => String(value || "").trim().toLowerCase();
+const safeEqual = (a, b) => {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+};
+const parseJson = async (request) => {
+  try { return await request.json(); } catch { throw new Error("Please provide valid JSON."); }
+};
+const publicUser = (row) => ({
+  id: row.id, uid: row.id, email: row.email, emailVerified: !!row.email_verified,
+  displayName: row.display_name, phone: row.phone, photoURL: row.photo_url,
+  countryCode: row.country_code, city: row.city, address: row.address, bio: row.bio,
+  profession: row.profession, role: row.role,
+  sellerVerificationStatus: row.seller_verification_status,
+  profileCompleted: !!row.profile_completed, createdAt: row.created_at,
+});
+const cookie = (token, maxAge = SESSION_DAYS * 86400) =>
+  `dias_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+const clearCookie = () => "dias_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
+
+function corsHeaders(request, env) {
+  const origin = request.headers.get("Origin");
+  const allowed = String(env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
+  const headers = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Dias-Client", "Access-Control-Max-Age": "86400" };
+  if (origin && (allowed.includes(origin) || allowed.includes("*"))) {
+    headers["Access-Control-Allow-Origin"] = allowed.includes("*") ? "*" : origin;
+    if (!allowed.includes("*")) headers["Access-Control-Allow-Credentials"] = "true";
+  }
+  return headers;
+}
+function response(request, env, data, status = 200, headers = {}) {
+  return json(data, status, { ...corsHeaders(request, env), ...headers });
+}
+function isAllowedOrigin(request, env) {
+  const origin = request.headers.get("Origin");
+  if (!origin) return true; // native app / server-to-server
+  const allowed = String(env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
+  return allowed.includes(origin) || allowed.includes("*");
+}
+function cookieValue(request, name) {
+  const raw = request.headers.get("Cookie") || "";
+  const item = raw.split(";").map(x => x.trim()).find(x => x.startsWith(name + "="));
+  return item ? decodeURIComponent(item.slice(name.length + 1)) : "";
+}
+async function derivePassword(password, salt, iterations = PASSWORD_ITERATIONS) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: decodeB64url(salt), iterations, hash: "SHA-256" }, key, 256);
+  return b64url(bits);
+}
+async function passwordRecord(password) {
+  const salt = randomToken(16);
+  return { salt, iterations: PASSWORD_ITERATIONS, hash: await derivePassword(password, salt) };
+}
+async function sendMail(env, to, subject, text, html) {
+  if (!env.EMAIL || !env.MAIL_FROM) throw new Error("Cloudflare Email Service is not configured. Add the EMAIL binding and MAIL_FROM address.");
+  await env.EMAIL.send({ from: env.MAIL_FROM, to, subject, text, html });
+}
+async function issueAuthToken(env, userId, purpose, ttlHours) {
+  const raw = randomToken(32);
+  await env.DB.prepare("INSERT INTO auth_tokens (id,user_id,token_hash,purpose,expires_at) VALUES (?,?,?,?,?)")
+    .bind(uuid(), userId, await sha256(raw), purpose, new Date(Date.now() + ttlHours * 3600000).toISOString()).run();
+  return raw;
+}
+async function createSession(request, env, userId) {
+  const raw = randomToken(32);
+  const expires = new Date(Date.now() + SESSION_DAYS * 86400000).toISOString();
+  await env.DB.prepare("INSERT INTO sessions (id,user_id,token_hash,user_agent,expires_at) VALUES (?,?,?,?,?)")
+    .bind(uuid(), userId, await sha256(raw), request.headers.get("User-Agent") || "", expires).run();
+  const headers = {};
+  if (request.headers.get("X-Dias-Client") === "native") headers["x-dias-session"] = raw;
+  else headers["Set-Cookie"] = cookie(raw);
+  return headers;
+}
+async function currentUser(request, env) {
+  const bearer = (request.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i)?.[1];
+  const token = bearer || cookieValue(request, "dias_session");
+  if (!token) return null;
+  const row = await env.DB.prepare(
+    "SELECT u.*,s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.disabled_at IS NULL LIMIT 1"
+  ).bind(await sha256(token), nowIso()).first();
+  if (!row) return null;
+  await env.DB.prepare("UPDATE sessions SET last_seen_at=? WHERE id=?").bind(nowIso(), row.session_id).run();
+  return row;
+}
+async function requireUser(request, env) {
+  const user = await currentUser(request, env);
+  if (!user) return { error: fail("Please sign in to continue.", 401) };
+  return { user };
+}
+async function requireAdmin(request, env) {
+  const auth = await requireUser(request, env);
+  if (auth.error) return auth;
+  if (auth.user.role !== "admin") return { error: fail("Administrator access required.", 403) };
+  return auth;
+}
+function sniff(bytes) {
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+  if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return "image/webp";
+  if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return "application/pdf";
+  return null;
+}
+async function verifyFirebaseGoogleToken(idToken, projectId) {
+  const parts = String(idToken || "").split(".");
+  if (parts.length !== 3) throw new Error("Invalid Google sign-in credential.");
+  const header = JSON.parse(new TextDecoder().decode(decodeB64url(parts[0])));
+  const claims = JSON.parse(new TextDecoder().decode(decodeB64url(parts[1])));
+  if (header.alg !== "RS256" || !header.kid) throw new Error("Unsupported Google sign-in credential.");
+  const issuer = `https://securetoken.google.com/${projectId}`;
+  if (claims.iss !== issuer || claims.aud !== projectId || !claims.sub || claims.sub.length > 128) throw new Error("Google sign-in could not be verified.");
+  if (!claims.exp || claims.exp <= Math.floor(Date.now() / 1000) || !claims.iat || claims.iat > Math.floor(Date.now() / 1000) + 60) throw new Error("Google sign-in credential has expired.");
+  if (claims.email_verified !== true || !claims.email) throw new Error("Please use a verified Google account.");
+  if (claims.firebase?.sign_in_provider !== "google.com") throw new Error("Only Google sign-in is accepted by this identity endpoint.");
+  const jwks = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com", { cf: { cacheTtl: 3600 } }).then(r => {
+    if (!r.ok) throw new Error("Unable to verify Google sign-in right now.");
+    return r.json();
+  });
+  const jwk = jwks.keys?.find(k => k.kid === header.kid);
+  if (!jwk) throw new Error("Google sign-in key is no longer valid. Please try again.");
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const signed = new TextEncoder().encode(parts[0] + "." + parts[1]);
+  const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, decodeB64url(parts[2]), signed);
+  if (!valid) throw new Error("Google sign-in could not be verified.");
+  return claims;
+}
+async function audit(env, actorId, action, entityType, entityId, details = {}) {
+  await env.DB.prepare("INSERT INTO audit_logs (id,actor_id,action,entity_type,entity_id,details_json) VALUES (?,?,?,?,?,?)")
+    .bind(uuid(), actorId || null, action, entityType, entityId, JSON.stringify(details)).run();
+}
+
+async function authRoutes(request, env, url) {
+  const path = url.pathname;
+  if (path === "/api/auth/register" && request.method === "POST") {
+    const body = await parseJson(request);
+    const name = String(body.name || "").trim();
+    const email = cleanEmail(body.email);
+    const password = String(body.password || "");
+    if (name.length < 2 || name.length > 100) return fail("Enter your full name.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return fail("Enter a valid email address.");
+    if (password.length < 10 || password.length > 128) return fail("Use a password with at least 10 characters.");
+    const exists = await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
+    if (exists) return fail("An account with this email already exists. Sign in instead.", 409);
+    const pw = await passwordRecord(password);
+    const id = uuid();
+    await env.DB.prepare("INSERT INTO users (id,email,password_hash,password_salt,password_iterations,display_name) VALUES (?,?,?,?,?,?)")
+      .bind(id, email, pw.hash, pw.salt, pw.iterations, name).run();
+    const verifyToken = await issueAuthToken(env, id, "email_verify", 24);
+    const verifyUrl = `${env.APP_ORIGIN}/verify-email?token=${encodeURIComponent(verifyToken)}`;
+    await sendMail(env, email, "Verify your Dias account", `Hello ${name}, verify your email using this link: ${verifyUrl}`,
+      `<p>Hello ${escapeHtml(name)},</p><p>Verify your Dias account:</p><p><a href="${verifyUrl}">Verify email address</a></p><p>This link expires in 24 hours.</p>`);
+    const headers = await createSession(request, env, id);
+    return response(request, env, { user: { id, uid: id, email, displayName: name, emailVerified: false, role: "buyer", profileCompleted: false, sellerVerificationStatus: "not_submitted" }, message: "Account created. Please verify your email." }, 201, headers);
+  }
+  if (path === "/api/auth/login" && request.method === "POST") {
+    const body = await parseJson(request);
+    const email = cleanEmail(body.email);
+    const password = String(body.password || "");
+    const row = await env.DB.prepare("SELECT * FROM users WHERE email=? AND disabled_at IS NULL").bind(email).first();
+    const valid = row?.password_hash && row.password_salt
+      ? safeEqual(await derivePassword(password, row.password_salt, row.password_iterations || PASSWORD_ITERATIONS), row.password_hash)
+      : false;
+    if (!valid) return fail("Email or password is incorrect.", 401);
+    const headers = await createSession(request, env, row.id);
+    return response(request, env, { user: publicUser(row), message: row.email_verified ? "Signed in." : "Please verify your email address." }, 200, headers);
+  }
+  if (path === "/api/auth/google" && request.method === "POST") {
+    const body = await parseJson(request);
+    let claims;
+    try { claims = await verifyFirebaseGoogleToken(body.idToken, env.FIREBASE_PROJECT_ID); }
+    catch (error) { return fail(error.message || "Google sign-in failed.", 401); }
+    const email = cleanEmail(claims.email);
+    let row = await env.DB.prepare("SELECT * FROM users WHERE google_subject=? OR email=? LIMIT 1").bind(claims.sub, email).first();
+    if (row) {
+      if (row.google_subject && row.google_subject !== claims.sub) return fail("This email is linked to a different Google account.", 409);
+      await env.DB.prepare("UPDATE users SET google_subject=?,email_verified=1,display_name=CASE WHEN display_name='' THEN ? ELSE display_name END,photo_url=COALESCE(photo_url,?),updated_at=? WHERE id=?")
+        .bind(claims.sub, claims.name || "", claims.picture || null, nowIso(), row.id).run();
+      row = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(row.id).first();
+    } else {
+      const id = uuid();
+      await env.DB.prepare("INSERT INTO users (id,email,email_verified,google_subject,display_name,photo_url) VALUES (?,?,1,?,?,?)")
+        .bind(id, email, claims.sub, claims.name || email.split("@")[0], claims.picture || null).run();
+      row = await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(id).first();
+    }
+    const headers = await createSession(request, env, row.id);
+    return response(request, env, { user: publicUser(row) }, 200, headers);
+  }
+  if (path === "/api/auth/me" && request.method === "GET") {
+    const user = await currentUser(request, env);
+    return user ? response(request, env, { user: publicUser(user) }) : fail("Not signed in.", 401);
+  }
+  if (path === "/api/auth/logout" && request.method === "POST") {
+    const bearer = (request.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i)?.[1];
+    const token = bearer || cookieValue(request, "dias_session");
+    if (token) await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await sha256(token)).run();
+    return response(request, env, { ok: true }, 200, { "Set-Cookie": clearCookie(), "x-dias-session": "" });
+  }
+  if (path === "/api/auth/verify-email" && request.method === "POST") {
+    const body = await parseJson(request);
+    const tokenHash = await sha256(String(body.token || ""));
+    const token = await env.DB.prepare("SELECT * FROM auth_tokens WHERE token_hash=? AND purpose='email_verify' AND used_at IS NULL AND expires_at>?").bind(tokenHash, nowIso()).first();
+    if (!token) return fail("This verification link is invalid or expired.", 400);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET email_verified=1,updated_at=? WHERE id=?").bind(nowIso(), token.user_id),
+      env.DB.prepare("UPDATE auth_tokens SET used_at=? WHERE id=?").bind(nowIso(), token.id),
+    ]);
+    return response(request, env, { ok: true, message: "Email address verified." });
+  }
+  if (path === "/api/auth/password/forgot" && request.method === "POST") {
+    const body = await parseJson(request);
+    const email = cleanEmail(body.email);
+    const user = await env.DB.prepare("SELECT id FROM users WHERE email=? AND disabled_at IS NULL").bind(email).first();
+    if (user) {
+      const token = await issueAuthToken(env, user.id, "password_reset", 1);
+      const link = `${env.APP_ORIGIN}/reset-password?token=${encodeURIComponent(token)}`;
+      await sendMail(env, email, "Reset your Dias password", `Reset your password: ${link}`,
+        `<p>We received a request to reset your Dias password.</p><p><a href="${link}">Reset password</a></p><p>This link expires in one hour. If you did not request this, ignore this email.</p>`);
+    }
+    return response(request, env, { ok: true, message: "If an account exists for that address, a reset email has been sent." });
+  }
+  if (path === "/api/auth/password/reset" && request.method === "POST") {
+    const body = await parseJson(request);
+    const tokenHash = await sha256(String(body.token || ""));
+    const password = String(body.password || "");
+    if (password.length < 10 || password.length > 128) return fail("Use a password with at least 10 characters.");
+    const token = await env.DB.prepare("SELECT * FROM auth_tokens WHERE token_hash=? AND purpose='password_reset' AND used_at IS NULL AND expires_at>?").bind(tokenHash, nowIso()).first();
+    if (!token) return fail("This password reset link is invalid or expired.", 400);
+    const pw = await passwordRecord(password);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET password_hash=?,password_salt=?,password_iterations=?,updated_at=? WHERE id=?").bind(pw.hash,pw.salt,pw.iterations,nowIso(),token.user_id),
+      env.DB.prepare("UPDATE auth_tokens SET used_at=? WHERE user_id=? AND purpose='password_reset' AND used_at IS NULL").bind(nowIso(),token.user_id),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(token.user_id),
+    ]);
+    return response(request, env, { ok: true, message: "Password updated. Please sign in again." });
+  }
+  return null;
+}
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+async function uploadRoute(request, env, kind) {
+  const auth = await requireUser(request, env);
+  if (auth.error) return auth.error;
+  const isPrivate = kind === "private";
+  const max = isPrivate ? MAX_PRIVATE_BYTES : MAX_IMAGE_BYTES;
+  let form;
+  try { form = await request.formData(); } catch { return fail("Invalid upload form."); }
+  const file = form.get("file");
+  if (!file || typeof file === "string") return fail("Choose a file to upload.");
+  if (file.size < 1 || file.size > max) return fail(`File must be smaller than ${Math.floor(max / 1024 / 1024)} MB.`, 413);
+  const buffer = await file.arrayBuffer();
+  const type = sniff(new Uint8Array(buffer.slice(0, 12)));
+  const allowed = isPrivate ? PRIVATE_TYPES : IMAGE_TYPES;
+  if (!type || !allowed[type]) return fail(isPrivate ? "Only JPG, PNG, WebP or PDF files are allowed." : "Only JPG, PNG or WebP images are allowed.", 415);
+  const ext = allowed[type];
+  const folder = String(form.get("purpose") || (isPrivate ? "verification" : "listing"));
+  const allowedFolders = isPrivate ? ["verification","receipt"] : ["listing","profile"];
+  if (!allowedFolders.includes(folder)) return fail("Invalid upload purpose.");
+  const key = `${auth.user.id}/${folder}/${uuid()}.${ext}`;
+  const bucket = isPrivate ? env.PRIVATE_FILES : env.PUBLIC_MEDIA;
+  if (!bucket) return fail("Cloudflare R2 storage is not configured.", 503);
+  await bucket.put(key, buffer, { httpMetadata: { contentType: type, cacheControl: isPrivate ? "private, no-store" : "public, max-age=31536000, immutable" }, customMetadata: { ownerId: auth.user.id, purpose: folder } });
+  const base = String(env.PUBLIC_MEDIA_BASE_URL || "").replace(/\/$/, "");
+  return response(request, env, isPrivate
+    ? { key, private: true, fileName: String(file.name || "upload").slice(0,120), contentType: type }
+    : { key, url: `${base}/${key}`, contentType: type }, 201);
+}
+async function listingsRoute(request, env, url) {
+  if (url.pathname === "/api/listings" && request.method === "GET") {
+    const user = await currentUser(request, env);
+    const category = url.searchParams.get("category");
+    const country = url.searchParams.get("country") || "NG";
+    const city = url.searchParams.get("city");
+    const search = url.searchParams.get("q");
+    const own = url.searchParams.get("mine") === "1";
+    const conditions = [];
+    const values = [];
+    if (own) {
+      if (!user) return fail("Please sign in to view your listings.", 401);
+      conditions.push("l.owner_id=?"); values.push(user.id);
+    } else if (user?.role === "admin" && url.searchParams.get("all") === "1") {
+      // Admin moderation queue can request all statuses.
+    } else {
+      conditions.push("l.status='approved'");
+    }
+    if (category) { conditions.push("l.category=?"); values.push(category); }
+    if (country) { conditions.push("l.country_code=?"); values.push(country.toUpperCase()); }
+    if (city) { conditions.push("l.city=?"); values.push(city); }
+    if (search) { conditions.push("(l.title LIKE ? OR l.description LIKE ?)"); values.push(`%${search.slice(0,80)}%`, `%${search.slice(0,80)}%`); }
+    const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || 30),1),100);
+    const rows = await env.DB.prepare(`SELECT l.*,u.display_name AS seller_name,u.photo_url AS seller_photo FROM listings l JOIN users u ON u.id=l.owner_id ${conditions.length ? "WHERE "+conditions.join(" AND ") : ""} ORDER BY l.is_promoted DESC,l.created_at DESC LIMIT ?`)
+      .bind(...values,limit).all();
+    const ids = rows.results.map(r => r.id);
+    let imageRows = [];
+    if (ids.length) {
+      const placeholders = ids.map(() => "?").join(",");
+      imageRows = (await env.DB.prepare(`SELECT listing_id,public_url,sort_order FROM listing_images WHERE listing_id IN (${placeholders}) ORDER BY sort_order`).bind(...ids).all()).results;
+    }
+    const byListing = new Map();
+    for (const image of imageRows) byListing.set(image.listing_id,[...(byListing.get(image.listing_id)||[]),image.public_url]);
+    return response(request, env, { listings: rows.results.map(row => ({ ...row, images: byListing.get(row.id)||[], price: row.price_minor, seller: { id: row.owner_id, storeName: row.seller_name, logo: row.seller_photo } })) });
+  }
+  if (url.pathname === "/api/listings" && request.method === "POST") {
+    const auth = await requireUser(request, env);
+    if (auth.error) return auth.error;
+    if (!auth.user.email_verified) return fail("Verify your email before posting a listing.", 403);
+    const body = await parseJson(request);
+    const title = String(body.title || "").trim();
+    const category = String(body.category || "").trim();
+    const description = String(body.description || "").trim();
+    const price = Number(body.priceMinor ?? body.price);
+    if (title.length < 5 || title.length > 120) return fail("Listing title must be between 5 and 120 characters.");
+    if (!category || category.length > 60) return fail("Choose a valid listing category.");
+    if (!Number.isSafeInteger(price) || price < 0) return fail("Enter a valid listing price.");
+    const images = Array.isArray(body.imageKeys) ? body.imageKeys.slice(0,10) : [];
+    if (images.some(key => typeof key !== "string" || !key.startsWith(auth.user.id + "/listing/"))) return fail("One or more listing images do not belong to your account.",403);
+    const id = uuid();
+    await env.DB.prepare("INSERT INTO listings (id,owner_id,title,description,category,condition,price_minor,currency,negotiable,country_code,city,location_text,attributes_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .bind(id,auth.user.id,title,description,category,String(body.condition||"used"),price,String(body.currency||"NGN"),body.negotiable?1:0,String(body.countryCode||auth.user.country_code||"NG").toUpperCase(),String(body.city||""),String(body.location||""),JSON.stringify(body.attributes||{})).run();
+    for (let i=0;i<images.length;i++) {
+      const key=images[i];
+      const base=String(env.PUBLIC_MEDIA_BASE_URL||"").replace(/\/$/,"");
+      await env.DB.prepare("INSERT INTO listing_images (id,listing_id,owner_id,r2_key,public_url,sort_order) VALUES (?,?,?,?,?,?)")
+        .bind(uuid(),id,auth.user.id,key,`${base}/${key}`,i).run();
+    }
+    await audit(env,auth.user.id,"listing.created","listing",id);
+    return response(request,env,{ id,status:"pending",message:"Your listing has been submitted for review." },201);
+  }
+  const match = url.pathname.match(/^\/api\/listings\/([a-f0-9-]+)$/i);
+  if (match && request.method === "PATCH") {
+    const auth=await requireUser(request,env); if(auth.error)return auth.error;
+    const id=match[1], body=await parseJson(request);
+    const listing=await env.DB.prepare("SELECT * FROM listings WHERE id=?").bind(id).first();
+    if(!listing)return fail("Listing not found.",404);
+    if(listing.owner_id!==auth.user.id && auth.user.role!=="admin")return fail("You cannot edit this listing.",403);
+    if(auth.user.role!=="admin" && !["title","description","priceMinor","city","location","status"].every(k=>k in body) && body.status && !["paused","sold"].includes(body.status)) return fail("Invalid listing update.",400);
+    if(auth.user.role!=="admin" && body.status && !["paused","sold"].includes(body.status))return fail("Sellers may only pause or mark their listing as sold.",403);
+    const fields=[], values=[];
+    for(const [key,col] of [["title","title"],["description","description"],["priceMinor","price_minor"],["city","city"],["location","location_text"],["status","status"]]){
+      if(key in body){fields.push(col+"=?");values.push(key==="title"||key==="description"||key==="city"||key==="location"||key==="status"?String(body[key]):Number(body[key]));}
+    }
+    if(fields.length){fields.push("updated_at=?");values.push(nowIso());values.push(id);await env.DB.prepare(`UPDATE listings SET ${fields.join(",")} WHERE id=?`).bind(...values).run();}
+    await audit(env,auth.user.id,"listing.updated","listing",id,body);
+    return response(request,env,{ok:true});
+  }
+  if(match && request.method==="DELETE"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const listing=await env.DB.prepare("SELECT * FROM listings WHERE id=?").bind(match[1]).first();
+    if(!listing)return fail("Listing not found.",404);
+    if(listing.owner_id!==auth.user.id && auth.user.role!=="admin")return fail("You cannot delete this listing.",403);
+    await env.DB.prepare("UPDATE listings SET status='deleted',updated_at=? WHERE id=?").bind(nowIso(),match[1]).run();
+    await audit(env,auth.user.id,"listing.deleted","listing",match[1]);
+    return response(request,env,{ok:true});
+  }
+  return null;
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request, env) });
+    if (!isAllowedOrigin(request, env)) return fail("Origin not allowed.", 403);
+    if (url.pathname === "/api/health") return response(request, env, { ok: true, service: "dias-marketplace-api", time: nowIso() });
+    try {
+      const authResponse = await authRoutes(request, env, url);
+      if (authResponse) return authResponse;
+      if (url.pathname === "/api/uploads/images" && request.method === "POST") return await uploadRoute(request,env,"public");
+      if (url.pathname === "/api/uploads/private" && request.method === "POST") return await uploadRoute(request,env,"private");
+      const listingResponse = await listingsRoute(request,env,url);
+      if (listingResponse) return listingResponse;
+      return response(request,env,{error:"Not found."},404);
+    } catch (error) {
+      return response(request,env,{error:error instanceof Error ? error.message : "Unexpected server error."},500);
+    }
+  },
+};
