@@ -4,6 +4,7 @@ import 'dart:io' show File;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_screens.dart';
@@ -2848,14 +2849,24 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     showDiasporaAuthDialog(
       context,
       initialRegister: initialRegister,
+      onPickIdDocument: () async {
+        final picked = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+          allowMultiple: false,
+        );
+        return picked?.files.single.path;
+      },
       onAuthenticated: (result) {
         if (!mounted) return;
         setState(() {
           _isLoggedIn = true;
+          _isAdmin = result.role == 'admin';
           _currentUser = {
+            'uid': result.uid,
             'name': result.name,
             'email': result.email,
-            'phone': result.phone.isNotEmpty ? result.phone : '+234 803 456 7890',
+            'phone': result.phone,
             'isVerified': result.verified,
             'role': result.role,
             if (result.profileImage != null) 'profileImage': result.profileImage,
@@ -2863,14 +2874,21 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             if (result.country != null) 'country': result.country,
             if (result.profession != null) 'profession': result.profession,
           };
+          _profile['name'] = result.name;
+          _profile['phone'] = result.phone;
+          if (result.address != null) _profile['address'] = result.address!;
         });
-        if (result.pendingReview) return; // the dialog shows "Account Under Review"
+        _loadMarketplace();
+        _loadSavedListings();
+        if (result.pendingReview) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: const Color(0xFF0A3D2E),
-            content: Text(result.isNewAccount
-                ? '🎉 Account created! Welcome, ${result.name}.'
-                : '✓ Welcome back, ${result.name}!'),
+            content: Text(result.isNewAccount && !result.verified
+                ? 'Account created. Check your email to verify your address.'
+                : result.isNewAccount
+                    ? '🎉 Account created! Welcome, ${result.name}.'
+                    : '✓ Welcome back, ${result.name}!'),
           ),
         );
       },
