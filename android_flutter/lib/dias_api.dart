@@ -83,8 +83,8 @@ class DiasApi {
     return _decode(await http.Response.fromStream(streamed));
   }
 
-  static Future<Map<String, dynamic>> register(String name, String email, String password) async {
-    return _jsonRequest('/api/auth/register', method: 'POST', body: {'name': name, 'email': email, 'password': password});
+  static Future<Map<String, dynamic>> register(String name, String email, String password, {String phone = ''}) async {
+    return _jsonRequest('/api/auth/register', method: 'POST', body: {'name': name, 'email': email, 'password': password, 'phone': phone});
   }
 
   static Future<Map<String, dynamic>> login(String email, String password) async {
