@@ -340,11 +340,11 @@ export default function App() {
   const viewedUser: PublicUser | null = useMemo(() => {
     if (!viewedUserId) return null;
     if (viewedUserId === CURRENT_USER_ID) {
-      return userFromAccount(profileData, products.filter(isCurrentUserProduct));
+      return userFromAccount(profileData, products.filter(p => p.seller.id === accountProfile?.uid), undefined, undefined, accountProfile?.uid || '');
     }
     const match = products.find((p) => p.seller.id === viewedUserId);
     return match ? userFromSeller(match.seller) : null;
-  }, [viewedUserId, products, profileData]);
+  }, [viewedUserId, products, profileData, accountProfile?.uid]);
 
   const openProfile = (userId: string, fromProduct: Product | null = null) => {
     setProfileReturnProduct(fromProduct);
@@ -880,7 +880,7 @@ export default function App() {
             allProducts={products}
             onSelectProduct={(p) => setSelectedProduct(p)}
             onViewSeller={(seller) =>
-              openProfile(isCurrentUserProduct(selectedProduct) ? CURRENT_USER_ID : seller.id, selectedProduct)
+              openProfile(isCurrentUserProduct(selectedProduct, accountProfile?.uid) ? CURRENT_USER_ID : seller.id, selectedProduct)
             }
             onStartConversation={handleStartConversation}
             onAddToCart={handleAddToCart}
@@ -894,7 +894,7 @@ export default function App() {
           <UserProfileScreen
             user={viewedUser}
             products={products}
-            isOwnProfile={viewedUser.id === CURRENT_USER_ID}
+            isOwnProfile={viewedUserId === CURRENT_USER_ID}
             onBack={closeProfile}
             onSelectProduct={(p) => setSelectedProduct(p)}
             onMessage={() => {
