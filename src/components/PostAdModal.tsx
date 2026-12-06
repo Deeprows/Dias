@@ -25,6 +25,7 @@ interface PostAdModalProps {
   sellerSubscription?: SellerSubscription;
   currentActiveCount?: number;
   onOpenPlansModal?: () => void;
+  sellerName?: string;
 }
 
 export const PostAdModal: React.FC<PostAdModalProps> = ({
@@ -38,6 +39,7 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
   sellerSubscription,
   currentActiveCount = 0,
   onOpenPlansModal,
+  sellerName,
 }) => {
   const [step, setStep] = useState(1);
   const [title, setTitle] = useState('');
@@ -88,12 +90,12 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
       images: images.length > 0 ? images : ['https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800'],
       seller: {
         id: 'seller-current-user',
-        storeName: 'My Verified Store',
+        storeName: sellerName?.trim() || 'New Seller',
         logo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80',
         description: 'Independent verified creator and diaspora trader.',
-        rating: 5.0,
-        reviewCount: 1,
-        completedOrders: 1,
+        rating: 0,
+        reviewCount: 0,
+        completedOrders: 0,
         location: {
           country: targetCountry.name,
           countryCode: targetCountry.code,
@@ -101,10 +103,10 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
           flag: targetCountry.flag,
         },
         memberSince: 'Today',
-        isIdentityVerified: true,
-        isSellerVerified: true,
+        isIdentityVerified: false,
+        isSellerVerified: false,
         responseTime: '< 5 mins',
-        phoneContact: '0802 334 5590',
+        phoneContact: '',
       },
       location: {
         country: targetCountry.name,
@@ -112,7 +114,7 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
         city: city,
         flag: targetCountry.flag,
       },
-      isInspected: true,
+      isInspected: false,
       inspectionType: inspectionPreference,
       deliveryOptions: {
         hubPickupAvailable: true,
