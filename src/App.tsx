@@ -166,25 +166,6 @@ export default function App() {
   }, [accountProfile?.role, accountProfile?.sellerVerificationStatus]);
 
   useEffect(() => {
-    return subscribeMarketplaceConfig((config) => {
-      if (Array.isArray(config.sellerPlans) && config.sellerPlans.length) setSellerPlans(config.sellerPlans);
-      if (Array.isArray(config.promotionPackages) && config.promotionPackages.length) setPromotionPackages(config.promotionPackages);
-      setAdCampaigns(Array.isArray(config.adCampaigns) ? config.adCampaigns : []);
-    }, (error) => {
-      console.error('Marketplace configuration could not be loaded:', error);
-    });
-  }, [isAdmin]);
-
-  const activeAdCampaignId = adCampaigns.find(campaign => campaign.status === 'active')?.id || '';
-  useEffect(() => {
-    if (activeAdCampaignId) {
-      void recordMarketplaceAdEvent(activeAdCampaignId, 'impression').catch((error) => {
-        console.error('Ad impression could not be recorded:', error);
-      });
-    }
-  }, [activeAdCampaignId]);
-
-  useEffect(() => {
     try {
       return subscribeMarketplaceListings(accountProfile?.uid || null, (items) => {
         setProducts(items);
@@ -450,6 +431,25 @@ export default function App() {
   const [isPromoteModalOpen, setIsPromoteModalOpen] = useState(false);
   const [selectedProductToPromote, setSelectedProductToPromote] = useState<Product | null>(null);
   const [isPlansModalOpen, setIsPlansModalOpen] = useState(false);
+
+  useEffect(() => {
+    return subscribeMarketplaceConfig((config) => {
+      if (Array.isArray(config.sellerPlans) && config.sellerPlans.length) setSellerPlans(config.sellerPlans);
+      if (Array.isArray(config.promotionPackages) && config.promotionPackages.length) setPromotionPackages(config.promotionPackages);
+      setAdCampaigns(Array.isArray(config.adCampaigns) ? config.adCampaigns : []);
+    }, (error) => {
+      console.error('Marketplace configuration could not be loaded:', error);
+    });
+  }, [isAdmin]);
+
+  const activeAdCampaignId = adCampaigns.find(campaign => campaign.status === 'active')?.id || '';
+  useEffect(() => {
+    if (activeAdCampaignId) {
+      void recordMarketplaceAdEvent(activeAdCampaignId, 'impression').catch((error) => {
+        console.error('Ad impression could not be recorded:', error);
+      });
+    }
+  }, [activeAdCampaignId]);
 
   const [currentTime, setCurrentTime] = useState(() => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
 
