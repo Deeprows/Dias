@@ -25,7 +25,7 @@ jobs:
       - name: Validate Cloudflare Worker syntax
         run: node --check cloudflare/api-worker.js
       - name: Validate D1 migration SQL
-        run: python -c "import pathlib, sqlite3; sqlite3.connect(':memory:').executescript(pathlib.Path('cloudflare/migrations/0001_initial.sql').read_text())"
+        run: python -c "import pathlib, sqlite3; db=sqlite3.connect(':memory:'); [db.executescript(p.read_text()) for p in sorted(pathlib.Path('cloudflare/migrations').glob('*.sql'))]"
       - name: Type-check
         run: npm run lint
       - name: Build web app
