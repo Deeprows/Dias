@@ -3,7 +3,6 @@ import {
   collection,
   doc,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
   updateDoc,
@@ -45,7 +44,6 @@ export function subscribeMarketplaceListings(
   const publicQuery = query(
     collection(firestore, 'listings'),
     where('status', '==', 'approved'),
-    orderBy('createdAt', 'desc'),
   );
   const stopPublic = onSnapshot(publicQuery, (snapshot) => {
     publicItems = snapshot.docs.map((item) => productFromSnapshot(item.id, item.data()));
@@ -56,7 +54,6 @@ export function subscribeMarketplaceListings(
     ? onSnapshot(query(
         collection(firestore, 'listings'),
         where('ownerUid', '==', userId),
-        orderBy('createdAt', 'desc'),
       ), (snapshot) => {
         ownItems = snapshot.docs.map((item) => productFromSnapshot(item.id, item.data()));
         emit();
