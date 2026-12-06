@@ -92,6 +92,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   const [reviews, setReviews] = useState<Review[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
   // Report Seller State
   const [showReportModal, setShowReportModal] = useState(false);
   const [selectedReasonIndex, setSelectedReasonIndex] = useState(0);
@@ -206,7 +207,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
         setReportDetails('');
       }, 1500);
     } catch (error) {
-      setReviewError(error instanceof Error ? error.message : 'Your report could not be submitted.');
+      setReportError(error instanceof Error ? error.message : 'Your report could not be submitted.');
     }
   };
 
@@ -550,7 +551,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 mb-3">
-            <a
+            {whatsAppUrl ? <a
               href={whatsAppUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -558,7 +559,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
             >
               <MessageCircle className="w-4 h-4 fill-white text-white" />
               <span>Chat on WhatsApp</span>
-            </a>
+            </a> : <span className="py-2.5 px-3 bg-slate-200 text-slate-500 rounded-lg font-bold text-xs flex items-center justify-center">Seller contact unavailable</span>}
 
             <button
               onClick={() => setShowPhone(!showPhone)}
@@ -772,6 +773,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
       <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-2.5 flex items-center justify-center shadow-lg">
         <div className="w-full max-w-[430px] flex items-center gap-2.5">
           <button
+            disabled={!product.seller.phoneContact}
             onClick={() => setShowPhone(!showPhone)}
             className="flex-1 py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-slate-200"
           >
@@ -779,7 +781,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
             <span className="truncate">{showPhone ? product.seller.phoneContact : 'Call Seller'}</span>
           </button>
 
-          <a
+          {whatsAppUrl ? <a
             href={whatsAppUrl}
             target="_blank"
             rel="noopener noreferrer"
@@ -787,7 +789,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
           >
             <MessageCircle className="w-4 h-4 fill-white text-white" />
             <span>Chat on WhatsApp</span>
-          </a>
+          </a> : <span className="flex-[1.6] py-2.5 px-3 bg-slate-200 text-slate-500 rounded-xl font-bold text-xs flex items-center justify-center">Contact unavailable</span>}
         </div>
       </div>
 
@@ -812,17 +814,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
             </div>
 
             <form onSubmit={handleAddReview} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Your Name *</label>
-                <input
-                  type="text"
-                  value={newAuthor}
-                  onChange={(e) => setNewAuthor(e.target.value)}
-                  placeholder="e.g. Adebayo O."
-                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900"
-                  required
-                />
-              </div>
+              {reviewError && <p role="alert" className="rounded-lg bg-red-50 p-2.5 text-xs text-red-700">{reviewError}</p>}
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Rating Stars *</label>
@@ -948,6 +940,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
               </div>
             ) : (
               <form onSubmit={handleReportSubmit} className="space-y-3 text-xs">
+            {reportError && <p role="alert" className="rounded-lg bg-red-50 p-2.5 text-xs text-red-700">{reportError}</p>}
                 <p className="text-slate-600 font-medium">
                   Select reason for reporting <strong>{product.seller.storeName}</strong>:
                 </p>
