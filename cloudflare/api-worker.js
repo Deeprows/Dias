@@ -492,13 +492,15 @@ async function marketplaceRoutes(request, env, url) {
 
   if (path === "/api/conversations" && request.method === "GET") {
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
-    const rows=await env.DB.prepare(`SELECT c.*,l.title AS listing_title,l.price_minor,l.currency,l.id AS listing_id,b.display_name AS buyer_name,b.photo_url AS buyer_photo,s.display_name AS seller_name,s.photo_url AS seller_photo
+    const rows=await env.DB.prepare(`SELECT c.*,l.title AS listing_title,l.price_minor,l.currency,l.id AS listing_id,
+      (SELECT public_url FROM listing_images WHERE listing_id=l.id ORDER BY sort_order LIMIT 1) AS product_image,
+      b.display_name AS buyer_name,b.photo_url AS buyer_photo,s.display_name AS seller_name,s.photo_url AS seller_photo
       FROM conversations c JOIN listings l ON l.id=c.listing_id JOIN users b ON b.id=c.buyer_id JOIN users s ON s.id=c.seller_id
       WHERE c.buyer_id=? OR c.seller_id=? ORDER BY c.updated_at DESC LIMIT 100`).bind(auth.user.id,auth.user.id).all();
     return response(request,env,{conversations:rows.results.map(c=>({
       id:c.id,participantUids:[c.buyer_id,c.seller_id],buyerUid:c.buyer_id,sellerUid:c.seller_id,
       productId:c.listing_id,productTitle:c.listing_title,productPrice:c.price_minor/100,
-      productImage:"",buyerName:c.buyer_name,sellerName:c.seller_name,sellerPhoto:c.seller_photo||"",
+      productImage:c.product_image||"",buyerName:c.buyer_name,sellerName:c.seller_name,sellerPhoto:c.seller_photo||"",
       lastMessage:c.last_message,updatedAt:c.updated_at,
       unreadCountByUid:{[c.buyer_id]:c.buyer_unread,[c.seller_id]:c.seller_unread}
     }))});
@@ -531,12 +533,13 @@ async function marketplaceRoutes(request, env, url) {
       if(!text||text.length>4000)return fail("Messages must contain between 1 and 4,000 characters.");
       const recipient=conversation.buyer_id===auth.user.id?conversation.seller_id:conversation.buyer_id;
       const unreadColumn=conversation.buyer_id===auth.user.id?"seller_unread":"buyer_unread";
-      const messageId=uuid(), stamp=nowIso();
+      const messageId=uuid(), notificationId=uuid(), stamp=nowIso();
       await env.DB.batch([
         env.DB.prepare("INSERT INTO messages (id,conversation_id,sender_id,body) VALUES (?,?,?,?)").bind(messageId,conversationId,auth.user.id,text),
-        env.DB.prepare(`UPDATE conversations SET last_message=?,last_message_at=?,updated_at=?,${unreadColumn}=${unreadColumn}+1 WHERE id=?`).bind(text,stamp,stamp,conversationId)
+        env.DB.prepare(`UPDATE conversations SET last_message=?,last_message_at=?,updated_at=?,${unreadColumn}=${unreadColumn}+1 WHERE id=?`).bind(text,stamp,stamp,conversationId),
+        env.DB.prepare("INSERT INTO notifications (id,user_id,type,title,body,data_json) VALUES (?,?,?,?,?,?)")
+          .bind(notificationId,recipient,"message","New message",text.slice(0,180),JSON.stringify({conversationId}))
       ]);
-      await createNotification(env,recipient,"message","New message",text.slice(0,180),{conversationId});
       return response(request,env,{id:messageId,senderUid:auth.user.id,text,createdAt:stamp},201);
     }
     if(action==="read" && request.method==="POST"){
