@@ -7,12 +7,13 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured, firebaseSetupMessage } from './firebase';
-import type { Product } from '../types';
+import type { Product, PromotionPackage, SellerPlanConfig } from '../types';
 
 function requireDb() {
   if (!isFirebaseConfigured || !db) throw new Error(firebaseSetupMessage);
@@ -202,4 +203,67 @@ export async function getPublicPaymentDetails(): Promise<PublicPaymentDetails | 
     accountNumber: String(data.accountNumber || ''),
     instructions: data.instructions ? String(data.instructions) : undefined,
   };
+}
+
+export async function activatePromotionAfterPayment(
+  request: ManualPaymentRequest,
+  pkg: PromotionPackage,
+) {
+  if (!request.listingId) throw new Error('The payment request is missing its listing ID.');
+  const firestore = requireDb();
+  const activatedAt = new Date();
+  const expiresAt = new Date(activatedAt.getTime() + pkg.durationDays * 86400000);
+  await updateDoc(doc(firestore, 'listings', request.listingId), {
+    isPromoted: true,
+    isPaidPromotion: true,
+    promoType: pkg.title,
+    promotion: {
+      type: pkg.type,
+      packageTitle: pkg.title,
+      activatedAt: activatedAt.toISOString(),
+      expiresAt: expiresAt.toISOString(),
+      isExpired: false,
+    },
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function activateSellerPlanAfterPayment(
+  request: ManualPaymentRequest,
+  plan: SellerPlanConfig,
+  interval: 'monthly' | 'annual',
+) {
+  const firestore = requireDb();
+  const durationDays = interval === 'monthly' ? 30 : 365;
+  const renewalDate = new Date(Date.now() + durationDays * 86400000).toISOString();
+  await setDoc(doc(firestore, 'seller_subscriptions', request.userId), {
+    userId: request.userId,
+    planId: plan.id,
+    tier: plan.tier,
+    name: plan.name,
+    billingInterval: interval,
+    pricePaid: request.amount,
+    currency: 'NGN',
+    listingLimit: plan.listingLimit,
+    boostsRemaining: plan.monthlyBoosts,
+    renewalDate,
+    status: 'active',
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function recordConfirmedPaymentTransaction(request: ManualPaymentRequest) {
+  const firestore = requireDb();
+  await addDoc(collection(firestore, 'transactions'), {
+    userId: request.userId,
+    sellerId: request.userId,
+    amount: request.amount,
+    currency: 'NGN',
+    type: request.purpose === 'listing_promotion' ? 'promotion' : 'subscription',
+    description: request.packageName,
+    status: 'successful',
+    timestamp: serverTimestamp(),
+    invoiceNumber: request.reference,
+    paymentRequestId: request.id,
+  });
 }
