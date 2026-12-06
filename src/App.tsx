@@ -1668,14 +1668,14 @@ export default function App() {
                     <span className="text-slate-400">{orders.length}</span>
                   </button>
                   <button 
-                    onClick={() => setActiveTab('saved')
+                    onClick={() => setActiveTab('saved')}
                     className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 cursor-pointer"
                   >
                     <span>{t.savedAds}</span>
                     <span className="text-slate-400">{savedProducts.length}</span>
                   </button>
                   <button 
-                    onClick={() => alert('Diaspora Mall Trust & Hub Verification: All items are physically inspected before payments are captured.')}
+                    onClick={() => alert('Marketplace safety: verify the seller and item independently, agree delivery and inspection details before payment, and never send money under pressure. Dias does not currently provide escrow or guaranteed physical inspection.')}
                     className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 text-orange-700 font-bold cursor-pointer"
                   >
                     <span>{t.trustInspectionPolicy}</span>
