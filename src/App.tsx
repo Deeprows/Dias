@@ -31,6 +31,8 @@ import { SellerPlansModal } from './components/SellerPlansModal';
 import { SellerListingsManager } from './components/SellerListingsManager';
 import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
+import { isFirebaseConfigured } from './lib/firebase';
+import { subscribeToDiasAccount, type DiasporaAccountProfile } from './lib/auth';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -101,6 +103,18 @@ export default function App() {
 
   const t = useMemo(() => getTranslations(currentLanguage), [currentLanguage]);
 
+  useEffect(() => {
+    if (!isFirebaseConfigured) return;
+    try {
+      return subscribeToDiasAccount((_user, profile) => setAccountProfile(profile), (error) => {
+        console.error('Dias account session error:', error);
+      });
+    } catch (error) {
+      console.error('Firebase session could not start:', error);
+    }
+  }, []);
+
+
   // Price Range Slider Filter state
   const [minPrice, setMinPrice] = useState<number>(0);
   const [maxPrice, setMaxPrice] = useState<number>(70000000);
@@ -118,7 +132,8 @@ export default function App() {
   const [savedProductIds, setSavedProductIds] = useState<string[]>(['jiji-car-01']);
 
   // Admin role & panel state
-  const [isAdmin, setIsAdmin] = useState<boolean>(true);
+  const [accountProfile, setAccountProfile] = useState<DiasporaAccountProfile | null>(null);
+  const isAdmin = accountProfile?.role === 'admin';
   const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
 
   // Account Review & Verification State
@@ -1641,7 +1656,6 @@ export default function App() {
           onApproveProduct={handleApproveProduct}
           onRejectProduct={handleRejectProduct}
           isAdmin={isAdmin}
-          onToggleAdmin={() => setIsAdmin(!isAdmin)}
           sellerPlans={sellerPlans}
           onUpdateSellerPlans={setSellerPlans}
           promotionPackages={promotionPackages}
