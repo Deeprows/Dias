@@ -730,6 +730,99 @@ async function marketplaceRoutes(request, env, url) {
     return response(request,env,{ok:true});
   }
 
+  if(path==="/api/cart" && request.method==="GET"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const rows=await env.DB.prepare(`SELECT c.quantity,l.*,u.display_name AS seller_name,u.photo_url AS seller_photo,u.seller_verification_status,u.phone
+      FROM cart_items c JOIN listings l ON l.id=c.listing_id JOIN users u ON u.id=l.owner_id
+      WHERE c.user_id=? AND l.status='approved' ORDER BY c.created_at DESC`).bind(auth.user.id).all();
+    const ids=rows.results.map(row=>row.id);
+    let photos=[];
+    if(ids.length){const marks=ids.map(()=>"?").join(",");photos=(await env.DB.prepare(`SELECT listing_id,public_url,sort_order FROM listing_images WHERE listing_id IN (${marks}) ORDER BY sort_order`).bind(...ids).all()).results;}
+    const imageMap=new Map();
+    for(const photo of photos)imageMap.set(photo.listing_id,[...(imageMap.get(photo.listing_id)||[]),photo.public_url]);
+    return response(request,env,{items:rows.results.map(row=>({
+      quantity:row.quantity,product:{...row,images:imageMap.get(row.id)||[],seller:{id:row.owner_id,storeName:row.seller_name,logo:row.seller_photo||""}}
+    }))});
+  }
+  if(path==="/api/cart" && request.method==="POST"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const body=await parseJson(request), listingId=String(body.listingId||"");
+    const listing=await env.DB.prepare("SELECT id,owner_id,status FROM listings WHERE id=?").bind(listingId).first();
+    if(!listing||listing.status!=="approved")return fail("This listing is no longer available.",404);
+    if(listing.owner_id===auth.user.id)return fail("You cannot add your own listing to your cart.");
+    await env.DB.prepare("INSERT INTO cart_items (user_id,listing_id,quantity) VALUES (?,?,1) ON CONFLICT(user_id,listing_id) DO NOTHING").bind(auth.user.id,listingId).run();
+    return response(request,env,{ok:true});
+  }
+  const cartItem=path.match(/^\/api\/cart\/([a-f0-9-]+)$/i);
+  if(cartItem && request.method==="PATCH"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const body=await parseJson(request), quantity=Math.min(Math.max(Number(body.quantity||1),1),1);
+    await env.DB.prepare("UPDATE cart_items SET quantity=?,updated_at=? WHERE user_id=? AND listing_id=?").bind(quantity,nowIso(),auth.user.id,cartItem[1]).run();
+    return response(request,env,{ok:true});
+  }
+  if(cartItem && request.method==="DELETE"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    await env.DB.prepare("DELETE FROM cart_items WHERE user_id=? AND listing_id=?").bind(auth.user.id,cartItem[1]).run();
+    return response(request,env,{ok:true});
+  }
+  if(path==="/api/orders" && request.method==="POST"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    if(!auth.user.email_verified)return fail("Verify your email before placing an order.",403);
+    const cart=await env.DB.prepare(`SELECT c.listing_id,c.quantity,l.owner_id,l.title,l.price_minor,l.currency,l.status
+      FROM cart_items c JOIN listings l ON l.id=c.listing_id WHERE c.user_id=?`).bind(auth.user.id).all();
+    if(!cart.results.length)return fail("Your cart is empty.");
+    if(cart.results.some(item=>item.status!=="approved"||item.owner_id===auth.user.id))return fail("A cart item is no longer available.");
+    const groups=new Map();
+    for(const item of cart.results)groups.set(item.owner_id,[...(groups.get(item.owner_id)||[]),item]);
+    const statements=[], orderIds=[];
+    for(const [sellerId,items] of groups){
+      const orderId=uuid(), total=items.reduce((sum,item)=>sum+Number(item.price_minor)*Number(item.quantity),0);
+      orderIds.push(orderId);
+      statements.push(env.DB.prepare("INSERT INTO orders (id,buyer_id,seller_id,subtotal_minor,currency,delivery_details_json) VALUES (?,?,?,?,'NGN',?)")
+        .bind(orderId,auth.user.id,sellerId,total,JSON.stringify({deliveryNote:"Seller to contact buyer to agree delivery and inspection details."})));
+      for(const item of items)statements.push(env.DB.prepare("INSERT INTO order_items (order_id,listing_id,title_snapshot,price_minor,quantity) VALUES (?,?,?,?,?)")
+        .bind(orderId,item.listing_id,item.title,item.price_minor,item.quantity));
+      statements.push(env.DB.prepare("INSERT INTO notifications (id,user_id,type,title,body,data_json) VALUES (?,?, 'order',?,?,?)")
+        .bind(uuid(),sellerId,"New order request","A buyer has requested one or more of your listings.",JSON.stringify({orderId})));
+    }
+    statements.push(env.DB.prepare("DELETE FROM cart_items WHERE user_id=?").bind(auth.user.id));
+    await env.DB.batch(statements);
+    for(const orderId of orderIds)await audit(env,auth.user.id,"order.created","order",orderId);
+    return response(request,env,{ok:true,orderIds,status:"pending",message:"Your order request has been sent. No payment has been collected."},201);
+  }
+  if(path==="/api/orders" && request.method==="GET"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const rows=await env.DB.prepare(`SELECT o.*,b.display_name AS buyer_name,s.display_name AS seller_name
+      FROM orders o JOIN users b ON b.id=o.buyer_id JOIN users s ON s.id=o.seller_id
+      WHERE o.buyer_id=? OR o.seller_id=? ORDER BY o.created_at DESC LIMIT 200`).bind(auth.user.id,auth.user.id).all();
+    const ids=rows.results.map(row=>row.id);
+    let items=[];
+    if(ids.length){const marks=ids.map(()=>"?").join(",");items=(await env.DB.prepare(`SELECT * FROM order_items WHERE order_id IN (${marks})`).bind(...ids).all()).results;}
+    const itemMap=new Map();
+    for(const item of items)itemMap.set(item.order_id,[...(itemMap.get(item.order_id)||[]),item]);
+    return response(request,env,{orders:rows.results.map(row=>({...row,items:itemMap.get(row.id)||[]}))});
+  }
+  const orderMatch=path.match(/^\/api\/orders\/([a-f0-9-]+)$/i);
+  if(orderMatch && request.method==="PATCH"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const body=await parseJson(request), order=await env.DB.prepare("SELECT * FROM orders WHERE id=?").bind(orderMatch[1]).first();
+    if(!order)return fail("Order not found.",404);
+    const status=String(body.status||"");
+    const sellerAction=auth.user.id===order.seller_id&&["accepted","rejected","completed"].includes(status);
+    const buyerAction=auth.user.id===order.buyer_id&&status==="cancelled";
+    if(auth.user.role!=="admin"&&!sellerAction&&!buyerAction)return fail("You cannot update this order.",403);
+    if(!["accepted","rejected","cancelled","completed"].includes(status))return fail("Invalid order status.");
+    if(status==="completed"&&order.status!=="accepted")return fail("Only an accepted order can be completed.",409);
+    await env.DB.prepare("UPDATE orders SET status=?,updated_at=? WHERE id=?").bind(status,nowIso(),order.id).run();
+    if(status==="completed"){
+      await env.DB.prepare("UPDATE listings SET status='sold',updated_at=? WHERE id IN (SELECT listing_id FROM order_items WHERE order_id=?)").bind(nowIso(),order.id).run();
+    }
+    const recipient=auth.user.id===order.buyer_id?order.seller_id:order.buyer_id;
+    await createNotification(env,recipient,"order","Order status updated",`Your order request is now ${status}.`,{orderId:order.id});
+    await audit(env,auth.user.id,"order."+status,"order",order.id);
+    return response(request,env,{ok:true,status});
+  }
+
   if(path==="/api/notifications" && request.method==="GET"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
     const rows=await env.DB.prepare("SELECT id,type,title,body,data_json,read_at,created_at FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100").bind(auth.user.id).all();
