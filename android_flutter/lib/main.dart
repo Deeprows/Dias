@@ -175,6 +175,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     'email': '',
     'phone': '',
     'isVerified': false,
+    'sellerVerificationStatus': 'not_submitted',
     'role': 'buyer',
   };
 
@@ -246,6 +247,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           'email': user['email'] ?? '',
           'phone': user['phone'] ?? '',
           'isVerified': user['emailVerified'] == true,
+          'sellerVerificationStatus': user['sellerVerificationStatus'] ?? 'not_submitted',
           'role': user['role'] ?? 'buyer',
           'profileImage': user['photoURL'] ?? '',
           'address': user['address'] ?? '',
@@ -2706,6 +2708,14 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   // TAB 4: PROFILE & SELLER MONETIZATION
   Widget _buildProfileTab() {
+    final verificationStatus = (_currentUser['sellerVerificationStatus'] ?? 'not_submitted').toString();
+    final accountBadge = _isAdmin
+        ? 'Dias admin'
+        : verificationStatus == 'approved'
+            ? 'Verified seller'
+            : verificationStatus == 'pending_review'
+                ? 'Seller verification pending'
+                : 'Buyer account';
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
@@ -2749,7 +2759,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             children: [
                               Text(_currentUser['name'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                               const SizedBox(width: 4),
-                              const Icon(Icons.verified, color: Color(0xFFFF6600), size: 16),
+                              if (_currentUser['isVerified'] == true) const Icon(Icons.mark_email_read, color: Colors.green, size: 15),
                             ],
                           ),
                           Text('${_currentUser['phone']} · ${_currentUser['email']}', style: const TextStyle(color: Colors.grey, fontSize: 11)),
@@ -2764,7 +2774,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                   border: Border.all(color: Colors.orange.shade200),
                                 ),
                                 child: Text(
-                                  _currentUser['role'] == 'seller' ? 'Verified Hub Seller · NIN Linked' : 'Verified Diaspora Buyer',
+                                  accountBadge,
                                   style: const TextStyle(color: Color(0xFFFF6600), fontSize: 9.5, fontWeight: FontWeight.bold),
                                 ),
                               ),
@@ -2781,7 +2791,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                     _isAdmin = false;
                                     _notifications.clear();
                                     _savedProductIds.clear();
-                                    _currentUser = {'uid': '', 'name': '', 'email': '', 'phone': '', 'isVerified': false, 'role': 'buyer'};
+                                    _currentUser = {'uid': '', 'name': '', 'email': '', 'phone': '', 'isVerified': false, 'sellerVerificationStatus': 'not_submitted', 'role': 'buyer'};
                                   });
                                   await _loadMarketplace();
                                   ScaffoldMessenger.of(context).showSnackBar(
@@ -3087,6 +3097,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             'email': result.email,
             'phone': result.phone,
             'isVerified': result.verified,
+            'sellerVerificationStatus': result.pendingReview ? 'pending_review' : 'not_submitted',
             'role': result.role,
             if (result.profileImage != null) 'profileImage': result.profileImage,
             if (result.address != null) 'address': result.address,
