@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
+import { uploadDiasFile } from '../lib/api';
 import { 
   X, 
   ShieldCheck, 
   CheckCircle2, 
-  Plus, 
+  Upload, 
   ArrowRight, 
   Building2,
   Sparkles,
@@ -53,20 +54,38 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
   const [inspectionPreference, setInspectionPreference] = useState<'physical_hub' | 'remote_reviewed'>('physical_hub');
   const [description, setDescription] = useState('');
   
-  const [images, setImages] = useState<string[]>([
-    'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-    'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800',
-  ]);
-  const [customImageUrl, setCustomImageUrl] = useState('');
+  const [images, setImages] = useState<string[]>([]);
+  const [isUploadingImages, setIsUploadingImages] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [promotionTier, setPromotionTier] = useState<'free' | 'paid_homepage'>('free');
   const [submitted, setSubmitted] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleAddCustomImage = () => {
-    if (customImageUrl.trim()) {
-      setImages((prev) => [...prev, customImageUrl.trim()]);
-      setCustomImageUrl('');
+  const handleUploadImages = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const selected = Array.from(files);
+    if (images.length + selected.length > 10) {
+      setUploadError('You can upload up to 10 photos per listing.');
+      return;
+    }
+    setIsUploadingImages(true);
+    setUploadError(null);
+    try {
+      const uploaded: string[] = [];
+      for (const file of selected) {
+        if (!file.type.startsWith('image/')) throw new Error('Choose image files only.');
+        if (file.size > 8 * 1024 * 1024) throw new Error('Each photo must be 8 MB or smaller.');
+        const result = await uploadDiasFile(file, 'listing');
+        if (!result.url) throw new Error('The upload service did not return a public photo URL.');
+        uploaded.push(result.url);
+      }
+      setImages((previous) => [...previous, ...uploaded]);
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Photo upload failed. Please try again.');
+    } finally {
+      setIsUploadingImages(false);
     }
   };
 
