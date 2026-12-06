@@ -177,6 +177,9 @@ export async function clearDiasCart() {
 export async function createDiasOrder() {
   return diasApi<{ orderIds: string[]; status: string; message: string }>("/api/orders", { method: "POST", body: jsonBody({}) });
 }
+export async function updateDiasOrder(orderId: string, status: 'accepted' | 'rejected' | 'cancelled' | 'completed') {
+  await diasApi(`/api/orders/${encodeURIComponent(orderId)}`, { method: "PATCH", body: jsonBody({ status }) });
+}
 export function subscribeDiasOrders(userId: string, onChange: (orders: any[]) => void, onError: (error: Error) => void): Unsubscribe {
   return subscribeByPolling(async () => {
     const result = await diasApi<{ orders: any[] }>("/api/orders");
