@@ -33,7 +33,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { isFirebaseConfigured } from './lib/firebase';
 import { subscribeToDiasAccount, type DiasporaAccountProfile } from './lib/auth';
-import { createMarketplaceListing, subscribeMarketplaceListings } from './lib/marketplace';
+import { createMarketplaceListing, moderateMarketplaceListing, subscribeMarketplaceListings } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -122,11 +122,11 @@ export default function App() {
         setProducts(items);
       }, (error) => {
         console.error('Marketplace listings could not be loaded:', error);
-      });
+      }, isAdmin);
     } catch (error) {
       console.error('Marketplace listing feed could not start:', error);
     }
-  }, [accountProfile?.uid]);
+  }, [accountProfile?.uid, isAdmin]);
 
 
   // Price Range Slider Filter state
@@ -533,12 +533,22 @@ export default function App() {
     }
   };
 
-  const handleApproveProduct = (productId: string) => {
-    setProducts(prev => prev.map(p => p.id === productId ? { ...p, status: 'approved' } : p));
+  const handleApproveProduct = async (productId: string) => {
+    if (!isAdmin) return;
+    try {
+      await moderateMarketplaceListing(productId, 'approved');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'The listing could not be approved.');
+    }
   };
 
-  const handleRejectProduct = (productId: string) => {
-    setProducts(prev => prev.filter(p => p.id !== productId));
+  const handleRejectProduct = async (productId: string) => {
+    if (!isAdmin) return;
+    try {
+      await moderateMarketplaceListing(productId, 'rejected');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'The listing could not be rejected.');
+    }
   };
 
   // Monetization Handlers
