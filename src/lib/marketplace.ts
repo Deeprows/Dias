@@ -451,13 +451,24 @@ export function subscribeSellerSubscription(userId: string, onChange: (subscript
   }, onChange, onError, 15000);
 }
 
+function mapMonetizationTransaction(row: any): MonetizationTransaction {
+  return {
+    id: row.id, sellerId: row.user_id, amount: Number(row.amount_minor || 0) / 100,
+    currency: row.currency === "NGN" ? "₦" : row.currency,
+    type: row.purpose === "listing_promotion" ? "promotion" : "subscription",
+    description: row.description, status: "successful", timestamp: row.confirmed_at,
+    invoiceNumber: row.payment_request_id,
+  } as MonetizationTransaction;
+}
 export function subscribePlatformTransactions(onChange: (items: MonetizationTransaction[]) => void, onError: (error: Error) => void): Unsubscribe {
   return subscribeByPolling(async () => {
     const result = await diasApi<{ transactions: any[] }>("/api/admin/transactions");
-    return result.transactions.map(row => ({
-      id: row.id, sellerId: row.user_id, amount: Number(row.amount_minor || 0) / 100,
-      currency: row.currency === "NGN" ? "₦" : row.currency, type: row.purpose === "listing_promotion" ? "promotion" : "subscription",
-      description: row.description, status: "successful", timestamp: row.confirmed_at, invoiceNumber: row.payment_request_id,
-    } as MonetizationTransaction));
+    return result.transactions.map(mapMonetizationTransaction);
   }, onChange, onError, 15000);
+}
+export function subscribeMyTransactions(userId: string, onChange: (items: MonetizationTransaction[]) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(async () => {
+    const result = await diasApi<{ transactions: any[] }>("/api/seller/transactions");
+    return result.transactions.map(mapMonetizationTransaction);
+  }, onChange, onError, 20000);
 }
