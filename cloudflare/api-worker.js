@@ -558,7 +558,8 @@ async function marketplaceRoutes(request, env, url) {
         if(!listing||listing.owner_id!==item.user_id)return fail("The listing owner could not be verified.",409);
         const days=Math.min(Math.max(Number(body.durationDays||7),1),90);
         const expires=new Date(Date.now()+days*86400000).toISOString();
-        statements.push(env.DB.prepare("undefined").bind(item.package_name,expires,item.listing_id));
+        statements.push(env.DB.prepare("UPDATE listings SET is_promoted=1,promotion_type=?,promotion_expires_at=?,updated_at=? WHERE id=?")
+          .bind(item.package_name,expires,nowIso(),item.listing_id));
       } else {
         const planId=String(body.planId||"");
         const planName=String(body.planName||item.package_name);
