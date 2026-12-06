@@ -374,6 +374,7 @@ async function listingsRoute(request, env, url) {
         .bind(uuid(),id,auth.user.id,key,`${base}/${key}`,i).run();
     }
     await audit(env,auth.user.id,"listing.created","listing",id);
+    await notifyAdmins(env,"listing","New listing awaiting review",title,{listingId:id});
     return response(request,env,{ id,status:"pending",message:"Your listing has been submitted for review." },201);
   }
   const match = url.pathname.match(/^\/api\/listings\/([a-f0-9-]+)$/i);
@@ -487,6 +488,7 @@ async function marketplaceRoutes(request, env, url) {
         env.DB.prepare("INSERT INTO messages (id,conversation_id,sender_id,body) VALUES (?,?,?,?)").bind(messageId,conversationId,auth.user.id,text),
         env.DB.prepare(`UPDATE conversations SET last_message=?,last_message_at=?,updated_at=?,${unreadColumn}=${unreadColumn}+1 WHERE id=?`).bind(text,stamp,stamp,conversationId)
       ]);
+      await createNotification(env,recipient,"message","New message",text.slice(0,180),{conversationId});
       return response(request,env,{id:messageId,senderUid:auth.user.id,text,createdAt:stamp},201);
     }
     if(action==="read" && request.method==="POST"){
@@ -523,6 +525,7 @@ async function marketplaceRoutes(request, env, url) {
         .bind(String(body.legalName),String(body.phone),String(body.countryCode||"NG"),String(body.address),String(body.profession),String(body.bio||""),photoUrl,nowIso(),auth.user.id)
     ]);
     await audit(env,auth.user.id,"seller.verification.submitted","seller_verification",id);
+    await notifyAdmins(env,"verification","Seller verification awaiting review",String(body.legalName),{submissionId:id});
     return response(request,env,{id,status:"pending_review"},201);
   }
   if(path==="/api/admin/seller-verifications" && request.method==="GET"){
@@ -545,6 +548,7 @@ async function marketplaceRoutes(request, env, url) {
         .bind(decision,decision,decision,nowIso(),submission.user_id)
     ]);
     await audit(env,admin.user.id,"seller.verification."+decision,"seller_verification",submission.id);
+    await createNotification(env,submission.user_id,"verification",decision==="approved"?"Seller verification approved":"Seller verification update",decision==="approved"?"Your seller account is now approved.":"Your seller verification needs attention.",{submissionId:submission.id});
     return response(request,env,{ok:true});
   }
 
@@ -565,6 +569,7 @@ async function marketplaceRoutes(request, env, url) {
     const id=uuid();
     await env.DB.prepare("INSERT INTO payment_requests (id,user_id,purpose,listing_id,amount_minor,currency,package_id,package_name,sender_name,transfer_date,bank_reference,receipt_r2_key,receipt_url) VALUES (?,?,?,?,?,'NGN',?,?,?,?,?,?,?)")
       .bind(id,auth.user.id,purpose,body.listingId||null,amount,String(body.packageId),String(body.packageName),String(body.senderName),String(body.transferDate),String(body.bankReference),receiptKey,null).run();
+    await notifyAdmins(env,"payment","New bank transfer awaiting confirmation",String(body.packageName),{paymentRequestId:id});
     return response(request,env,{id,status:"pending"},201);
   }
   if(path==="/api/payment-requests" && request.method==="GET"){
@@ -607,6 +612,7 @@ async function marketplaceRoutes(request, env, url) {
     }
     await env.DB.batch(statements);
     await audit(env,admin.user.id,"payment."+status,"payment_request",item.id);
+    await createNotification(env,item.user_id,"payment",status==="approved"?"Payment confirmed":"Payment request rejected",status==="approved"?"Your payment was confirmed and the service was activated.":"Your payment request was rejected. Check the admin note or contact support.",{paymentRequestId:item.id});
     return response(request,env,{ok:true,status});
   }
 
@@ -674,6 +680,8 @@ async function marketplaceRoutes(request, env, url) {
     await env.DB.prepare("UPDATE listings SET status=?,rejection_reason=?,updated_at=? WHERE id=?")
       .bind(status,String(body.reason||""),nowIso(),listingReview[1]).run();
     await audit(env,admin.user.id,"listing."+status,"listing",listingReview[1]);
+    const listingOwner=await env.DB.prepare("SELECT owner_id,title FROM listings WHERE id=?").bind(listingReview[1]).first();
+    if(listingOwner) await createNotification(env,listingOwner.owner_id,"listing",status==="approved"?"Listing approved":"Listing not approved",status==="approved"?`Your listing "${listingOwner.title}" is now live.`:"Your listing needs changes before it can go live.",{listingId:listingReview[1]});
     return response(request,env,{ok:true});
   }
 
