@@ -2,7 +2,7 @@ name: Diaspora Mall - Native Flutter Android APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, marketplace-firebase-foundation ]
     tags:
       - 'v*'
   pull_request:
