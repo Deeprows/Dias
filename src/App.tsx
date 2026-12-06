@@ -75,7 +75,8 @@ import {
   Sparkles,
   ChevronRight,
   Info,
-  User
+  User,
+  UploadCloud
 } from 'lucide-react';
 
 export default function App() {
