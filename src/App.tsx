@@ -31,7 +31,8 @@ import { SellerPlansModal } from './components/SellerPlansModal';
 import { SellerListingsManager } from './components/SellerListingsManager';
 import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
-import { subscribeToDiasAccount, type DiasporaAccountProfile } from './lib/auth';
+import { subscribeToDiasAccount, updateDiasAccountProfile, type DiasporaAccountProfile } from './lib/auth';
+import { uploadDiasFile } from './lib/api';
 import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
@@ -1540,7 +1541,7 @@ export default function App() {
                 <div className="p-4 bg-white rounded-2xl border border-slate-200 flex items-center justify-between">
                   <div>
                     <h4 className="text-xs font-bold text-slate-900">CloudFlare Secured Account</h4>
-                    <p className="text-[11px] text-slate-500">Register or login with Gmail & ID documents</p>
+                    <p className="text-[11px] text-slate-500">Email and password or Google sign-in. Seller ID checks are securely reviewed.</p>
                   </div>
                   <button
                     onClick={() => setIsAuthOpen(true)}
@@ -1550,40 +1551,6 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="p-4 bg-slate-900 text-white rounded-2xl shadow-md space-y-2.5">
-                  <div className="flex items-center gap-2">
-                    <Bell className="w-4 h-4 text-[#FF6600] fill-[#FDE047]" />
-                    <h4 className="text-xs font-bold">Simulated Push Notification System</h4>
-                  </div>
-                  <p className="text-[11px] text-slate-300">Test live push notification toast overlays for price drops and messages:</p>
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <button
-                      onClick={() => setPushNotification({
-                        id: 'demo-price-' + Date.now(),
-                        title: '📉 Price Drop Alert!',
-                        body: 'Mercedes-Benz G-Class price dropped by ₦2,000,000!',
-                        type: 'price_drop',
-                        productId: 'jiji-car-01',
-                      })}
-                      className="px-3 py-2 bg-[#FF6600] hover:bg-[#E05A00] text-white text-xs font-bold rounded-xl cursor-pointer transition-colors"
-                    >
-                      Test Price Drop
-                    </button>
-                    <button
-                      onClick={() => setPushNotification({
-                        id: 'demo-msg-' + Date.now(),
-                        title: '💬 New Message from Seller',
-                        body: 'Ikeja Certified Wheels sent you a message about Toyota Land Cruiser.',
-                        type: 'message',
-                        productId: 'jiji-car-02',
-                      })}
-                      className="px-3 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold rounded-xl cursor-pointer transition-colors"
-                    >
-                      Test New Message
-                    </button>
-                  </div>
-                </div>
-
                 {isEditingProfile ? (
                   <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3 text-xs">
                     <h4 className="font-bold text-slate-900 pb-2 border-b border-slate-100">
@@ -1591,13 +1558,23 @@ export default function App() {
                     </h4>
 
                     <div>
-                      <label className="block font-semibold text-slate-700 mb-1">{t.profileImage} (URL)</label>
-                      <input
-                        type="text"
-                        value={profileData.profileImage}
-                        onChange={(e) => setProfileData({ ...profileData, profileImage: e.target.value })}
-                        className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
-                      />
+                      <label className="block font-semibold text-slate-700 mb-1">{t.profileImage}</label>
+                      <label className="flex items-center gap-2 rounded-xl border border-dashed border-orange-300 bg-orange-50 p-3 text-xs font-semibold text-[#D94F00] cursor-pointer">
+                        <UploadCloud className="w-4 h-4" />
+                        <span>Choose a new profile photo</span>
+                        <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.currentTarget.value = '';
+                          if (!file) return;
+                          try {
+                            const uploaded = await uploadDiasFile(file, 'profile');
+                            if (uploaded.url) setProfileData(previous => ({ ...previous, profileImage: uploaded.url! }));
+                          } catch (error) {
+                            alert(error instanceof Error ? error.message : 'Profile photo upload failed.');
+                          }
+                        }} />
+                      </label>
+                      {profileData.profileImage && <img src={profileData.profileImage} alt="Profile preview" className="mt-2 h-14 w-14 rounded-full object-cover border border-slate-200" />}
                     </div>
 
                     <div>
@@ -1612,37 +1589,20 @@ export default function App() {
 
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">{t.verifiedPhone}</label>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={profileData.phone}
-                          onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
-                          className="flex-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
-                        />
-                        <span className="px-3 py-2 bg-orange-100 text-[#FF6600] font-bold rounded-lg flex items-center gap-1 text-[11px]">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Verified
-                        </span>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-slate-700 mb-1">{t.validIdSubmission}</label>
-                      <select
-                        value={profileData.idType}
-                        onChange={(e) => setProfileData({ ...profileData, idType: e.target.value })}
-                        className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 mb-1"
-                      >
-                        <option>National Identity Card (NIN)</option>
-                        <option>International Passport</option>
-                        <option>Driver's License</option>
-                      </select>
                       <input
-                        type="text"
-                        value={profileData.idNumber}
-                        onChange={(e) => setProfileData({ ...profileData, idNumber: e.target.value })}
-                        placeholder="Enter ID Number / Upload Photo"
+                        type="tel"
+                        value={profileData.phone}
+                        onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
+                        placeholder="+234..."
                         className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
                       />
+                      <p className="mt-1 text-[10px] text-slate-500">Phone number is saved but is not marked verified until a verification process is completed.</p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <p className="font-semibold text-slate-700">{t.validIdSubmission}</p>
+                      <p className="mt-1 text-[11px] text-slate-600">Seller verification status: <strong>{accountProfile?.sellerVerificationStatus?.replace('_', ' ') || 'Not submitted'}</strong></p>
+                      <p className="mt-1 text-[10px] text-slate-500">Identity documents are uploaded privately and reviewed by Dias administrators. They cannot be edited here.</p>
                     </div>
 
                     <div>
@@ -1657,20 +1617,29 @@ export default function App() {
 
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">{t.mapTrackerAuth}</label>
-                      <div className="p-2.5 bg-orange-50 rounded-lg border border-orange-200 text-orange-900 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <MapPin className="w-4 h-4 text-[#FF6600]" />
-                          <span className="font-mono text-[11px]">{profileData.gpsCoords}</span>
-                        </div>
-                        <span className="text-[10px] bg-[#FF6600] text-white px-2 py-0.5 rounded-full font-bold">GPS Locked</span>
+                      <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-slate-600 flex items-center gap-2">
+                        <MapPin className="w-4 h-4 text-slate-400" />
+                        <span className="text-[11px]">No GPS location has been shared.</span>
                       </div>
                     </div>
 
                     <button
-                      onClick={() => {
-                        setIsEditingProfile(false);
-                        setProfileSuccessMessage(t.profileUpdated);
-                        setTimeout(() => setProfileSuccessMessage(null), 4000);
+                      onClick={async () => {
+                        if (!accountProfile?.uid) { setIsAuthOpen(true); return; }
+                        try {
+                          const updated = await updateDiasAccountProfile({
+                            displayName: profileData.name,
+                            phone: profileData.phone,
+                            address: profileData.address,
+                            photoURL: profileData.profileImage,
+                          });
+                          setAccountProfile(updated);
+                          setIsEditingProfile(false);
+                          setProfileSuccessMessage('Your profile has been saved securely.');
+                          setTimeout(() => setProfileSuccessMessage(null), 4000);
+                        } catch (error) {
+                          alert(error instanceof Error ? error.message : 'Your profile could not be saved.');
+                        }
                       }}
                       className="w-full py-2.5 bg-[#FF6600] hover:bg-[#E05A00] text-white font-bold rounded-xl shadow-md cursor-pointer"
                     >
@@ -1680,8 +1649,8 @@ export default function App() {
                 ) : (
                   <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 text-xs">
                     <div className="p-3.5 flex justify-between items-center">
-                      <span className="text-slate-500 font-medium">Valid ID Type</span>
-                      <span className="font-bold text-slate-900">{profileData.idType} ({profileData.idNumber})</span>
+                      <span className="text-slate-500 font-medium">Seller verification</span>
+                      <span className="font-bold text-slate-900 capitalize">{accountProfile?.sellerVerificationStatus?.replace('_', ' ') || 'Not submitted'}</span>
                     </div>
                     <div className="p-3.5 flex justify-between items-center">
                       <span className="text-slate-500 font-medium">Secured Address</span>
@@ -1695,7 +1664,7 @@ export default function App() {
                       onClick={() => setIsEditingProfile(true)}
                       className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 font-bold text-[#FF6600] cursor-pointer"
                     >
-                      <span>Update Identification & Address</span>
+                      <span>Update Profile & Address</span>
                       <span>→</span>
                     </button>
                   </div>
