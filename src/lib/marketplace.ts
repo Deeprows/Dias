@@ -111,6 +111,16 @@ export async function createMarketplaceListing(listing: Omit<Product, "id">, own
   return result.id;
 }
 
+export function subscribeDiasNotifications(onChange: (items: import("../types").AppNotification[]) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(async () => {
+    const result = await diasApi<{ notifications: import("../types").AppNotification[] }>("/api/notifications");
+    return result.notifications;
+  }, onChange, onError, 10000);
+}
+export async function markAllDiasNotificationsRead() {
+  await diasApi("/api/notifications/read-all", { method: "POST" });
+}
+
 export function subscribeSavedListingIds(userId: string, onChange: (ids: string[]) => void, onError: (error: Error) => void): Unsubscribe {
   return subscribeByPolling(async () => {
     const result = await diasApi<{ listingIds: string[] }>("/api/favorites");
