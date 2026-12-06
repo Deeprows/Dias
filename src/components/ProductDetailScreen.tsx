@@ -31,6 +31,7 @@ import {
 import { Product, SellerProfile } from '../types';
 import { ProductCard } from './ProductCard';
 import { Translations, LanguageCode } from '../utils/i18n';
+import { getMarketplaceReviews, submitMarketplaceReview } from '../lib/marketplace';
 
 interface Review {
   id: string;
@@ -51,6 +52,9 @@ interface ProductDetailScreenProps {
   onViewSeller?: (seller: SellerProfile) => void;
   onStartConversation: (product: Product, firstMessage: string) => Promise<void>;
   onAddToCart: (productId: string) => Promise<void> | void;
+  isPriceAlertActive: boolean;
+  onTogglePriceAlert: (productId: string) => Promise<void> | void;
+  onReportListing: (listingId: string, reason: string, details: string) => Promise<void>;
   t: Translations;
   currentLanguage: LanguageCode;
 }
@@ -65,6 +69,9 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   onViewSeller,
   onStartConversation,
   onAddToCart,
+  isPriceAlertActive,
+  onTogglePriceAlert,
+  onReportListing,
   t,
   currentLanguage,
 }) => {
@@ -81,55 +88,10 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   const [zoomScale, setZoomScale] = useState<number>(1);
   const [zoomPosition, setZoomPosition] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  // Escrow / Trust Tracker & Inspection Window Countdown State
-  const [escrowStatus, setEscrowStatus] = useState<'none' | 'held_in_escrow' | 'released_to_seller'>('none');
-  const [countdownSeconds, setCountdownSeconds] = useState<number>(48 * 3600); // 48 hours local Hub inspection window
-
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (escrowStatus === 'held_in_escrow' && countdownSeconds > 0) {
-      timer = setInterval(() => {
-        setCountdownSeconds(prev => (prev > 0 ? prev - 1 : 0));
-      }, 1000);
-    }
-    return () => clearInterval(timer);
-  }, [escrowStatus, countdownSeconds]);
-
-  const formatCountdown = (totalSeconds: number) => {
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-    return `${hours.toString().padStart(2, '0')}h ${minutes.toString().padStart(2, '0')}m ${seconds.toString().padStart(2, '0')}s`;
-  };
-
-  // Price Alert State
-  const [isPriceAlertActive, setIsPriceAlertActive] = useState(false);
-  const [alertToast, setAlertToast] = useState<string | null>(null);
-
-  // Seller Reviews State
-  const [reviews, setReviews] = useState<Review[]>([
-    {
-      id: 'rev-1',
-      author: 'Chinedu E.',
-      rating: 5,
-      date: '2 days ago',
-      comment: 'Inspected at Ikeja Hub. Condition was exactly as described. Very trustworthy seller!',
-      verifiedHub: true,
-    },
-    {
-      id: 'rev-2',
-      author: 'Amina K.',
-      rating: 5,
-      date: '1 week ago',
-      comment: 'Smooth escrow transaction. Funds were released after successful delivery.',
-      verifiedHub: true,
-    },
-  ]);
-  const [showReviewModal, setShowReviewModal] = useState(false);
-  const [newRating, setNewRating] = useState(5);
-  const [newComment, setNewComment] = useState('');
-  const [newAuthor, setNewAuthor] = useState('');
-
+  // Real reviews are loaded from Cloudflare after a completed order.
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
   // Report Seller State
   const [showReportModal, setShowReportModal] = useState(false);
   const [selectedReasonIndex, setSelectedReasonIndex] = useState(0);
@@ -140,9 +102,27 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
     setActivePhotoIndex(0);
   }, [product.id]);
 
-  const images = product.images.length > 0 ? product.images : [
-    'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=900'
-  ];
+  useEffect(() => {
+    let active = true;
+    setReviewsLoading(true);
+    getMarketplaceReviews(product.id)
+      .then((rows) => {
+        if (!active) return;
+        setReviews(rows.map((row: any) => ({
+          id: row.id,
+          author: row.reviewer_name || 'Dias buyer',
+          rating: Number(row.rating || 0),
+          date: row.created_at || '',
+          comment: row.comment || '',
+          verifiedHub: true,
+        })));
+      })
+      .catch(() => { if (active) setReviews([]); })
+      .finally(() => { if (active) setReviewsLoading(false); });
+    return () => { active = false; };
+  }, [product.id]);
+
+  const images = product.images || [];
 
   const safeActiveIndex = activePhotoIndex < images.length ? activePhotoIndex : 0;
   const sidePhotos = images
@@ -214,44 +194,38 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
     }, 1800);
   };
 
-  const handleReportSubmit = (e: React.FormEvent) => {
+  const handleReportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setReportSubmitted(true);
-    setTimeout(() => {
-      setReportSubmitted(false);
-      setShowReportModal(false);
-      setReportDetails('');
-    }, 2500);
+    const reason = ['Suspicious or fraudulent listing', 'Prohibited or illegal item', 'Misleading description or photos', 'Seller behaviour or safety concern'][selectedReasonIndex] || 'Other';
+    try {
+      await onReportListing(product.id, reason, reportDetails);
+      setReportSubmitted(true);
+      window.setTimeout(() => {
+        setReportSubmitted(false);
+        setShowReportModal(false);
+        setReportDetails('');
+      }, 1500);
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : 'Your report could not be submitted.');
+    }
   };
 
-  const handleAddReview = (e: React.FormEvent) => {
+  const handleAddReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newComment.trim()) return;
-
-    const review: Review = {
-      id: 'rev-' + Date.now(),
-      author: newAuthor.trim() || 'Verified Buyer',
-      rating: newRating,
-      date: 'Just now',
-      comment: newComment.trim(),
-      verifiedHub: true,
-    };
-
-    setReviews(prev => [review, ...prev]);
-    setShowReviewModal(false);
-    setNewComment('');
-    setNewAuthor('');
-  };
-
-  const togglePriceAlert = () => {
-    const nextState = !isPriceAlertActive;
-    setIsPriceAlertActive(nextState);
-    if (nextState) {
-      setAlertToast(`🔔 Price Alert Enabled for ID [${product.id}]! Push notification will fire if price drops below ${product.priceFormatted || product.price}.`);
-    } else {
-      setAlertToast('🔕 Price Alert disabled.');
+    setReviewError(null);
+    try {
+      await submitMarketplaceReview(product.id, newRating, newComment.trim());
+      const rows = await getMarketplaceReviews(product.id);
+      setReviews(rows.map((row: any) => ({
+        id: row.id, author: row.reviewer_name || 'Dias buyer', rating: Number(row.rating || 0),
+        date: row.created_at || '', comment: row.comment || '', verifiedHub: true,
+      })));
+      setShowReviewModal(false);
+      setNewComment('');
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : 'Only buyers with a completed order can review this listing.');
     }
-    setTimeout(() => setAlertToast(null), 3500);
   };
 
   // Dynamically generate pre-filled WhatsApp message with product title, price, and deep link
@@ -262,9 +236,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
     } else if (cleanPhone.length === 10 && (cleanPhone.startsWith('8') || cleanPhone.startsWith('7') || cleanPhone.startsWith('9'))) {
       cleanPhone = '234' + cleanPhone;
     }
-    if (!cleanPhone) {
-      cleanPhone = '2348034567890';
-    }
+    if (!cleanPhone) return null;
 
     const productUrl = `${window.location.origin}/?product=${encodeURIComponent(product.id)}`;
     const formattedPrice = product.priceFormatted || `₦${product.price.toLocaleString()}`;
@@ -277,14 +249,6 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
 
   return (
     <div className="bg-[#FAF8F5] min-h-screen pb-24">
-      {/* Toast Alert */}
-      {alertToast && (
-        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-2xl flex items-center gap-2 border border-orange-500 animate-in fade-in slide-in-from-top-3">
-          <BellRing className="w-4 h-4 text-[#FF6600]" />
-          <span>{alertToast}</span>
-        </div>
-      )}
-
       {/* Top App Bar */}
       <div className="bg-white px-3 py-2.5 flex items-center justify-between border-b border-slate-200 sticky top-0 z-40 shadow-2xs">
         <button
@@ -554,7 +518,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
 
             {/* SET PRICE ALERT BUTTON */}
             <button
-              onClick={togglePriceAlert}
+              onClick={() => void onTogglePriceAlert(product.id)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer shadow-xs ${
                 isPriceAlertActive
                   ? 'bg-amber-500 text-slate-950 ring-2 ring-amber-400'
