@@ -20,6 +20,7 @@ import {
   Eye,
   MousePointerClick,
 } from 'lucide-react';
+import type { ManualPaymentRequest } from '../lib/marketplace';
 import {
   Product,
   SellerPlanConfig,
@@ -42,9 +43,11 @@ interface AdminPanelModalProps {
   adCampaigns: AdBannerCampaign[];
   onUpdateAdCampaigns: (campaigns: AdBannerCampaign[]) => void;
   transactions: MonetizationTransaction[];
+  paymentRequests: ManualPaymentRequest[];
+  onReviewPaymentRequest: (request: ManualPaymentRequest, status: 'approved' | 'rejected') => void;
 }
 
-type AdminTab = 'queue' | 'plans' | 'promotions' | 'ads' | 'revenue';
+type AdminTab = 'queue' | 'payments' | 'plans' | 'promotions' | 'ads' | 'revenue';
 
 const inputCls =
   'w-full px-3 py-2.5 bg-white rounded-xl border border-slate-300 text-slate-900 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#FF6600] focus:border-transparent';
@@ -83,6 +86,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   adCampaigns,
   onUpdateAdCampaigns,
   transactions,
+  paymentRequests,
+  onReviewPaymentRequest,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('queue');
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
@@ -227,6 +232,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
   const tabs: { id: AdminTab; label: string; icon: React.ReactNode }[] = [
     { id: 'queue', label: `Pending Ads (${pendingProducts.length})`, icon: <Clock className="w-5 h-5" /> },
+    { id: 'payments', label: `Bank Transfers (${paymentRequests.filter((item) => item.status === 'pending').length})`, icon: <Building2 className="w-5 h-5" /> },
     { id: 'plans', label: `Seller Plans (${sellerPlans.length})`, icon: <Layers className="w-5 h-5" /> },
     { id: 'promotions', label: `Promotions (${promotionPackages.length})`, icon: <Rocket className="w-5 h-5" /> },
     { id: 'ads', label: `Ad Banners (${adCampaigns.length})`, icon: <ImageIcon className="w-5 h-5" /> },
@@ -795,6 +801,20 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {/* TAB: MANUAL BANK TRANSFER REVIEW */}
+              {activeTab === 'payments' && (
+                <div className="space-y-4">
+                  <SectionHeader icon={<Building2 className="w-5 h-5 text-emerald-600" />} title={`Manual Bank Transfers (${paymentRequests.filter((item) => item.status === 'pending').length} pending)`} subtitle="Check the actual bank statement before approving any transfer." />
+                  {paymentRequests.length === 0 ? <div className="py-12 text-center text-sm text-slate-500">No bank-transfer requests have been submitted.</div> : paymentRequests.map((request) => (
+                    <div key={request.id} className={`${cardCls} p-4 space-y-3`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2"><div><h5 className="font-bold text-slate-900">{request.packageName}</h5><p className="text-[11px] text-slate-500">{request.purpose.replace('_', ' ')} · User {request.userId}</p></div><span className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${request.status === 'pending' ? 'bg-amber-100 text-amber-800' : request.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>{request.status}</span></div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600"><p><strong>Amount:</strong> ₦ {request.amount.toLocaleString()}</p><p><strong>Transfer name:</strong> {request.senderName}</p><p><strong>Transfer date:</strong> {request.transferDate}</p><p><strong>Reference:</strong> <span className="font-mono">{request.reference}</span></p><p><strong>Submitted:</strong> {request.createdAt ? new Date(request.createdAt).toLocaleString() : '—'}</p>{request.receiptUrl && <p><strong>Receipt:</strong> <a href={request.receiptUrl} target="_blank" rel="noreferrer" className="text-orange-700 underline">Open receipt</a></p>}</div>
+                      {request.status === 'pending' && <div className="flex flex-wrap gap-2"><button onClick={() => onReviewPaymentRequest(request, 'approved')} className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white">Confirm payment & activate</button><button onClick={() => onReviewPaymentRequest(request, 'rejected')} className="rounded-lg bg-red-50 px-4 py-2 text-xs font-bold text-red-700">Reject payment</button></div>}
+                    </div>
+                  ))}
                 </div>
               )}
 
