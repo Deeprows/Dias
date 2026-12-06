@@ -214,6 +214,12 @@ class DiasApi {
   static Future<Map<String, dynamic>> fetchAdminListings() =>
       _jsonRequest('/api/admin/listings?status=all');
 
+  static Future<Map<String, dynamic>> fetchNotifications() => _jsonRequest('/api/notifications');
+
+  static Future<void> markAllNotificationsRead() async {
+    await _jsonRequest('/api/notifications/read-all', method: 'POST');
+  }
+
   static Future<List<String>> fetchFavoriteIds() async {
     final result = await _jsonRequest('/api/favorites');
     return (result['listingIds'] as List? ?? []).map((value) => value.toString()).toList();
