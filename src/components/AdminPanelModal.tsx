@@ -22,6 +22,7 @@ import {
   MousePointerClick,
 } from 'lucide-react';
 import type { ManualPaymentRequest, SellerVerificationSubmission } from '../lib/marketplace';
+import { diasApiUrl } from '../lib/api';
 import {
   Product,
   SellerPlanConfig,
