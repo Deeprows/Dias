@@ -111,6 +111,34 @@ export async function createMarketplaceListing(listing: Omit<Product, "id">, own
   return result.id;
 }
 
+export function subscribePriceAlertIds(userId: string, onChange: (ids: string[]) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(async () => {
+    const result = await diasApi<{ listingIds: string[] }>("/api/price-alerts");
+    return result.listingIds;
+  }, onChange, onError, 20000);
+}
+export async function setListingPriceAlert(listingId: string, enabled: boolean) {
+  if (enabled) {
+    await diasApi("/api/price-alerts", { method: "POST", body: jsonBody({ listingId }) });
+  } else {
+    await diasApi(`/api/price-alerts/${encodeURIComponent(listingId)}`, { method: "DELETE" });
+  }
+}
+export async function reportMarketplaceListing(listingId: string, reason: string, details: string) {
+  await diasApi(`/api/listings/${encodeURIComponent(listingId)}/report`, {
+    method: "POST", body: jsonBody({ reason, details }),
+  });
+}
+export async function submitMarketplaceReview(listingId: string, rating: number, comment: string) {
+  await diasApi(`/api/listings/${encodeURIComponent(listingId)}/reviews`, {
+    method: "POST", body: jsonBody({ rating, comment }),
+  });
+}
+export async function getMarketplaceReviews(listingId: string) {
+  const result = await diasApi<{ reviews: any[] }>(`/api/listings/${encodeURIComponent(listingId)}/reviews`);
+  return result.reviews;
+}
+
 export function subscribeCart(userId: string, onChange: (items: CartItem[]) => void, onError: (error: Error) => void): Unsubscribe {
   return subscribeByPolling(async () => {
     const result = await diasApi<{ items: Array<{ quantity: number; product: any }> }>("/api/cart");
