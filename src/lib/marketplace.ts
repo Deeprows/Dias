@@ -67,7 +67,7 @@ export function subscribeMarketplaceListings(
       const result = await diasApi<{ listings: any[] }>("/api/admin/listings?status=all");
       return result.listings.map(toProduct);
     }
-    const publicResult = await diasApi<{ listings: any[] }>("/api/listings?country=NG&limit=100");
+    const publicResult = await diasApi<{ listings: any[] }>("/api/listings?limit=100");
     const ownResult = userId
       ? await diasApi<{ listings: any[] }>("/api/listings?mine=1&limit=100")
       : { listings: [] };
