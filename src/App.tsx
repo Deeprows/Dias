@@ -32,7 +32,7 @@ import { SellerListingsManager } from './components/SellerListingsManager';
 import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { subscribeToDiasAccount, type DiasporaAccountProfile } from './lib/auth';
-import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
+import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -154,6 +154,16 @@ export default function App() {
     }
   }, [accountProfile?.uid, isAdmin]);
   
+  useEffect(() => {
+    if (!accountProfile?.uid) {
+      setSavedProductIds([]);
+      return;
+    }
+    return subscribeSavedListingIds(accountProfile.uid, setSavedProductIds, (error) => {
+      console.error('Saved listings could not be loaded:', error);
+    });
+  }, [accountProfile?.uid]);
+
   useEffect(() => {
     if (!isAdmin) {
       setTransactions([]);
@@ -549,10 +559,18 @@ export default function App() {
     });
   }, [products, searchQuery, selectedCategoryId, minPrice, maxPrice]);
 
-  const toggleBookmark = (id: string) => {
-    setSavedProductIds((prev) => 
-      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
-    );
+  const toggleBookmark = async (id: string) => {
+    if (!accountProfile?.uid) {
+      setIsAuthOpen(true);
+      return;
+    }
+    const alreadySaved = savedProductIds.includes(id);
+    try {
+      await setSavedListing(id, !alreadySaved);
+      setSavedProductIds((previous) => alreadySaved ? previous.filter(x => x !== id) : [...previous, id]);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Your saved listings could not be updated.');
+    }
   };
 
   const handleAddProduct = async (newProd: Partial<Product>) => {
