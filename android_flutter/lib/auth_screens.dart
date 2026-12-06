@@ -219,6 +219,7 @@ class _AuthFlowState extends State<_AuthFlow> {
         phone: (user['phone'] ?? '').toString(),
         role: (user['role'] ?? 'buyer').toString(),
         verified: user['emailVerified'] == true,
+        pendingReview: user['sellerVerificationStatus'] == 'pending_review',
         isNewAccount: _register,
       ));
       Navigator.of(context).pop();
@@ -240,16 +241,21 @@ class _AuthFlowState extends State<_AuthFlow> {
       _pName.text = (user['displayName'] ?? '').toString();
       _pPhone.text = (user['phone'] ?? '').toString();
       if (!mounted) return;
-      if (user['sellerVerificationStatus'] == 'approved') {
+      if (user['sellerVerificationStatus'] == 'approved' || user['sellerVerificationStatus'] == 'pending_review') {
         widget.onAuthenticated(DiasporaAuthResult(
           uid: (user['uid'] ?? user['id'] ?? '').toString(),
           name: (user['displayName'] ?? '').toString(),
           email: (user['email'] ?? '').toString(),
           phone: (user['phone'] ?? '').toString(),
-          role: (user['role'] ?? 'seller').toString(),
+          role: (user['role'] ?? 'buyer').toString(),
           verified: user['emailVerified'] == true,
+          pendingReview: user['sellerVerificationStatus'] == 'pending_review',
         ));
-        Navigator.of(context).pop();
+        if (user['sellerVerificationStatus'] == 'approved') {
+          Navigator.of(context).pop();
+        } else {
+          _setStage(_Stage.review);
+        }
       } else {
         _setStage(_Stage.profile);
       }
