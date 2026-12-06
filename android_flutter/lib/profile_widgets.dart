@@ -942,7 +942,7 @@ class PushSimulatorCard extends StatelessWidget {
 // ---------------------------------------------------------------------------
 class IdentityCard extends StatelessWidget {
   final Map<String, String> profile;
-  final ValueChanged<Map<String, String>> onSave;
+  final Future<void> Function(Map<String, String>) onSave;
   const IdentityCard({super.key, required this.profile, required this.onSave});
 
   @override
@@ -955,11 +955,11 @@ class IdentityCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _row('Valid ID Type', '${profile['idType']} (${profile['idNumber']})'),
+          _row('Account name', profile['name'] ?? ''),
           const Divider(height: 1),
-          _row('Secured Address', profile['address'] ?? ''),
+          _row('Phone / WhatsApp', profile['phone'] ?? ''),
           const Divider(height: 1),
-          _row('GPS Location Tracker', profile['gps'] ?? '', valueColor: const Color(0xFFC2410C)),
+          _row('Address', profile['address'] ?? ''),
           const Divider(height: 1),
           InkWell(
             onTap: () => _openEditor(context),
@@ -969,7 +969,7 @@ class IdentityCard extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: const [
-                  Text('Update Identification & Address',
+                  Text('Edit account details',
                       style: TextStyle(color: kBrandOrange, fontWeight: FontWeight.bold, fontSize: 12)),
                   Text('→', style: TextStyle(color: kBrandOrange, fontWeight: FontWeight.bold)),
                 ],
@@ -981,24 +981,24 @@ class IdentityCard extends StatelessWidget {
     );
   }
 
-  Widget _row(String label, String value, {Color? valueColor}) {
+  Widget _row(String label, String value) {
     return Padding(
       padding: const EdgeInsets.all(14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 100,
+            width: 110,
             child: Text(label, style: const TextStyle(color: Colors.black54, fontSize: 12, fontWeight: FontWeight.w500)),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              value,
+              value.isEmpty ? 'Not provided' : value,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.right,
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: valueColor ?? Colors.black87),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.black87),
             ),
           ),
         ],
@@ -1018,7 +1018,7 @@ class IdentityCard extends StatelessWidget {
 
 class _IdentityEditor extends StatefulWidget {
   final Map<String, String> profile;
-  final ValueChanged<Map<String, String>> onSave;
+  final Future<void> Function(Map<String, String>) onSave;
   const _IdentityEditor({required this.profile, required this.onSave});
 
   @override
@@ -1026,45 +1026,34 @@ class _IdentityEditor extends StatefulWidget {
 }
 
 class _IdentityEditorState extends State<_IdentityEditor> {
-  late TextEditingController _name;
-  late TextEditingController _phone;
-  late TextEditingController _idNumber;
-  late TextEditingController _address;
-  late String _idType;
-
-  static const List<String> _idTypes = [
-    'National Identity Card (NIN)',
-    'International Passport',
-    "Driver's License",
-  ];
+  late final TextEditingController _name;
+  late final TextEditingController _phone;
+  late final TextEditingController _address;
+  bool _saving = false;
 
   @override
   void initState() {
     super.initState();
     _name = TextEditingController(text: widget.profile['name']);
     _phone = TextEditingController(text: widget.profile['phone']);
-    _idNumber = TextEditingController(text: widget.profile['idNumber']);
     _address = TextEditingController(text: widget.profile['address']);
-    final current = widget.profile['idType'] ?? _idTypes.first;
-    _idType = _idTypes.contains(current) ? current : _idTypes.first;
   }
 
   @override
   void dispose() {
     _name.dispose();
     _phone.dispose();
-    _idNumber.dispose();
     _address.dispose();
     super.dispose();
   }
 
   InputDecoration _dec(String label) => InputDecoration(
-        labelText: label,
-        isDense: true,
-        filled: true,
-        fillColor: const Color(0xFFF8FAFC),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-      );
+    labelText: label,
+    isDense: true,
+    filled: true,
+    fillColor: const Color(0xFFF8FAFC),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -1079,56 +1068,17 @@ class _IdentityEditorState extends State<_IdentityEditor> {
             Row(
               children: [
                 const Expanded(
-                  child: Text('Upgrade Profile & Verify Identity',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: Text('Edit account details', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 ),
                 IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
               ],
             ),
             const SizedBox(height: 8),
-            TextField(controller: _name, decoration: _dec('Full Name / Store Name')),
+            TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: _dec('Full name')),
             const SizedBox(height: 10),
-            TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: _dec('Verified Phone Number')),
+            TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: _dec('Phone / WhatsApp')),
             const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: _idType,
-              isExpanded: true,
-              decoration: _dec('Valid Means of ID'),
-              items: _idTypes.map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontSize: 13)))).toList(),
-              onChanged: (v) => setState(() => _idType = v ?? _idType),
-            ),
-            const SizedBox(height: 10),
-            TextField(controller: _idNumber, decoration: _dec('ID Number')),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _address,
-              maxLines: 2,
-              decoration: _dec('Physical Address (hidden from the public, secured by Diaspora Mall)'),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.orange.shade50,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.orange.shade200),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.location_on, color: kBrandOrange, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(widget.profile['gps'] ?? '',
-                        style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(color: kBrandOrange, borderRadius: BorderRadius.circular(10)),
-                    child: const Text('GPS Locked', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              ),
-            ),
+            TextField(controller: _address, maxLines: 2, decoration: _dec('Address')),
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
@@ -1139,17 +1089,26 @@ class _IdentityEditorState extends State<_IdentityEditor> {
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                onPressed: () {
-                  final updated = Map<String, String>.from(widget.profile);
-                  updated['name'] = _name.text.trim().isEmpty ? (widget.profile['name'] ?? '') : _name.text.trim();
-                  updated['phone'] = _phone.text.trim();
-                  updated['idType'] = _idType;
-                  updated['idNumber'] = _idNumber.text.trim();
-                  updated['address'] = _address.text.trim();
-                  widget.onSave(updated);
-                  Navigator.pop(context);
+                onPressed: _saving ? null : () async {
+                  setState(() => _saving = true);
+                  final updated = Map<String, String>.from(widget.profile)
+                    ..['name'] = _name.text.trim()
+                    ..['phone'] = _phone.text.trim()
+                    ..['address'] = _address.text.trim();
+                  try {
+                    await widget.onSave(updated);
+                    if (mounted) Navigator.pop(context);
+                  } catch (error) {
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(error is DiasApiException ? error.message : 'Profile could not be saved.')),
+                    );
+                  } finally {
+                    if (mounted) setState(() => _saving = false);
+                  }
                 },
-                child: const Text('Save & Verify Profile', style: TextStyle(fontWeight: FontWeight.bold)),
+                child: _saving
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('Save profile', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ),
           ],
