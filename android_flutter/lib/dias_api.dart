@@ -202,6 +202,15 @@ class DiasApi {
   static Future<Map<String, dynamic>> fetchListings({bool mine = false}) =>
       _jsonRequest('/api/listings?limit=100${mine ? '&mine=1' : ''}');
 
+  static Future<Map<String, dynamic>> fetchSubscription() => _jsonRequest('/api/seller/subscription');
+
+  static Future<void> redeemPromotionCredit(String listingId, {int durationDays = 7, String packageName = 'Seller boost'}) async {
+    await _jsonRequest('/api/listings/$listingId/promote-credit', method: 'POST', body: {
+      'durationDays': durationDays,
+      'packageName': packageName,
+    });
+  }
+
   static Future<Map<String, dynamic>> fetchAdminListings() =>
       _jsonRequest('/api/admin/listings?status=all');
 
