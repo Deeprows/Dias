@@ -3999,14 +3999,14 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         children: [
           const Padding(
             padding: EdgeInsets.all(16),
-            child: Text('Select Marketplace Hub Country', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            child: Text('Select marketplace region', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ),
           ListTile(title: const Text('Lagos, Nigeria 🇳🇬'), onTap: () { setState(() => _selectedCity = 'Lagos 🇳🇬'); Navigator.pop(ctx); }),
           ListTile(title: const Text('Abuja, Nigeria 🇳🇬'), onTap: () { setState(() => _selectedCity = 'Abuja 🇳🇬'); Navigator.pop(ctx); }),
           ListTile(title: const Text('Accra, Ghana 🇬🇭'), onTap: () { setState(() => _selectedCity = 'Accra 🇬🇭'); Navigator.pop(ctx); }),
           ListTile(title: const Text('Nairobi, Kenya 🇰🇪'), onTap: () { setState(() => _selectedCity = 'Nairobi 🇰🇪'); Navigator.pop(ctx); }),
           ListTile(title: const Text('London, UK 🇬🇧'), onTap: () { setState(() => _selectedCity = 'London 🇬🇧'); Navigator.pop(ctx); }),
-          ListTile(title: const Text('Atlanta, US 🇺🇸 (Global Trade Center)'), onTap: () { setState(() => _selectedCity = 'Atlanta 🇺🇸'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('Atlanta, US 🇺🇸'), onTap: () { setState(() => _selectedCity = 'Atlanta 🇺🇸'); Navigator.pop(ctx); }),
         ],
       ),
     );
