@@ -704,9 +704,6 @@ export default function App() {
 
     await activatePromotionWithSellerCredit(product.id, accountProfile.uid, pkg);
     await refreshMarketplaceListings(accountProfile.uid, isAdmin).then(setProducts);
-    await loadSellerSubscription();
-    await markAllDiasNotificationsRead().catch(() => undefined);
-    await subscribeDiasNotifications(setNotifications, () => undefined);
 
   };
 
@@ -747,29 +744,6 @@ export default function App() {
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Listing could not be deleted.');
     }
-  };
-
-  const handleTogglePauseProduct = (productId: string) => {
-    setProducts(prev => prev.map(p => {
-      if (p.id === productId) {
-        const newStatus = p.status === 'paused' ? 'approved' : 'paused';
-        return { ...p, status: newStatus };
-      }
-      return p;
-    }));
-  };
-
-  const handleMarkProductAsSold = (productId: string) => {
-    setProducts(prev => prev.map(p => {
-      if (p.id === productId) {
-        return { ...p, status: 'sold' };
-      }
-      return p;
-    }));
-  };
-
-  const handleDeleteProduct = (productId: string) => {
-    setProducts(prev => prev.filter(p => p.id !== productId));
   };
 
   const handleAdClick = (campaignId: string) => {
