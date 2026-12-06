@@ -170,6 +170,35 @@ class DiasApi {
     return _decode(await http.Response.fromStream(streamed));
   }
 
+  static Future<Map<String, dynamic>> createListing({
+    required String title,
+    required String description,
+    required String category,
+    required String condition,
+    required num priceNaira,
+    required String countryCode,
+    required String city,
+    required List<String> imageUrls,
+  }) async {
+    final imageKeys = imageUrls.map((value) {
+      final uri = Uri.tryParse(value);
+      if (uri == null || !uri.hasAuthority) return '';
+      return uri.pathSegments.join('/');
+    }).where((value) => value.isNotEmpty).toList();
+    return _jsonRequest('/api/listings', method: 'POST', body: {
+      'title': title,
+      'description': description,
+      'category': category,
+      'condition': condition,
+      'priceMinor': (priceNaira * 100).round(),
+      'currency': 'NGN',
+      'countryCode': countryCode,
+      'city': city,
+      'location': city,
+      'imageKeys': imageKeys,
+    });
+  }
+
   static Future<Map<String, dynamic>> fetchListings({bool mine = false}) =>
       _jsonRequest('/api/listings?limit=100${mine ? '&mine=1' : ''}');
 
