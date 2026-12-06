@@ -50,7 +50,9 @@ jobs:
 
       - name: Build release APK
         working-directory: ./android_flutter
-        run: flutter build apk --release
+        env:
+          IMAGE_UPLOAD_URL: ${{ secrets.IMAGE_UPLOAD_URL }}
+        run: flutter build apk --release --dart-define=IMAGE_UPLOAD_URL="$IMAGE_UPLOAD_URL"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
