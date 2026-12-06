@@ -125,7 +125,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <div className="bg-[#FF6600] text-white pt-2 pb-3 px-3.5 shadow-md sticky top-0 z-40">
+    <div className="bg-[#FF6600] text-white pt-2 pb-4 px-4 shadow-md sticky top-0 z-40 rounded-b-3xl">
       {/* Branded Logo & Tagline at Top Left + Language Selector Top Right */}
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-orange-400/30 max-w-lg mx-auto">
         <div className="flex items-center gap-2">
@@ -215,10 +215,10 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="flex items-center gap-2 max-w-lg mx-auto" ref={searchContainerRef}>
         <button
           onClick={onOpenLocationModal}
-          className="flex items-center justify-between gap-1 bg-white text-slate-800 px-3 py-2 rounded-lg text-xs font-semibold shadow-xs shrink-0 hover:bg-slate-50 transition-colors cursor-pointer min-w-[105px]"
+          className="flex items-center justify-between gap-1.5 bg-white text-slate-800 px-4 h-12 rounded-2xl text-sm font-semibold shadow-sm shrink-0 hover:bg-slate-50 transition-colors cursor-pointer min-w-[120px]"
         >
-          <span className="truncate max-w-[80px]">{activeCity || activeCountry.name}</span>
-          <ChevronDown className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+          <span className="truncate max-w-[90px]">{activeCity || activeCountry.name}</span>
+          <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
         </button>
 
         {/* Search Bar with Listening Animation & Recent Searches Dropdown */}
@@ -229,28 +229,28 @@ export const Header: React.FC<HeaderProps> = ({
             onChange={(e) => onSearchChange(e.target.value)}
             onFocus={() => setIsFocused(true)}
             placeholder={isListening ? 'Listening for voice input...' : searchPlaceholder}
-            className={`w-full bg-white text-slate-900 placeholder:text-slate-400 text-xs px-3.5 py-2 pr-16 rounded-lg shadow-xs focus:outline-none focus:ring-2 focus:ring-orange-600 transition-all ${
+            className={`w-full h-12 bg-white text-slate-900 placeholder:text-slate-400 text-sm px-4 pr-20 rounded-2xl shadow-sm focus:outline-none focus:ring-2 focus:ring-orange-600 transition-all ${
               isListening ? 'ring-4 ring-yellow-400 placeholder:text-orange-600 font-bold bg-orange-50' : ''
             }`}
           />
           
-          <div className="absolute right-2 top-2 flex items-center gap-1.5">
+          <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
             <button
               type="button"
               onClick={handleVoiceSearch}
               className={`p-1 rounded-md transition-all cursor-pointer ${
-                isListening ? 'bg-red-500 text-white animate-pulse' : 'text-slate-500 hover:text-[#FF6600]'
+                isListening ? 'bg-red-500 text-white animate-pulse' : 'text-slate-600 hover:text-[#FF6600]'
               }`}
               title="Voice Search"
             >
-              <Mic className={`w-4 h-4 ${isListening ? 'animate-bounce' : ''}`} />
+              <Mic className={`w-5 h-5 ${isListening ? 'animate-bounce' : ''}`} />
             </button>
-            <Search className="w-4 h-4 text-slate-400 pointer-events-none" />
+            <Search className="w-5 h-5 text-slate-400 pointer-events-none" />
           </div>
 
           {/* VISUAL LISTENING ANIMATION OVERLAY */}
           {isListening && (
-            <div className="absolute -bottom-9 left-0 right-0 bg-slate-900 text-white text-[11px] font-semibold py-1.5 px-3 rounded-lg shadow-xl flex items-center justify-between z-50 border border-orange-500/50 animate-in fade-in slide-in-from-top-2">
+            <div className="absolute -bottom-10 left-0 right-0 bg-slate-900 text-white text-[11px] font-semibold py-1.5 px-3 rounded-lg shadow-xl flex items-center justify-between z-50 border border-orange-500/50 animate-in fade-in slide-in-from-top-2">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 bg-red-500 rounded-full animate-ping"></span>
                 <span>Listening... Speak now</span>
@@ -306,36 +306,36 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* 4 Quick Pills Row */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-2.5 max-w-lg mx-auto">
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-3 max-w-lg mx-auto">
         <button
           onClick={onSelectNiche}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-orange-800/40 hover:bg-orange-800 text-white rounded-lg text-[11px] font-semibold whitespace-nowrap shadow-2xs transition-colors cursor-pointer shrink-0 border border-orange-500/30"
+          className="flex items-center gap-2 px-4 py-2.5 bg-[#D95500] hover:bg-[#C24B00] text-white rounded-xl text-[15px] font-semibold whitespace-nowrap shadow-[0_2px_6px_rgba(120,40,0,0.25)] transition-colors cursor-pointer shrink-0 border border-orange-400/30"
         >
-          <span className="text-xs">🔍</span>
+          <span className="text-base">🔍</span>
           <span>Niche Intelligence</span>
         </button>
 
         <button
           onClick={onHowToSell}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-orange-800/40 hover:bg-orange-800 text-white rounded-lg text-[11px] font-semibold whitespace-nowrap shadow-2xs transition-colors cursor-pointer shrink-0 border border-orange-500/30"
+          className="flex items-center gap-2 px-4 py-2.5 bg-[#D95500] hover:bg-[#C24B00] text-white rounded-xl text-[15px] font-semibold whitespace-nowrap shadow-[0_2px_6px_rgba(120,40,0,0.25)] transition-colors cursor-pointer shrink-0 border border-orange-400/30"
         >
-          <span className="text-xs">💸</span>
+          <span className="text-base">💸</span>
           <span>How to sell</span>
         </button>
 
         <button
           onClick={onApplyJob}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-orange-800/40 hover:bg-orange-800 text-white rounded-lg text-[11px] font-semibold whitespace-nowrap shadow-2xs transition-colors cursor-pointer shrink-0 border border-orange-500/30"
+          className="flex items-center gap-2 px-4 py-2.5 bg-[#D95500] hover:bg-[#C24B00] text-white rounded-xl text-[15px] font-semibold whitespace-nowrap shadow-[0_2px_6px_rgba(120,40,0,0.25)] transition-colors cursor-pointer shrink-0 border border-orange-400/30"
         >
-          <span className="text-xs">💻</span>
+          <span className="text-base">💻</span>
           <span>Apply for job</span>
         </button>
 
         <button
           onClick={onHowToBuy}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-orange-800/40 hover:bg-orange-800 text-white rounded-lg text-[11px] font-semibold whitespace-nowrap shadow-2xs transition-colors cursor-pointer shrink-0 border border-orange-500/30"
+          className="flex items-center gap-2 px-4 py-2.5 bg-[#D95500] hover:bg-[#C24B00] text-white rounded-xl text-[15px] font-semibold whitespace-nowrap shadow-[0_2px_6px_rgba(120,40,0,0.25)] transition-colors cursor-pointer shrink-0 border border-orange-400/30"
         >
-          <span className="text-xs">🧺</span>
+          <span className="text-base">🧺</span>
           <span>How to buy</span>
         </button>
       </div>
