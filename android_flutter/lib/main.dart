@@ -169,9 +169,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   // Authentication State
   bool _isLoggedIn = false;
   Map<String, dynamic> _currentUser = {
-    'name': 'Guest User',
-    'email': 'guest@diasporamall.com',
-    'phone': '+234 803 456 7890',
+    'uid': '',
+    'name': '',
+    'email': '',
+    'phone': '',
     'isVerified': false,
     'role': 'buyer',
   };
@@ -535,21 +536,32 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     return _applySort(list);
   }
 
-  void _toggleBookmark(String productId) {
-    setState(() {
-      if (_savedProductIds.contains(productId)) {
-        _savedProductIds.remove(productId);
-      } else {
-        _savedProductIds.add(productId);
-      }
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(_savedProductIds.contains(productId) ? 'Ad saved to wishlist' : 'Ad removed from wishlist'),
-        duration: const Duration(seconds: 1),
-        backgroundColor: const Color(0xFFFF6600),
-      ),
-    );
+  Future<void> _toggleBookmark(String productId) async {
+    if (!_isLoggedIn) {
+      _showAuthModal();
+      return;
+    }
+    final saved = !_savedProductIds.contains(productId);
+    try {
+      await DiasApi.setFavorite(productId, saved);
+      if (!mounted) return;
+      setState(() {
+        if (saved) {
+          _savedProductIds.add(productId);
+        } else {
+          _savedProductIds.remove(productId);
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(saved ? 'Ad saved to your account' : 'Ad removed from saved listings'),
+          duration: const Duration(seconds: 1),
+          backgroundColor: const Color(0xFFFF6600),
+        ),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Saved listings could not be updated.')));
+    }
   }
 
   void _showInfo(String title, String message) {
@@ -2537,17 +2549,18 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                               const Spacer(),
                               TextButton(
                                 style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(50, 24)),
-                                onPressed: () {
+                                onPressed: () async {
+                                  try {
+                                    await DiasApi.logout();
+                                  } catch (_) {}
+                                  if (!mounted) return;
                                   setState(() {
                                     _isLoggedIn = false;
-                                    _currentUser = {
-                                      'name': 'Guest User',
-                                      'email': 'guest@diasporamall.com',
-                                      'phone': '+234 803 456 7890',
-                                      'isVerified': false,
-                                      'role': 'buyer',
-                                    };
+                                    _isAdmin = false;
+                                    _savedProductIds.clear();
+                                    _currentUser = {'uid': '', 'name': '', 'email': '', 'phone': '', 'isVerified': false, 'role': 'buyer'};
                                   });
+                                  await _loadMarketplace();
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(content: Text('You have signed out.')),
                                   );
