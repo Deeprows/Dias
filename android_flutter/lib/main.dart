@@ -191,7 +191,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   // Language, toasts, notifications & profile state
   String _lang = 'en';
-  bool _notifyInteractedSellers = true;
   bool _isListView = false;
   bool _freshAdded = false;
   String _sortBy = 'recommended';
@@ -362,12 +361,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getString('dm_lang');
-      final notify = prefs.getBool('dm_notify_sellers');
       final device = WidgetsBinding.instance.platformDispatcher.locale.languageCode;
       if (!mounted) return;
       setState(() {
         _lang = saved ?? detectDeviceLanguage(device);
-        _notifyInteractedSellers = notify ?? true;
       });
     } catch (_) {
       // Preferences are optional; keep defaults.
@@ -379,14 +376,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('dm_lang', code);
-    } catch (_) {}
-  }
-
-  Future<void> _setNotifySellers(bool v) async {
-    setState(() => _notifyInteractedSellers = v);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('dm_notify_sellers', v);
     } catch (_) {}
   }
 
@@ -2985,10 +2974,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
         // Pan-African language settings
         LanguageSettingsCard(currentLang: _lang, onChanged: _setLanguage),
-        const SizedBox(height: 12),
-
-        // Seller retention alerts
-        RetentionAlertsCard(enabled: _notifyInteractedSellers, onChanged: _setNotifySellers),
         const SizedBox(height: 12),
 
         // CloudFlare secured account
