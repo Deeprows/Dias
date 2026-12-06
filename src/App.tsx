@@ -22,6 +22,7 @@ import { PriceRangeFilter } from './components/PriceRangeFilter';
 import { MySalesAnalytics } from './components/MySalesAnalytics';
 import { NotificationsModal } from './components/NotificationsModal';
 import { CartDrawer } from './components/CartDrawer';
+import { OrdersScreen } from './components/OrdersScreen';
 import { SkillsPortfolioSection } from './components/SkillsPortfolioSection';
 import { LegalModal } from './components/LegalModal';
 import { Footer } from './components/Footer';
@@ -34,7 +35,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { subscribeToDiasAccount, updateDiasAccountProfile, verifyDiasEmail, type DiasporaAccountProfile } from './lib/auth';
 import { uploadDiasFile } from './lib/api';
-import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, subscribeSellerAnalytics, updateMarketplaceListing, deleteMarketplaceListing, selectFreeSellerPlan, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
+import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, subscribeSellerAnalytics, subscribeDiasOrders, updateDiasOrder, updateMarketplaceListing, deleteMarketplaceListing, selectFreeSellerPlan, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -82,7 +83,7 @@ import {
 } from 'lucide-react';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'home' | 'saved' | 'sell' | 'messages' | 'profile'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'saved' | 'sell' | 'messages' | 'profile' | 'orders'>('home');
   const [activeCountry, setActiveCountry] = useState<CountryHub>(SUPPORTED_COUNTRIES[0]);
   const [activeCity, setActiveCity] = useState<string>('All Nigeria');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -135,6 +136,8 @@ export default function App() {
   const [savedProductIds, setSavedProductIds] = useState<string[]>([]);
   const [priceAlertListingIds, setPriceAlertListingIds] = useState<string[]>([]);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
 
   // Admin role & panel state
@@ -191,6 +194,22 @@ export default function App() {
     }
     return subscribeDiasNotifications(setNotifications, (error) => {
       console.error('Dias notifications could not be loaded:', error);
+    });
+  }, [accountProfile?.uid]);
+
+  useEffect(() => {
+    if (!accountProfile?.uid) {
+      setOrders([]);
+      setOrdersLoading(false);
+      return;
+    }
+    setOrdersLoading(true);
+    return subscribeDiasOrders(accountProfile.uid, (items) => {
+      setOrders(items);
+      setOrdersLoading(false);
+    }, (error) => {
+      console.error('Dias orders could not be loaded:', error);
+      setOrdersLoading(false);
     });
   }, [accountProfile?.uid]);
 
@@ -595,6 +614,14 @@ export default function App() {
       setCartItems([]);
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Your basket could not be cleared.');
+    }
+  };
+
+  const handleUpdateOrder = async (orderId: string, status: 'accepted' | 'rejected' | 'cancelled' | 'completed') => {
+    try {
+      await updateDiasOrder(orderId, status);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Order status could not be updated.');
     }
   };
 
@@ -1260,7 +1287,16 @@ export default function App() {
               </div>
             )}
 
-            {activeTab === 'messages' && (
+            {activeTab === 'orders' && (
+          <OrdersScreen
+            orders={orders}
+            userId={accountProfile?.uid || ''}
+            loading={ordersLoading}
+            onUpdateStatus={handleUpdateOrder}
+          />
+        )}
+
+        {activeTab === 'messages' && (
               <MessagesScreen
                 userId={accountProfile?.uid || null}
                 userName={accountProfile?.displayName || 'Dias member'}
@@ -1624,8 +1660,15 @@ export default function App() {
                     <span>{t.postNewAd}</span>
                     <span className="text-[#FF6600] font-bold">+ SELL</span>
                   </button>
+                  <button
+                    onClick={() => setActiveTab('orders')}
+                    className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 cursor-pointer"
+                  >
+                    <span>My order requests</span>
+                    <span className="text-slate-400">{orders.length}</span>
+                  </button>
                   <button 
-                    onClick={() => setActiveTab('saved')}
+                    onClick={() => setActiveTab('saved')
                     className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 cursor-pointer"
                   >
                     <span>{t.savedAds}</span>
