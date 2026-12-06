@@ -270,8 +270,8 @@ export async function submitSellerVerification(userId: string, details: {
     body: jsonBody({
       legalName: details.fullName, phone: details.phone, address: details.address,
       countryCode: details.countryCode || details.country || "NG", profession: details.profession || "",
-      bio: details.bio || "", idType: details.idType, idNumber: details.idNumber,
-      documentKey: details.documentKey,
+      bio: details.bio || "", profileImage: details.profileImage || "",
+      idType: details.idType, idNumber: details.idNumber, documentKey: details.documentKey,
     }),
   });
 }
