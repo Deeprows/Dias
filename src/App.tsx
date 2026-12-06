@@ -33,7 +33,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { isFirebaseConfigured } from './lib/firebase';
 import { subscribeToDiasAccount, type DiasporaAccountProfile } from './lib/auth';
-import { activatePromotionAfterPayment, activateSellerPlanAfterPayment, createMarketplaceListing, moderateMarketplaceListing, recordConfirmedPaymentTransaction, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
+import { approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -658,16 +658,16 @@ export default function App() {
         if (request.purpose === 'listing_promotion') {
           const pkg = promotionPackages.find((item) => item.id === request.packageId);
           if (!pkg) throw new Error('The promotion package no longer exists. Update the package before approving this payment.');
-          await activatePromotionAfterPayment(request, pkg);
+          await approveManualPaymentRequest(request, { kind: 'promotion', pkg });
         } else {
           const plan = sellerPlans.find((item) => item.id === request.packageId);
           if (!plan) throw new Error('The seller plan no longer exists. Update the plan before approving this payment.');
           const interval = request.packageName.toLowerCase().includes('(annual)') ? 'annual' : 'monthly';
-          await activateSellerPlanAfterPayment(request, plan, interval);
+          await approveManualPaymentRequest(request, { kind: 'subscription', plan, interval });
         }
-        await recordConfirmedPaymentTransaction(request);
+      } else {
+        await reviewManualPaymentRequest(request.id, status);
       }
-      await reviewManualPaymentRequest(request.id, status);
       setPaymentRequests((prev) => prev.filter((item) => item.id !== request.id));
       if (status === 'approved') {
         setTransactions((prev) => [{
