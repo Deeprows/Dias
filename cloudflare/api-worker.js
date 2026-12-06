@@ -305,7 +305,7 @@ async function listingsRoute(request, env, url) {
   if (url.pathname === "/api/listings" && request.method === "GET") {
     const user = await currentUser(request, env);
     const category = url.searchParams.get("category");
-    const country = url.searchParams.get("country") || "NG";
+    const country = url.searchParams.get("country");
     const city = url.searchParams.get("city");
     const search = url.searchParams.get("q");
     const own = url.searchParams.get("mine") === "1";
@@ -349,7 +349,12 @@ async function listingsRoute(request, env, url) {
     if (!category || category.length > 60) return fail("Choose a valid listing category.");
     if (!Number.isSafeInteger(price) || price < 0) return fail("Enter a valid listing price.");
     const images = Array.isArray(body.imageKeys) ? body.imageKeys.slice(0,10) : [];
-    if (images.some(key => typeof key !== "string" || !key.startsWith(auth.user.id + "/listing/"))) return fail("One or more listing images do not belong to your account.",403);
+    if (!images.length) return fail("Upload at least one listing photo.");
+    for (const key of images) {
+      if (typeof key !== "string" || !key.startsWith(auth.user.id + "/listing/")) return fail("One or more listing images do not belong to your account.",403);
+      const object = await env.PUBLIC_MEDIA.head(key);
+      if (!object || object.customMetadata?.ownerId !== auth.user.id) return fail("One of the listing photos could not be verified.",403);
+    }
     const id = uuid();
     await env.DB.prepare("INSERT INTO listings (id,owner_id,title,description,category,condition,price_minor,currency,negotiable,country_code,city,location_text,attributes_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .bind(id,auth.user.id,title,description,category,String(body.condition||"used"),price,String(body.currency||"NGN"),body.negotiable?1:0,String(body.countryCode||auth.user.country_code||"NG").toUpperCase(),String(body.city||""),String(body.location||""),JSON.stringify(body.attributes||{})).run();
@@ -633,7 +638,15 @@ async function marketplaceRoutes(request, env, url) {
     const rows=status==="all"
       ? await env.DB.prepare("SELECT l.*,u.email,u.display_name FROM listings l JOIN users u ON u.id=l.owner_id WHERE l.status<>'deleted' ORDER BY l.created_at ASC LIMIT 500").all()
       : await env.DB.prepare("SELECT l.*,u.email,u.display_name FROM listings l JOIN users u ON u.id=l.owner_id WHERE l.status=? ORDER BY l.created_at ASC LIMIT 200").bind(status).all();
-    return response(request,env,{listings:rows.results});
+    const ids=rows.results.map(row=>row.id);
+    let photos=[];
+    if(ids.length){
+      const marks=ids.map(()=>"?").join(",");
+      photos=(await env.DB.prepare(`SELECT listing_id,public_url,sort_order FROM listing_images WHERE listing_id IN (${marks}) ORDER BY sort_order`).bind(...ids).all()).results;
+    }
+    const imageMap=new Map();
+    for(const photo of photos) imageMap.set(photo.listing_id,[...(imageMap.get(photo.listing_id)||[]),photo.public_url]);
+    return response(request,env,{listings:rows.results.map(row=>({...row,images:imageMap.get(row.id)||[]}))});
   }
   const listingReview=path.match(/^\/api\/admin\/listings\/([a-f0-9-]+)\/review$/i);
   if(listingReview && request.method==="POST"){
