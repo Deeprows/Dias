@@ -270,6 +270,24 @@ export async function markMarketplaceConversationRead(conversationId: string, _u
   await diasApi(`/api/conversations/${encodeURIComponent(conversationId)}/read`, { method: "POST" });
 }
 
+export interface MarketplaceConfigData {
+  sellerPlans: SellerPlanConfig[] | null;
+  promotionPackages: PromotionPackage[] | null;
+  adCampaigns: AdBannerCampaign[];
+}
+export function subscribeMarketplaceConfig(onChange: (config: MarketplaceConfigData) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(() => diasApi<MarketplaceConfigData>("/api/marketplace/config"), onChange, onError, 30000);
+}
+export async function saveMarketplaceConfig(values: { sellerPlans?: SellerPlanConfig[]; promotionPackages?: PromotionPackage[] }) {
+  await diasApi("/api/admin/marketplace/config", { method: "PUT", body: jsonBody(values) });
+}
+export async function saveMarketplaceAdCampaigns(campaigns: AdBannerCampaign[]) {
+  await diasApi("/api/admin/ad-campaigns", { method: "PUT", body: jsonBody({ campaigns }) });
+}
+export async function recordMarketplaceAdEvent(campaignId: string, event: "impression" | "click") {
+  await diasApi(`/api/ad-campaigns/${encodeURIComponent(campaignId)}/${event}`, { method: "POST", body: jsonBody({}) });
+}
+
 export type ManualPaymentPurpose = "seller_subscription" | "listing_promotion";
 export type ManualPaymentStatus = "pending" | "approved" | "rejected";
 export interface ManualPaymentRequest {
