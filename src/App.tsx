@@ -33,7 +33,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { isFirebaseConfigured } from './lib/firebase';
 import { subscribeToDiasAccount, type DiasporaAccountProfile } from './lib/auth';
-import { activatePromotionAfterPayment, activateSellerPlanAfterPayment, createMarketplaceListing, moderateMarketplaceListing, recordConfirmedPaymentTransaction, reviewManualPaymentRequest, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePlatformTransactions, subscribeSellerSubscription, type ManualPaymentRequest } from './lib/marketplace';
+import { activatePromotionAfterPayment, activateSellerPlanAfterPayment, createMarketplaceListing, moderateMarketplaceListing, recordConfirmedPaymentTransaction, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -122,6 +122,7 @@ export default function App() {
   // Admin role & panel state
   const [accountProfile, setAccountProfile] = useState<DiasporaAccountProfile | null>(null);
   const [paymentRequests, setPaymentRequests] = useState<ManualPaymentRequest[]>([]);
+  const [sellerVerifications, setSellerVerifications] = useState<SellerVerificationSubmission[]>([]);
   const isAdmin = accountProfile?.role === 'admin';
 
   useEffect(() => {
@@ -182,6 +183,20 @@ export default function App() {
       });
     } catch (error) {
       console.error('Manual payment queue could not start:', error);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !isAdmin) {
+      setSellerVerifications([]);
+      return;
+    }
+    try {
+      return subscribePendingSellerVerifications(setSellerVerifications, (error) => {
+        console.error('Seller verification queue could not be loaded:', error);
+      });
+    } catch (error) {
+      console.error('Seller verification queue could not start:', error);
     }
   }, [isAdmin]);
 
@@ -622,6 +637,17 @@ export default function App() {
       await moderateMarketplaceListing(productId, 'rejected');
     } catch (error) {
       alert(error instanceof Error ? error.message : 'The listing could not be rejected.');
+    }
+  };
+
+  const handleReviewSellerVerification = async (submission: SellerVerificationSubmission, decision: 'approved' | 'rejected') => {
+    if (!isAdmin) return;
+    try {
+      await reviewSellerVerification(submission, decision);
+      setSellerVerifications((prev) => prev.filter((item) => item.id !== submission.id));
+      alert(decision === 'approved' ? 'Seller verified. Selling privileges are now active.' : 'Seller verification rejected.');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Seller verification could not be reviewed.');
     }
   };
 
@@ -1819,6 +1845,8 @@ export default function App() {
           onUpdateAdCampaigns={setAdCampaigns}
           transactions={transactions}
           paymentRequests={paymentRequests}
+          sellerVerifications={sellerVerifications}
+          onReviewSellerVerification={handleReviewSellerVerification}
           onReviewPaymentRequest={handleReviewPaymentRequest}
         />
 
