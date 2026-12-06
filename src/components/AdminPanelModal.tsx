@@ -1,30 +1,31 @@
-import React, { useState } from 'react';
-import { 
-  X, 
-  ShieldCheck, 
-  CheckCircle2, 
-  XCircle, 
-  Clock, 
-  AlertCircle, 
-  DollarSign, 
-  Layers, 
-  Rocket, 
-  Image as ImageIcon, 
-  Receipt, 
-  Edit2, 
-  Save, 
-  Plus, 
-  Play, 
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import {
+  X,
+  ShieldCheck,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  AlertCircle,
+  Layers,
+  Rocket,
+  Image as ImageIcon,
+  Edit2,
+  Save,
+  Plus,
+  Play,
   Pause,
-  ExternalLink,
-  TrendingUp
+  TrendingUp,
+  Search,
+  MapPin,
+  Eye,
+  MousePointerClick,
 } from 'lucide-react';
-import { 
-  Product, 
-  SellerPlanConfig, 
-  PromotionPackage, 
-  AdBannerCampaign, 
-  MonetizationTransaction 
+import {
+  Product,
+  SellerPlanConfig,
+  PromotionPackage,
+  AdBannerCampaign,
+  MonetizationTransaction,
 } from '../types';
 
 interface AdminPanelModalProps {
@@ -44,6 +45,31 @@ interface AdminPanelModalProps {
   transactions: MonetizationTransaction[];
 }
 
+type AdminTab = 'queue' | 'plans' | 'promotions' | 'ads' | 'revenue';
+
+const inputCls =
+  'w-full px-3 py-2.5 bg-white rounded-xl border border-slate-300 text-slate-900 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#FF6600] focus:border-transparent';
+const labelCls = 'block text-xs font-bold text-slate-600 mb-1.5';
+const cardCls = 'bg-white rounded-2xl border border-slate-200 shadow-[0_2px_8px_rgba(15,23,42,0.05)]';
+
+const SectionHeader: React.FC<{
+  icon?: React.ReactNode;
+  title: string;
+  subtitle?: string;
+  right?: React.ReactNode;
+}> = ({ icon, title, subtitle, right }) => (
+  <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+    <div className="flex items-center gap-2.5 min-w-0">
+      {icon}
+      <div className="min-w-0">
+        <h4 className="font-bold text-slate-900 text-base">{title}</h4>
+        {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+      </div>
+    </div>
+    {right}
+  </div>
+);
+
 export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   isOpen,
   onClose,
@@ -60,7 +86,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   onUpdateAdCampaigns,
   transactions,
 }) => {
-  const [activeTab, setActiveTab] = useState<'queue' | 'plans' | 'promotions' | 'ads' | 'revenue'>('queue');
+  const [activeTab, setActiveTab] = useState<AdminTab>('queue');
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [planForm, setPlanForm] = useState<{ priceMonthly: number; listingLimit: number; monthlyBoosts: number }>({
     priceMonthly: 0,
@@ -74,6 +100,11 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     durationDays: 0,
   });
 
+  // Moderation queue helpers
+  const [queueSearch, setQueueSearch] = useState('');
+  const [confirmRejectId, setConfirmRejectId] = useState<string | null>(null);
+  const [confirmApproveAll, setConfirmApproveAll] = useState(false);
+
   // New Ad Banner form state
   const [isAddingAd, setIsAddingAd] = useState<boolean>(false);
   const [newAdTitle, setNewAdTitle] = useState('');
@@ -81,14 +112,47 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   const [newAdImage, setNewAdImage] = useState('https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=800');
   const [newAdUrl, setNewAdUrl] = useState('https://example.com/diaspora-partner');
 
-  if (!isOpen) return null;
+  const tabRefs = useRef<Partial<Record<AdminTab, HTMLButtonElement | null>>>({});
 
-  const pendingProducts = products.filter(p => p.status === 'pending');
+  // Esc closes the panel and the page behind it stops scrolling while it is open
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen, onClose]);
+
+  // Keep the selected tab visible in the scrollable tab strip
+  useEffect(() => {
+    tabRefs.current[activeTab]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [activeTab, isOpen]);
+
+  const pendingProducts = products.filter((p) => p.status === 'pending');
+
+  const filteredPending = useMemo(() => {
+    const q = queueSearch.trim().toLowerCase();
+    if (!q) return pendingProducts;
+    return pendingProducts.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) ||
+        p.seller.storeName.toLowerCase().includes(q) ||
+        p.categoryName.toLowerCase().includes(q)
+    );
+  }, [pendingProducts, queueSearch]);
+
+  if (!isOpen) return null;
 
   // Revenue computations
   const totalRevenue = transactions.reduce((acc, curr) => acc + (curr.amount || 0), 0);
-  const promoRevenue = transactions.filter(t => t.type === 'promotion').reduce((acc, curr) => acc + curr.amount, 0);
-  const subRevenue = transactions.filter(t => t.type === 'subscription').reduce((acc, curr) => acc + curr.amount, 0);
+  const promoRevenue = transactions.filter((t) => t.type === 'promotion').reduce((acc, curr) => acc + curr.amount, 0);
+  const subRevenue = transactions.filter((t) => t.type === 'subscription').reduce((acc, curr) => acc + curr.amount, 0);
 
   // Plan editing handlers
   const startEditPlan = (plan: SellerPlanConfig) => {
@@ -101,8 +165,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   };
 
   const saveEditPlan = (planId: string) => {
-    const updated = sellerPlans.map(p => 
-      p.id === planId 
+    const updated = sellerPlans.map((p) =>
+      p.id === planId
         ? { ...p, priceMonthly: planForm.priceMonthly, listingLimit: planForm.listingLimit, monthlyBoosts: planForm.monthlyBoosts }
         : p
     );
@@ -113,17 +177,12 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   // Promo editing handlers
   const startEditPromo = (pkg: PromotionPackage) => {
     setEditingPromoId(pkg.id);
-    setPromoForm({
-      price: pkg.price,
-      durationDays: pkg.durationDays,
-    });
+    setPromoForm({ price: pkg.price, durationDays: pkg.durationDays });
   };
 
   const saveEditPromo = (pkgId: string) => {
-    const updated = promotionPackages.map(pkg => 
-      pkg.id === pkgId 
-        ? { ...pkg, price: promoForm.price, durationDays: promoForm.durationDays }
-        : pkg
+    const updated = promotionPackages.map((pkg) =>
+      pkg.id === pkgId ? { ...pkg, price: promoForm.price, durationDays: promoForm.durationDays } : pkg
     );
     onUpdatePromotionPackages(updated);
     setEditingPromoId(null);
@@ -131,8 +190,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
   // Ad Banner handlers
   const toggleAdStatus = (adId: string) => {
-    const updated = adCampaigns.map(ad => 
-      ad.id === adId 
+    const updated = adCampaigns.map((ad) =>
+      ad.id === adId
         ? { ...ad, status: ad.status === 'active' ? ('paused' as const) : ('active' as const) }
         : ad
     );
@@ -163,117 +222,136 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     setNewAdAdvertiser('');
   };
 
+  const handleApproveAll = () => {
+    filteredPending.forEach((p) => onApproveProduct(p.id));
+    setConfirmApproveAll(false);
+  };
+
+  const tabs: { id: AdminTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'queue', label: `Pending Ads (${pendingProducts.length})`, icon: <Clock className="w-5 h-5" /> },
+    { id: 'plans', label: `Seller Plans (${sellerPlans.length})`, icon: <Layers className="w-5 h-5" /> },
+    { id: 'promotions', label: `Promotions (${promotionPackages.length})`, icon: <Rocket className="w-5 h-5" /> },
+    { id: 'ads', label: `Ad Banners (${adCampaigns.length})`, icon: <ImageIcon className="w-5 h-5" /> },
+    { id: 'revenue', label: 'Revenue & Transactions', icon: <TrendingUp className="w-5 h-5" /> },
+  ];
+
+  const EditSaveButton: React.FC<{ editing: boolean; onEdit: () => void; onSave: () => void; title: string }> = ({
+    editing,
+    onEdit,
+    onSave,
+    title,
+  }) =>
+    !editing ? (
+      <button
+        onClick={onEdit}
+        className="p-2 text-slate-500 hover:text-[#FF6600] hover:bg-orange-50 rounded-xl transition-colors cursor-pointer"
+        title={title}
+        aria-label={title}
+      >
+        <Edit2 className="w-4 h-4" />
+      </button>
+    ) : (
+      <button
+        onClick={onSave}
+        className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl flex items-center gap-1.5 cursor-pointer"
+      >
+        <Save className="w-4 h-4" />
+        <span>Save</span>
+      </button>
+    );
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-      <div 
-        className="relative w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col"
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/60 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-4xl bg-white sm:rounded-3xl rounded-t-3xl shadow-2xl overflow-hidden max-h-[94vh] sm:max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Admin Management and Monetization Center"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-slate-900 text-white">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-orange-500/20 border border-orange-400/40 flex items-center justify-center text-[#FF6600]">
-              <ShieldCheck className="w-5 h-5" />
+        <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-5 bg-slate-900 text-white shrink-0">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-orange-950/70 border border-orange-900/60 flex items-center justify-center text-[#FF6600] shrink-0">
+              <ShieldCheck className="w-6 h-6" />
             </div>
-            <div>
-              <h3 className="text-base font-bold">Admin Management & Monetization Center</h3>
-              <p className="text-[11px] text-slate-400">Configure marketplace plans, promotions, banner ads, and review listings</p>
+            <div className="min-w-0">
+              <h3 className="text-lg sm:text-xl font-bold leading-tight">Admin Management & Monetization Center</h3>
+              <p className="text-sm text-slate-400 mt-0.5">
+                Configure marketplace plans, promotions, banner ads, and review listings
+              </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            aria-label="Close admin panel"
           >
-            <X className="w-5 h-5" />
+            <X className="w-6 h-6" />
           </button>
         </div>
 
         {/* Admin Role Status Bar */}
-        <div className="px-6 py-2.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2">
-            <span className={`w-2.5 h-2.5 rounded-full ${isAdmin ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>
-            <span className="font-bold text-slate-800">
+        <div className="px-5 sm:px-6 py-3.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className={`w-3.5 h-3.5 rounded-full shrink-0 ${isAdmin ? 'bg-emerald-500' : 'bg-slate-400'}`}
+            ></span>
+            <span className="font-bold text-slate-800 text-sm sm:text-base truncate">
               Admin Privilege: {isAdmin ? 'Active (Full Privileges)' : 'Standard User (Read-Only Mode)'}
             </span>
           </div>
           <button
             onClick={onToggleAdmin}
-            className="px-3 py-1 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-lg text-[11px] cursor-pointer"
+            className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-sm cursor-pointer shrink-0 active:scale-95 transition-transform"
           >
             {isAdmin ? 'Switch to Standard User' : 'Enable Admin Privileges'}
           </button>
         </div>
 
         {/* Navigation Tabs */}
-        <div className="px-6 pt-3 bg-white border-b border-slate-200 flex items-center gap-2 overflow-x-auto text-xs">
-          <button
-            onClick={() => setActiveTab('queue')}
-            className={`pb-2.5 px-3 font-bold border-b-2 transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-              activeTab === 'queue'
-                ? 'border-[#FF6600] text-[#FF6600]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
+        <div className="relative bg-white border-b border-slate-200 shrink-0">
+          <div
+            role="tablist"
+            className="px-3 sm:px-5 flex items-center gap-1 overflow-x-auto no-scrollbar"
           >
-            <Clock className="w-4 h-4" />
-            <span>Pending Ads ({pendingProducts.length})</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('plans')}
-            className={`pb-2.5 px-3 font-bold border-b-2 transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-              activeTab === 'plans'
-                ? 'border-[#FF6600] text-[#FF6600]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <Layers className="w-4 h-4" />
-            <span>Seller Plans ({sellerPlans.length})</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('promotions')}
-            className={`pb-2.5 px-3 font-bold border-b-2 transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-              activeTab === 'promotions'
-                ? 'border-[#FF6600] text-[#FF6600]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <Rocket className="w-4 h-4" />
-            <span>Promotions ({promotionPackages.length})</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('ads')}
-            className={`pb-2.5 px-3 font-bold border-b-2 transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-              activeTab === 'ads'
-                ? 'border-[#FF6600] text-[#FF6600]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <ImageIcon className="w-4 h-4" />
-            <span>Ad Banners ({adCampaigns.length})</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('revenue')}
-            className={`pb-2.5 px-3 font-bold border-b-2 transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-              activeTab === 'revenue'
-                ? 'border-[#FF6600] text-[#FF6600]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <TrendingUp className="w-4 h-4" />
-            <span>Revenue & Transactions</span>
-          </button>
+            {tabs.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  ref={(el) => {
+                    tabRefs.current[tab.id] = el;
+                  }}
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center gap-2 px-3.5 py-4 text-[15px] font-semibold border-b-[3px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    active
+                      ? 'border-[#FF6600] text-[#FF6600]'
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          {/* edge fade hinting that the tab strip scrolls */}
+          <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-white to-transparent" />
         </div>
 
         {/* Tab Body */}
-        <div className="p-6 overflow-y-auto space-y-4 text-xs">
+        <div className="p-5 sm:p-6 overflow-y-auto space-y-4 text-sm bg-white">
           {!isAdmin ? (
-            <div className="py-12 text-center space-y-2">
-              <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
-              <h4 className="font-bold text-slate-900 text-sm">Administrator Access Required</h4>
-              <p className="text-slate-500 text-xs max-w-xs mx-auto">
+            <div className="py-14 text-center space-y-2">
+              <AlertCircle className="w-12 h-12 text-amber-500 mx-auto" />
+              <h4 className="font-bold text-slate-900 text-base">Administrator Access Required</h4>
+              <p className="text-slate-500 text-sm max-w-xs mx-auto">
                 Please click "Enable Admin Privileges" above to view and configure marketplace monetization.
               </p>
             </div>
@@ -281,59 +359,152 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
             <>
               {/* TAB 1: PENDING ADS QUEUE */}
               {activeTab === 'queue' && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <h4 className="font-bold text-slate-900 flex items-center gap-1.5">
-                      <Clock className="w-4 h-4 text-amber-600" />
-                      <span>Pending Ads Review Queue ({pendingProducts.length})</span>
-                    </h4>
-                    <span className="text-[10px] bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full font-bold">
-                      Pre-Publication Moderation
-                    </span>
-                  </div>
+                <div className="space-y-4">
+                  <SectionHeader
+                    icon={<Clock className="w-5 h-5 text-[#FF6600] shrink-0" />}
+                    title={`Pending Ads Review Queue (${pendingProducts.length})`}
+                    right={
+                      <span className="hidden sm:inline-block text-sm bg-amber-100 text-amber-800 px-4 py-1.5 rounded-full font-bold whitespace-nowrap">
+                        Pre-Publication Moderation
+                      </span>
+                    }
+                  />
 
                   {pendingProducts.length === 0 ? (
-                    <div className="py-12 text-center text-slate-400 space-y-1">
-                      <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-1" />
-                      <p className="font-bold text-slate-800">All caught up!</p>
-                      <p className="text-[11px] text-slate-500">No pending ads waiting for moderation review.</p>
+                    <div className="py-14 text-center space-y-1.5">
+                      <div className="w-14 h-14 rounded-full border-[3px] border-emerald-500 flex items-center justify-center mx-auto mb-3">
+                        <CheckCircle2 className="w-7 h-7 text-emerald-500" strokeWidth={3} />
+                      </div>
+                      <p className="font-bold text-slate-900 text-base">All caught up!</p>
+                      <p className="text-sm text-slate-500">No pending ads waiting for moderation review.</p>
                     </div>
                   ) : (
-                    <div className="space-y-3">
-                      {pendingProducts.map((prod) => (
-                        <div key={prod.id} className="p-4 bg-white rounded-xl border border-slate-200 shadow-2xs space-y-3">
-                          <div className="flex items-start gap-3">
-                            <img src={prod.images[0]} alt="" className="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0" />
-                            <div className="flex-1 min-w-0">
-                              <h5 className="font-bold text-slate-900 truncate text-xs">{prod.title}</h5>
-                              <p className="text-[#FF6600] font-black mt-0.5">{prod.priceFormatted || `₦ ${prod.price.toLocaleString()}`}</p>
-                              <p className="text-[10px] text-slate-500 mt-0.5">Seller: {prod.seller.storeName} · {prod.location.city}</p>
+                    <>
+                      {/* Search + bulk approve */}
+                      <div className="flex flex-col sm:flex-row gap-2.5">
+                        <div className="relative flex-1">
+                          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            type="text"
+                            value={queueSearch}
+                            onChange={(e) => setQueueSearch(e.target.value)}
+                            placeholder="Search by title, seller or category..."
+                            className="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6600] focus:bg-white"
+                          />
+                        </div>
+                        {filteredPending.length > 1 &&
+                          (confirmApproveAll ? (
+                            <div className="flex gap-2">
+                              <button
+                                onClick={handleApproveAll}
+                                className="px-4 py-2.5 bg-[#FF6600] hover:bg-[#E05A00] text-white text-sm font-bold rounded-xl cursor-pointer"
+                              >
+                                Confirm approve {filteredPending.length}
+                              </button>
+                              <button
+                                onClick={() => setConfirmApproveAll(false)}
+                                className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl cursor-pointer"
+                              >
+                                Cancel
+                              </button>
                             </div>
-                          </div>
-
-                          <p className="text-[11px] text-slate-600 line-clamp-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                            {prod.description}
-                          </p>
-
-                          <div className="grid grid-cols-2 gap-2 pt-1">
+                          ) : (
                             <button
-                              onClick={() => onApproveProduct(prod.id)}
-                              className="py-2 bg-[#FF6600] hover:bg-[#E05A00] text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                              onClick={() => setConfirmApproveAll(true)}
+                              className="px-4 py-2.5 bg-orange-50 hover:bg-orange-100 text-[#FF6600] border border-orange-200 text-sm font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                             >
                               <CheckCircle2 className="w-4 h-4" />
-                              <span>Approve (Publish Live)</span>
+                              Approve all ({filteredPending.length})
                             </button>
-                            <button
-                              onClick={() => onRejectProduct(prod.id)}
-                              className="py-2 bg-red-100 hover:bg-red-200 text-red-700 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                            >
-                              <XCircle className="w-4 h-4" />
-                              <span>Reject Ad</span>
-                            </button>
-                          </div>
+                          ))}
+                      </div>
+
+                      {filteredPending.length === 0 ? (
+                        <p className="py-10 text-center text-slate-500 text-sm">No pending ads match your search.</p>
+                      ) : (
+                        <div className="space-y-3.5">
+                          {filteredPending.map((prod) => (
+                            <div key={prod.id} className={`${cardCls} p-4 space-y-3.5`}>
+                              <div className="flex items-start gap-3.5">
+                                <img
+                                  src={prod.images[0]}
+                                  alt=""
+                                  className="w-20 h-20 rounded-2xl object-cover border border-slate-200 shrink-0"
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <h5 className="font-bold text-slate-900 text-base leading-snug line-clamp-2">
+                                    {prod.title}
+                                  </h5>
+                                  <p className="text-[#FF6600] font-extrabold text-base mt-0.5">
+                                    {prod.priceFormatted || `₦ ${prod.price.toLocaleString()}`}
+                                  </p>
+                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-1">
+                                    <span className="flex items-center gap-1 font-semibold text-slate-700">
+                                      {prod.seller.storeName}
+                                      {prod.seller.isIdentityVerified && (
+                                        <ShieldCheck className="w-3.5 h-3.5 text-[#FF6600]" />
+                                      )}
+                                    </span>
+                                    <span className="flex items-center gap-1">
+                                      <MapPin className="w-3 h-3" />
+                                      {prod.location.city}
+                                    </span>
+                                    <span className="bg-slate-100 px-2 py-0.5 rounded-full font-semibold">
+                                      {prod.categoryName}
+                                    </span>
+                                    {prod.postedTime && <span>{prod.postedTime}</span>}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <p className="text-[13px] text-slate-600 line-clamp-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                                {prod.description}
+                              </p>
+
+                              {confirmRejectId === prod.id ? (
+                                <div className="flex items-center justify-between gap-3 p-3 bg-red-50 border border-red-200 rounded-xl">
+                                  <p className="text-sm font-semibold text-red-800">Reject this ad?</p>
+                                  <div className="flex gap-2">
+                                    <button
+                                      onClick={() => {
+                                        onRejectProduct(prod.id);
+                                        setConfirmRejectId(null);
+                                      }}
+                                      className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-bold rounded-xl cursor-pointer"
+                                    >
+                                      Yes, reject
+                                    </button>
+                                    <button
+                                      onClick={() => setConfirmRejectId(null)}
+                                      className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-bold rounded-xl cursor-pointer"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="grid grid-cols-2 gap-2.5">
+                                  <button
+                                    onClick={() => onApproveProduct(prod.id)}
+                                    className="py-2.5 bg-[#FF6600] hover:bg-[#E05A00] text-white font-bold rounded-xl text-sm flex items-center justify-center gap-2 cursor-pointer shadow-sm shadow-orange-500/25 active:scale-[0.98]"
+                                  >
+                                    <CheckCircle2 className="w-4 h-4" />
+                                    <span>Approve (Publish Live)</span>
+                                  </button>
+                                  <button
+                                    onClick={() => setConfirmRejectId(prod.id)}
+                                    className="py-2.5 bg-red-100 hover:bg-red-200 text-red-700 font-bold rounded-xl text-sm flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                                  >
+                                    <XCircle className="w-4 h-4" />
+                                    <span>Reject Ad</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </div>
+                      )}
+                    </>
                   )}
                 </div>
               )}
@@ -341,100 +512,87 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               {/* TAB 2: SELLER PLANS */}
               {activeTab === 'plans' && (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <div>
-                      <h4 className="font-bold text-slate-900">Seller Subscription Tier Configuration</h4>
-                      <p className="text-[11px] text-slate-500">Configure prices, listing allowances, and monthly boost allocations</p>
-                    </div>
-                  </div>
+                  <SectionHeader
+                    icon={<Layers className="w-5 h-5 text-[#FF6600] shrink-0" />}
+                    title="Seller Subscription Tier Configuration"
+                    subtitle="Configure prices, listing allowances, and monthly boost allocations"
+                  />
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {sellerPlans.map((plan) => {
                       const isEditing = editingPlanId === plan.id;
-
                       return (
-                        <div key={plan.id} className="p-4 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-3">
+                        <div key={plan.id} className={`${cardCls} p-4 space-y-3.5`}>
                           <div className="flex items-center justify-between">
                             <div>
-                              <span className="text-[10px] font-bold text-slate-400 uppercase">{plan.badge}</span>
-                              <h5 className="font-extrabold text-slate-900 text-sm">{plan.name}</h5>
+                              <span className="text-xs font-bold text-slate-400 uppercase tracking-wide">{plan.badge}</span>
+                              <h5 className="font-extrabold text-slate-900 text-base">{plan.name}</h5>
                             </div>
-                            {!isEditing ? (
-                              <button
-                                onClick={() => startEditPlan(plan)}
-                                className="p-1.5 text-slate-500 hover:text-[#FF6600] hover:bg-orange-50 rounded-lg transition-colors cursor-pointer"
-                                title="Edit Plan Limits"
-                              >
-                                <Edit2 className="w-4 h-4" />
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() => saveEditPlan(plan.id)}
-                                className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg flex items-center gap-1 cursor-pointer"
-                              >
-                                <Save className="w-3.5 h-3.5" />
-                                <span>Save</span>
-                              </button>
-                            )}
+                            <EditSaveButton
+                              editing={isEditing}
+                              onEdit={() => startEditPlan(plan)}
+                              onSave={() => saveEditPlan(plan.id)}
+                              title="Edit Plan Limits"
+                            />
                           </div>
 
                           {isEditing ? (
-                            <div className="space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+                            <div className="space-y-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
                               <div>
-                                <label className="block text-[10px] font-bold text-slate-600 mb-1">Monthly Price (₦)</label>
+                                <label className={labelCls}>Monthly Price (₦)</label>
                                 <input
                                   type="number"
                                   value={planForm.priceMonthly}
                                   onChange={(e) => setPlanForm({ ...planForm, priceMonthly: Number(e.target.value) })}
-                                  className="w-full p-2 bg-white rounded-lg border border-slate-300 text-slate-900 font-bold"
+                                  className={inputCls}
                                 />
                               </div>
-                              <div className="grid grid-cols-2 gap-2">
+                              <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                  <label className="block text-[10px] font-bold text-slate-600 mb-1">Listing Limit</label>
+                                  <label className={labelCls}>Listing Limit</label>
                                   <input
                                     type="number"
                                     value={planForm.listingLimit}
                                     onChange={(e) => setPlanForm({ ...planForm, listingLimit: Number(e.target.value) })}
-                                    className="w-full p-2 bg-white rounded-lg border border-slate-300 text-slate-900 font-bold"
+                                    className={inputCls}
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[10px] font-bold text-slate-600 mb-1">Monthly Boosts</label>
+                                  <label className={labelCls}>Monthly Boosts</label>
                                   <input
                                     type="number"
                                     value={planForm.monthlyBoosts}
                                     onChange={(e) => setPlanForm({ ...planForm, monthlyBoosts: Number(e.target.value) })}
-                                    className="w-full p-2 bg-white rounded-lg border border-slate-300 text-slate-900 font-bold"
+                                    className={inputCls}
                                   />
                                 </div>
                               </div>
                             </div>
                           ) : (
-                            <div className="grid grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-center text-xs">
+                            <div className="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100 text-center">
                               <div>
-                                <span className="text-[10px] text-slate-500 block">Monthly Price</span>
+                                <span className="text-xs text-slate-500 block">Monthly Price</span>
                                 <span className="font-extrabold text-[#FF6600]">
                                   {plan.priceMonthly === 0 ? 'FREE' : `₦ ${plan.priceMonthly.toLocaleString()}`}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-[10px] text-slate-500 block">Listing Limit</span>
+                                <span className="text-xs text-slate-500 block">Listing Limit</span>
                                 <span className="font-extrabold text-slate-800">
                                   {plan.listingLimit >= 999 ? 'Unlimited' : plan.listingLimit}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-[10px] text-slate-500 block">Boosts</span>
+                                <span className="text-xs text-slate-500 block">Boosts</span>
                                 <span className="font-extrabold text-amber-600">{plan.monthlyBoosts} / mo</span>
                               </div>
                             </div>
                           )}
 
-                          <div className="space-y-1 text-[11px] text-slate-600">
+                          <div className="space-y-1.5 text-[13px] text-slate-600">
                             {plan.features.slice(0, 3).map((feat, idx) => (
-                              <div key={idx} className="flex items-center gap-1.5">
-                                <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                              <div key={idx} className="flex items-center gap-2">
+                                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                                 <span className="truncate">{feat}</span>
                               </div>
                             ))}
@@ -449,80 +607,65 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               {/* TAB 3: PROMOTION PACKAGES */}
               {activeTab === 'promotions' && (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <div>
-                      <h4 className="font-bold text-slate-900">Paid Listing Promotion Packages</h4>
-                      <p className="text-[11px] text-slate-500">Configure prices and placement duration for Boost, Top, Featured, and Homepage spots</p>
-                    </div>
-                  </div>
+                  <SectionHeader
+                    icon={<Rocket className="w-5 h-5 text-[#FF6600] shrink-0" />}
+                    title="Paid Listing Promotion Packages"
+                    subtitle="Configure prices and placement duration for Boost, Top, Featured, and Homepage spots"
+                  />
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {promotionPackages.map((pkg) => {
                       const isEditing = editingPromoId === pkg.id;
-
                       return (
-                        <div key={pkg.id} className="p-4 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-3">
+                        <div key={pkg.id} className={`${cardCls} p-4 space-y-3.5`}>
                           <div className="flex items-center justify-between">
                             <div>
-                              <span className="text-[10px] font-bold text-orange-600 uppercase tracking-wider">{pkg.badgeLabel}</span>
-                              <h5 className="font-extrabold text-slate-900 text-sm">{pkg.title}</h5>
+                              <span className="text-xs font-bold text-orange-600 uppercase tracking-wider">{pkg.badgeLabel}</span>
+                              <h5 className="font-extrabold text-slate-900 text-base">{pkg.title}</h5>
                             </div>
-                            {!isEditing ? (
-                              <button
-                                onClick={() => startEditPromo(pkg)}
-                                className="p-1.5 text-slate-500 hover:text-[#FF6600] hover:bg-orange-50 rounded-lg transition-colors cursor-pointer"
-                                title="Edit Package"
-                              >
-                                <Edit2 className="w-4 h-4" />
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() => saveEditPromo(pkg.id)}
-                                className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg flex items-center gap-1 cursor-pointer"
-                              >
-                                <Save className="w-3.5 h-3.5" />
-                                <span>Save</span>
-                              </button>
-                            )}
+                            <EditSaveButton
+                              editing={isEditing}
+                              onEdit={() => startEditPromo(pkg)}
+                              onSave={() => saveEditPromo(pkg.id)}
+                              title="Edit Package"
+                            />
                           </div>
 
                           {isEditing ? (
-                            <div className="space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
-                              <div className="grid grid-cols-2 gap-2">
-                                <div>
-                                  <label className="block text-[10px] font-bold text-slate-600 mb-1">Price (₦)</label>
-                                  <input
-                                    type="number"
-                                    value={promoForm.price}
-                                    onChange={(e) => setPromoForm({ ...promoForm, price: Number(e.target.value) })}
-                                    className="w-full p-2 bg-white rounded-lg border border-slate-300 text-slate-900 font-bold"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[10px] font-bold text-slate-600 mb-1">Duration (Days)</label>
-                                  <input
-                                    type="number"
-                                    value={promoForm.durationDays}
-                                    onChange={(e) => setPromoForm({ ...promoForm, durationDays: Number(e.target.value) })}
-                                    className="w-full p-2 bg-white rounded-lg border border-slate-300 text-slate-900 font-bold"
-                                  />
-                                </div>
+                            <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                              <div>
+                                <label className={labelCls}>Price (₦)</label>
+                                <input
+                                  type="number"
+                                  value={promoForm.price}
+                                  onChange={(e) => setPromoForm({ ...promoForm, price: Number(e.target.value) })}
+                                  className={inputCls}
+                                />
+                              </div>
+                              <div>
+                                <label className={labelCls}>Duration (Days)</label>
+                                <input
+                                  type="number"
+                                  value={promoForm.durationDays}
+                                  onChange={(e) => setPromoForm({ ...promoForm, durationDays: Number(e.target.value) })}
+                                  className={inputCls}
+                                />
                               </div>
                             </div>
                           ) : (
-                            <div className="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-100 text-xs">
+                            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
                               <div>
-                                <span className="text-[10px] text-slate-500 block">Standard Fee</span>
-                                <span className="font-extrabold text-[#FF6600] text-sm">₦ {pkg.price.toLocaleString()}</span>
+                                <span className="text-xs text-slate-500 block">Standard Fee</span>
+                                <span className="font-extrabold text-[#FF6600] text-base">₦ {pkg.price.toLocaleString()}</span>
                               </div>
                               <div className="text-right">
-                                <span className="text-[10px] text-slate-500 block">Placement Duration</span>
+                                <span className="text-xs text-slate-500 block">Placement Duration</span>
                                 <span className="font-extrabold text-slate-800">{pkg.durationDays} Days</span>
                               </div>
                             </div>
                           )}
 
-                          <p className="text-[11px] text-slate-500">{pkg.description}</p>
+                          <p className="text-[13px] text-slate-500">{pkg.description}</p>
                         </div>
                       );
                     })}
@@ -533,118 +676,129 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               {/* TAB 4: AD BANNERS */}
               {activeTab === 'ads' && (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <div>
-                      <h4 className="font-bold text-slate-900">Third-Party Sponsored Ad Campaigns</h4>
-                      <p className="text-[11px] text-slate-500">Manage affiliate logistics, banking & enterprise diaspora display banners</p>
-                    </div>
-                    <button
-                      onClick={() => setIsAddingAd(!isAddingAd)}
-                      className="px-3 py-1.5 bg-[#FF6600] hover:bg-[#E05A00] text-white font-bold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>{isAddingAd ? 'Cancel' : 'Add Campaign'}</span>
-                    </button>
-                  </div>
+                  <SectionHeader
+                    icon={<ImageIcon className="w-5 h-5 text-[#FF6600] shrink-0" />}
+                    title="Third-Party Sponsored Ad Campaigns"
+                    subtitle="Manage affiliate logistics, banking & enterprise diaspora display banners"
+                    right={
+                      <button
+                        onClick={() => setIsAddingAd(!isAddingAd)}
+                        className="px-4 py-2 bg-[#FF6600] hover:bg-[#E05A00] text-white text-sm font-bold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm shadow-orange-500/25 shrink-0"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>{isAddingAd ? 'Cancel' : 'Add Campaign'}</span>
+                      </button>
+                    }
+                  />
 
-                  {/* Add Ad Campaign Form */}
                   {isAddingAd && (
-                    <form onSubmit={handleCreateAd} className="p-4 bg-orange-50/50 rounded-2xl border border-orange-200 space-y-3">
-                      <h5 className="font-bold text-slate-900 text-xs">Create New Sponsored Banner</h5>
+                    <form onSubmit={handleCreateAd} className="p-4 bg-orange-50/60 rounded-2xl border border-orange-200 space-y-3.5">
+                      <h5 className="font-bold text-slate-900 text-sm">Create New Sponsored Banner</h5>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-600 mb-1">Campaign Headline</label>
+                          <label className={labelCls}>Campaign Headline</label>
                           <input
                             type="text"
                             required
                             placeholder="e.g. AfriCargo Express Flights"
                             value={newAdTitle}
                             onChange={(e) => setNewAdTitle(e.target.value)}
-                            className="w-full p-2 bg-white rounded-lg border border-slate-300 text-xs"
+                            className={inputCls}
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-600 mb-1">Advertiser Company</label>
+                          <label className={labelCls}>Advertiser Company</label>
                           <input
                             type="text"
                             required
                             placeholder="e.g. AfriCargo Logistics Ltd"
                             value={newAdAdvertiser}
                             onChange={(e) => setNewAdAdvertiser(e.target.value)}
-                            className="w-full p-2 bg-white rounded-lg border border-slate-300 text-xs"
+                            className={inputCls}
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-600 mb-1">Banner Image URL</label>
+                          <label className={labelCls}>Banner Image URL</label>
                           <input
                             type="text"
                             required
                             value={newAdImage}
                             onChange={(e) => setNewAdImage(e.target.value)}
-                            className="w-full p-2 bg-white rounded-lg border border-slate-300 text-xs font-mono"
+                            className={`${inputCls} font-mono text-xs`}
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-600 mb-1">Target Destination URL</label>
+                          <label className={labelCls}>Target Destination URL</label>
                           <input
                             type="text"
                             required
                             value={newAdUrl}
                             onChange={(e) => setNewAdUrl(e.target.value)}
-                            className="w-full p-2 bg-white rounded-lg border border-slate-300 text-xs font-mono"
+                            className={`${inputCls} font-mono text-xs`}
                           />
                         </div>
                       </div>
-
                       <button
                         type="submit"
-                        className="w-full py-2 bg-[#FF6600] text-white font-bold rounded-xl text-xs hover:bg-[#E05A00] cursor-pointer shadow-xs"
+                        className="w-full py-3 bg-[#FF6600] text-white font-bold rounded-xl text-sm hover:bg-[#E05A00] cursor-pointer shadow-sm shadow-orange-500/25"
                       >
                         Launch Sponsored Campaign
                       </button>
                     </form>
                   )}
 
-                  <div className="space-y-3">
+                  <div className="space-y-3.5">
                     {adCampaigns.map((ad) => (
-                      <div key={ad.id} className="p-4 bg-white rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-center gap-4">
-                        <img src={ad.imageUrl} alt="" className="w-full sm:w-28 h-20 rounded-xl object-cover border border-slate-200 shrink-0" />
-                        
+                      <div key={ad.id} className={`${cardCls} p-4 flex flex-col sm:flex-row items-center gap-4`}>
+                        <img
+                          src={ad.imageUrl}
+                          alt=""
+                          className="w-full sm:w-32 h-24 rounded-xl object-cover border border-slate-200 shrink-0"
+                        />
+
                         <div className="flex-1 min-w-0 space-y-1 w-full text-left">
                           <div className="flex items-center gap-2">
-                            <span className={`text-[10px] font-extrabold px-2 py-0.2 rounded-full uppercase ${
-                              ad.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
-                            }`}>
+                            <span
+                              className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full uppercase ${
+                                ad.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
+                              }`}
+                            >
                               {ad.status}
                             </span>
-                            <span className="text-[10px] text-slate-400 font-bold uppercase">{ad.placement}</span>
+                            <span className="text-[11px] text-slate-400 font-bold uppercase">{ad.placement}</span>
                           </div>
 
-                          <h5 className="font-extrabold text-slate-900 text-xs truncate">{ad.title}</h5>
-                          <p className="text-[11px] text-slate-500">Advertiser: <strong className="text-slate-700">{ad.advertiserName}</strong></p>
+                          <h5 className="font-extrabold text-slate-900 text-base truncate">{ad.title}</h5>
+                          <p className="text-[13px] text-slate-500">
+                            Advertiser: <strong className="text-slate-700">{ad.advertiserName}</strong>
+                          </p>
 
-                          <div className="flex items-center gap-4 text-[11px] text-slate-500 pt-1">
-                            <span>👀 {ad.impressions.toLocaleString()} views</span>
-                            <span>🖱️ {ad.clicks.toLocaleString()} clicks</span>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 pt-1">
+                            <span className="flex items-center gap-1">
+                              <Eye className="w-3.5 h-3.5" />
+                              {ad.impressions.toLocaleString()} views
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <MousePointerClick className="w-3.5 h-3.5" />
+                              {ad.clicks.toLocaleString()} clicks
+                            </span>
                             <span className="text-emerald-700 font-bold">
                               CTR: {ad.impressions > 0 ? ((ad.clicks / ad.impressions) * 100).toFixed(1) : 0}%
                             </span>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            onClick={() => toggleAdStatus(ad.id)}
-                            className={`px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer ${
-                              ad.status === 'active'
-                                ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                                : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'
-                            }`}
-                          >
-                            {ad.status === 'active' ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                            <span>{ad.status === 'active' ? 'Pause Ad' : 'Resume'}</span>
-                          </button>
-                        </div>
+                        <button
+                          onClick={() => toggleAdStatus(ad.id)}
+                          className={`px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-2 cursor-pointer shrink-0 w-full sm:w-auto justify-center ${
+                            ad.status === 'active'
+                              ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                              : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'
+                          }`}
+                        >
+                          {ad.status === 'active' ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                          <span>{ad.status === 'active' ? 'Pause Ad' : 'Resume'}</span>
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -653,61 +807,71 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
               {/* TAB 5: REVENUE & TRANSACTIONS */}
               {activeTab === 'revenue' && (
-                <div className="space-y-4">
-                  {/* Revenue Summary Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                     <div className="p-4 bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl shadow-sm">
-                      <span className="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">Total Platform Revenue</span>
-                      <div className="text-xl font-black text-amber-400 mt-1">
-                        ₦ {totalRevenue.toLocaleString()}
-                      </div>
-                      <p className="text-[10px] text-slate-300 mt-1">Verified gross marketplace earnings</p>
+                      <span className="text-xs text-slate-400 font-bold block uppercase tracking-wider">Total Platform Revenue</span>
+                      <div className="text-2xl font-black text-amber-400 mt-1.5">₦ {totalRevenue.toLocaleString()}</div>
+                      <p className="text-xs text-slate-300 mt-1">Verified gross marketplace earnings</p>
                     </div>
 
-                    <div className="p-4 bg-white border border-slate-200 rounded-2xl shadow-2xs">
-                      <span className="text-[10px] text-slate-500 font-bold block uppercase tracking-wider">Listing Promotions</span>
-                      <div className="text-lg font-black text-[#FF6600] mt-1">
-                        ₦ {promoRevenue.toLocaleString()}
-                      </div>
-                      <p className="text-[10px] text-slate-400 mt-1">Boost, Top & Featured placements</p>
+                    <div className={`${cardCls} p-4`}>
+                      <span className="text-xs text-slate-500 font-bold block uppercase tracking-wider">Listing Promotions</span>
+                      <div className="text-xl font-black text-[#FF6600] mt-1.5">₦ {promoRevenue.toLocaleString()}</div>
+                      <p className="text-xs text-slate-400 mt-1">Boost, Top & Featured placements</p>
                     </div>
 
-                    <div className="p-4 bg-white border border-slate-200 rounded-2xl shadow-2xs">
-                      <span className="text-[10px] text-slate-500 font-bold block uppercase tracking-wider">Seller Subscriptions</span>
-                      <div className="text-lg font-black text-emerald-700 mt-1">
-                        ₦ {subRevenue.toLocaleString()}
-                      </div>
-                      <p className="text-[10px] text-slate-400 mt-1">Starter, Business & VIP tiers</p>
+                    <div className={`${cardCls} p-4`}>
+                      <span className="text-xs text-slate-500 font-bold block uppercase tracking-wider">Seller Subscriptions</span>
+                      <div className="text-xl font-black text-emerald-700 mt-1.5">₦ {subRevenue.toLocaleString()}</div>
+                      <p className="text-xs text-slate-400 mt-1">Starter, Business & VIP tiers</p>
                     </div>
                   </div>
 
-                  {/* Audit Log Table */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between pb-1">
-                      <h4 className="font-bold text-slate-900">Auditable Transaction History ({transactions.length})</h4>
-                      <span className="text-[10px] text-slate-400">Idempotent record log</span>
+                  {/* Revenue split bar */}
+                  {totalRevenue > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="flex h-2.5 rounded-full overflow-hidden bg-slate-100">
+                        <div className="bg-[#FF6600]" style={{ width: `${(promoRevenue / totalRevenue) * 100}%` }} />
+                        <div className="bg-emerald-500" style={{ width: `${(subRevenue / totalRevenue) * 100}%` }} />
+                      </div>
+                      <div className="flex items-center gap-4 text-xs text-slate-500">
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#FF6600]" />
+                          Promotions {Math.round((promoRevenue / totalRevenue) * 100)}%
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                          Subscriptions {Math.round((subRevenue / totalRevenue) * 100)}%
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-bold text-slate-900 text-base">Auditable Transaction History ({transactions.length})</h4>
+                      <span className="text-xs text-slate-400">Idempotent record log</span>
                     </div>
 
-                    <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden shadow-2xs">
+                    <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden shadow-[0_2px_8px_rgba(15,23,42,0.05)]">
                       {transactions.map((tx) => (
-                        <div key={tx.id} className="p-3.5 flex items-center justify-between gap-3 text-xs">
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-slate-900">{tx.description}</span>
-                              <span className="text-[9px] font-extrabold uppercase px-2 py-0.2 bg-emerald-100 text-emerald-800 rounded-full">
+                        <div key={tx.id} className="p-4 flex items-center justify-between gap-3">
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-slate-900 text-sm">{tx.description}</span>
+                              <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full">
                                 {tx.status}
                               </span>
                             </div>
-                            <p className="text-[10px] text-slate-500 font-mono">
+                            <p className="text-[11px] text-slate-500 font-mono break-all">
                               Invoice: {tx.invoiceNumber} · {tx.timestamp} · ID: {tx.id}
                             </p>
                           </div>
 
                           <div className="text-right shrink-0">
-                            <span className="text-sm font-black text-slate-900 block">
-                              ₦ {tx.amount.toLocaleString()}
-                            </span>
-                            <span className="text-[10px] text-slate-400 capitalize">{tx.type}</span>
+                            <span className="text-base font-black text-slate-900 block">₦ {tx.amount.toLocaleString()}</span>
+                            <span className="text-xs text-slate-400 capitalize">{tx.type}</span>
                           </div>
                         </div>
                       ))}
