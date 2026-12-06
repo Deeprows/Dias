@@ -135,6 +135,15 @@ export default function App() {
     }
   }, []);
 
+  // Selling privileges follow the live, admin-controlled Firebase profile.
+  useEffect(() => {
+    setAccountStatus(
+      accountProfile?.role === 'admin' || accountProfile?.sellerVerificationStatus === 'approved'
+        ? 'approved'
+        : 'pending_review',
+    );
+  }, [accountProfile?.role, accountProfile?.sellerVerificationStatus]);
+
   useEffect(() => {
     if (!isFirebaseConfigured) return;
     try {
@@ -180,7 +189,7 @@ export default function App() {
   const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
 
   // Account Review & Verification State
-  const [accountStatus, setAccountStatus] = useState<'approved' | 'pending_review'>('approved');
+  const [accountStatus, setAccountStatus] = useState<'approved' | 'pending_review'>('pending_review');
 
   // Simulated Push Notification System state
   const [pushNotification, setPushNotification] = useState<{
@@ -847,13 +856,7 @@ export default function App() {
               <Clock className="w-4 h-4 animate-spin shrink-0" />
               <span>Account Under Review (Selling restricted until approved)</span>
             </div>
-            <button 
-              onClick={() => setAccountStatus('approved')} 
-              className="text-[10px] bg-slate-950 text-white px-2 py-0.5 rounded hover:bg-slate-800 cursor-pointer"
-              title="Simulate Admin Approval"
-            >
-              Simulate Approval
-            </button>
+
           </div>
         )}
 
@@ -1757,7 +1760,7 @@ export default function App() {
           activeCity={activeCity}
           onAddProduct={handleAddProduct}
           sellerSubscription={sellerSubscription}
-          currentActiveCount={products.filter(p => (p.seller.id === 'seller-current-user' || p.seller.storeName === 'Diaspora Trader' || p.seller.storeName === 'My Verified Store') && (p.status === 'approved' || !p.status)).length}
+          currentActiveCount={products.filter(p => p.seller.id === accountProfile?.uid && (p.status === 'approved' || !p.status)).length}
           onOpenPlansModal={() => setIsPlansModalOpen(true)}
         />
 
