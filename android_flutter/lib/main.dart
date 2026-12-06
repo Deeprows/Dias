@@ -3129,7 +3129,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     final cityCtrl = TextEditingController(text: _selectedCity.replaceAll(RegExp(r'\s*🇳🇬|\s*🇬🇭|\s*🇰🇪'), '').trim());
     int step = 1;
     String category = 'vehicles', condition = 'Brand New', country = 'Nigeria';
-    String flag = '🇳🇬', verification = 'physical_hub', placement = 'free';
+    String flag = '🇳🇬', placement = 'free';
     bool submitting = false;
     final photos = <String>[];           // finished uploads (public URLs)
     final pending = <PendingUpload>[];   // uploading / failed photos
@@ -3303,27 +3303,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             ]),
           ]);
 
-          Widget selectCard(String value, String title, String detail, IconData icon) {
-            final selected = verification == value;
-            return InkWell(
-              borderRadius: BorderRadius.circular(15), onTap: () => refresh(() => verification = value),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160), padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: selected ? const Color(0xFFFFF8F1) : const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: selected ? orange : line, width: selected ? 1.6 : 1)),
-                child: Row(children: [
-                  Icon(icon, color: orange, size: 22), const SizedBox(width: 12),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: ink)),
-                    const SizedBox(height: 3), Text(detail, style: const TextStyle(fontSize: 11, color: muted)),
-                  ])),
-                  Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
-                    color: selected ? orange : muted, size: 19),
-                ]),
-              ),
-            );
-          }
 
           Widget stepTwo() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -3351,18 +3330,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   decoration: field('e.g. Lagos, Ikeja')),
               ])),
             ]),
-            const SizedBox(height: 22), label('Trust & verification method *'),
-            selectCard('physical_hub', 'Physical Hub Check',
-              'Inspection at a regional Diaspora Mall hub', Icons.business_rounded),
-            const SizedBox(height: 10),
-            selectCard('remote_reviewed', 'Remote Review',
-              'Identity and listing documents reviewed remotely', Icons.verified_user_outlined),
-            const SizedBox(height: 12),
+            const SizedBox(height: 22), label('Seller verification'),
             Container(padding: const EdgeInsets.all(13),
               decoration: BoxDecoration(color: const Color(0xFFF5F8FC), borderRadius: BorderRadius.circular(13)),
               child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(Icons.info_outline_rounded, color: Color(0xFF64748B), size: 18), SizedBox(width: 9),
-                Expanded(child: Text('Your choice is a verification preference. Verification is not granted until moderation completes its checks.',
+                Icon(Icons.verified_user_outlined, color: Color(0xFF64748B), size: 18), SizedBox(width: 9),
+                Expanded(child: Text('Seller identity verification is a separate account process. Submit your identity document through the verification form; the Dias team reviews it before seller access is approved. Physical hub inspections are not currently offered.',
                   style: TextStyle(fontSize: 11, color: Color(0xFF64748B), height: 1.4))),
               ])),
           ]);
@@ -3601,7 +3574,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                         child: submitting
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                           : Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
-                              Flexible(child: Text(step == 1 ? 'Continue to Location & Hubs' :
+                              Flexible(child: Text(step == 1 ? 'Continue to Location & Details' :
                                 step == 2 ? 'Next: Product Images' : 'Submit for Admin Review',
                                 overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12))),
                               const SizedBox(width: 7),
