@@ -135,7 +135,7 @@ export default function App() {
     }
   }, []);
 
-  // Selling privileges follow the live, admin-controlled Firebase profile.
+  // Selling privileges follow the live, admin-controlled Dias account profile.
   useEffect(() => {
     setAccountStatus(
       accountProfile?.role === 'admin' || accountProfile?.sellerVerificationStatus === 'approved'
@@ -1659,7 +1659,7 @@ export default function App() {
                     </div>
                     <div className="p-3.5 flex justify-between items-center">
                       <span className="text-slate-500 font-medium">GPS Location Tracker</span>
-                      <span className="font-bold text-orange-700">{profileData.gpsCoords}</span>
+                      <span className="font-bold text-slate-500">Not shared</span>
                     </div>
                     <button 
                       onClick={() => setIsEditingProfile(true)}
