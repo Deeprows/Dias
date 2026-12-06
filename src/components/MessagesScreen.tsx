@@ -28,6 +28,7 @@ interface Conversation {
   time: string;
   unreadCount: number;
   productId?: string;
+  sellerId?: string;
   productTitle: string;
   productPrice: string;
   productImage: string;
@@ -37,6 +38,7 @@ interface Conversation {
 interface MessagesScreenProps {
   products: Product[];
   onSelectProduct: (product: Product) => void;
+  onViewProfile?: (sellerId: string) => void;
 }
 
 type InboxFilter = 'all' | 'unread';
@@ -44,7 +46,7 @@ type InboxFilter = 'all' | 'unread';
 const nowTime = () =>
   new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-export const MessagesScreen: React.FC<MessagesScreenProps> = ({ products, onSelectProduct }) => {
+export const MessagesScreen: React.FC<MessagesScreenProps> = ({ products, onSelectProduct, onViewProfile }) => {
   const [conversations, setConversations] = useState<Conversation[]>([
     {
       id: 'conv-1',
@@ -54,6 +56,7 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({ products, onSele
       time: '10:42 AM',
       unreadCount: 1,
       productId: products[0]?.id,
+      sellerId: products[0]?.seller.id,
       productTitle: 'Mercedes-Benz G-Class 2014 Gray',
       productPrice: '₦ 60,000,000',
       productImage: products[0]?.images[0] || 'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=300',
@@ -70,6 +73,7 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({ products, onSele
       time: 'Yesterday',
       unreadCount: 0,
       productId: products[1]?.id,
+      sellerId: products[1]?.seller.id,
       productTitle: 'Modern Royal Velvet Sofa Set',
       productPrice: '₦ 1,850,000',
       productImage: products[1]?.images[0] || 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=300',
@@ -205,6 +209,10 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({ products, onSele
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
+            <div
+              className={`flex items-center gap-3 min-w-0 ${activeConv.sellerId && onViewProfile ? 'cursor-pointer' : ''}`}
+              onClick={() => activeConv.sellerId && onViewProfile?.(activeConv.sellerId)}
+            >
             <img
               src={activeConv.storeLogo}
               alt=""
@@ -219,6 +227,7 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({ products, onSele
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 {isSellerTyping ? 'typing…' : 'Online · Verified Seller'}
               </p>
+            </div>
             </div>
           </div>
 
