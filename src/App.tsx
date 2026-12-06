@@ -10,6 +10,14 @@ import { AuthModal } from './components/AuthModal';
 import { CompleteRegistrationModal } from './components/CompleteRegistrationModal';
 import { AdminPanelModal } from './components/AdminPanelModal';
 import { MessagesScreen } from './components/MessagesScreen';
+import {
+  UserProfileScreen,
+  PublicUser,
+  userFromSeller,
+  userFromAccount,
+  isCurrentUserProduct,
+  CURRENT_USER_ID,
+} from './components/UserProfileScreen';
 import { PriceRangeFilter } from './components/PriceRangeFilter';
 import { PushPermissionModal } from './components/PushPermissionModal';
 import { MySalesAnalytics } from './components/MySalesAnalytics';
@@ -66,7 +74,8 @@ import {
   Crown,
   Sparkles,
   ChevronRight,
-  Info
+  Info,
+  User
 } from 'lucide-react';
 
 export default function App() {
@@ -77,6 +86,10 @@ export default function App() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const [isListView, setIsListView] = useState<boolean>(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+
+  // Public profile page (any buyer/seller, or 'me' for the signed-in user)
+  const [viewedUserId, setViewedUserId] = useState<string | null>(null);
+  const [profileReturnProduct, setProfileReturnProduct] = useState<Product | null>(null);
 
   // Language state with auto-detection
   const [currentLanguage, setCurrentLanguage] = useState<LanguageCode>('en');
@@ -209,6 +222,31 @@ export default function App() {
     profileImage: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
     gpsCoords: '6.4474° N, 3.4723° E (Hub Verified)',
   });
+  const viewedUser: PublicUser | null = useMemo(() => {
+    if (!viewedUserId) return null;
+    if (viewedUserId === CURRENT_USER_ID) {
+      return userFromAccount(profileData, products.filter(isCurrentUserProduct));
+    }
+    const match = products.find((p) => p.seller.id === viewedUserId);
+    return match ? userFromSeller(match.seller) : null;
+  }, [viewedUserId, products, profileData]);
+
+  const openProfile = (userId: string, fromProduct: Product | null = null) => {
+    setProfileReturnProduct(fromProduct);
+    setSelectedProduct(null);
+    setViewedUserId(userId);
+    window.scrollTo({ top: 0 });
+  };
+
+  const closeProfile = () => {
+    setViewedUserId(null);
+    if (profileReturnProduct) {
+      setSelectedProduct(profileReturnProduct);
+      setProfileReturnProduct(null);
+    }
+    window.scrollTo({ top: 0 });
+  };
+
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [profileSuccessMessage, setProfileSuccessMessage] = useState<string | null>(null);
 
@@ -713,8 +751,37 @@ export default function App() {
             onToggleBookmark={toggleBookmark}
             allProducts={products}
             onSelectProduct={(p) => setSelectedProduct(p)}
+            onViewSeller={(seller) =>
+              openProfile(isCurrentUserProduct(selectedProduct) ? CURRENT_USER_ID : seller.id, selectedProduct)
+            }
             t={t}
             currentLanguage={currentLanguage}
+          />
+        ) : viewedUser ? (
+          <UserProfileScreen
+            user={viewedUser}
+            products={products}
+            isOwnProfile={viewedUser.id === CURRENT_USER_ID}
+            onBack={closeProfile}
+            onSelectProduct={(p) => setSelectedProduct(p)}
+            onMessage={() => {
+              setViewedUserId(null);
+              setProfileReturnProduct(null);
+              setActiveTab('messages');
+              window.scrollTo({ top: 0 });
+            }}
+            onEditProfile={() => {
+              setViewedUserId(null);
+              setProfileReturnProduct(null);
+              setActiveTab('profile');
+              setIsEditingProfile(true);
+            }}
+            onManageListings={() => {
+              setViewedUserId(null);
+              setProfileReturnProduct(null);
+              setActiveTab('profile');
+              window.scrollTo({ top: 0 });
+            }}
           />
         ) : (
           <div 
@@ -824,6 +891,10 @@ export default function App() {
                             <img
                               src={advertiser.seller.logo}
                               alt={advertiser.seller.storeName}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openProfile(advertiser.seller.id);
+                              }}
                               className="w-11 h-11 rounded-full object-cover ring-2 ring-amber-400 p-0.5"
                             />
                             <span className="absolute -bottom-1 -right-1 bg-amber-500 text-white p-0.5 rounded-full shadow-2xs ring-1 ring-white">
@@ -1082,6 +1153,7 @@ export default function App() {
               <MessagesScreen
                 products={products}
                 onSelectProduct={(p) => setSelectedProduct(p)}
+                onViewProfile={(sellerId) => openProfile(sellerId)}
               />
             )}
 
@@ -1146,6 +1218,22 @@ export default function App() {
                     {isEditingProfile ? t.cancel : 'Edit Profile'}
                   </button>
                 </div>
+
+                <button
+                  onClick={() => openProfile(CURRENT_USER_ID)}
+                  className="w-full p-3.5 bg-white rounded-2xl border border-slate-200 hover:border-orange-300 flex items-center justify-between cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center gap-3 text-left">
+                    <div className="w-9 h-9 rounded-xl bg-orange-100 text-[#FF6600] flex items-center justify-center">
+                      <User className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900">View my public profile</h4>
+                      <p className="text-[10px] text-slate-500">See your details and every ad you've posted, newest first</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                </button>
 
                 {/* SHARE PROFILE & STOREFRONT DEEP LINK CARD */}
                 <div className="p-4 bg-gradient-to-r from-orange-50 to-amber-50 rounded-2xl border border-orange-200 space-y-2.5">
@@ -1473,7 +1561,7 @@ export default function App() {
           </div>
         )}
 
-        {!selectedProduct && (
+        {!selectedProduct && !viewedUser && (
           <BottomNav
             activeTab={activeTab}
             onTabChange={(tab) => {
