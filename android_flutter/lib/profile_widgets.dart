@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'i18n.dart';
+import 'image_upload.dart';
 
 const Color kBrandOrange = Color(0xFFFF6600);
 const Color kNavy = Color(0xFF0F172A);
@@ -587,7 +588,7 @@ class MyListingsCard extends StatelessWidget {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8),
-                          child: Image.network(
+                          child: appImage(
                             item['imageUrl'] as String,
                             width: 54,
                             height: 54,
