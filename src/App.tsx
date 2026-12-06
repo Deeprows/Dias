@@ -179,7 +179,7 @@ export default function App() {
   }, [isAdmin]);
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !isAdmin) {
+    if (!isAdmin) {
       setPaymentRequests([]);
       return;
     }
@@ -193,7 +193,7 @@ export default function App() {
   }, [isAdmin]);
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !isAdmin) {
+    if (!isAdmin) {
       setSellerVerifications([]);
       return;
     }
