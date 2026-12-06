@@ -3,6 +3,7 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   sendEmailVerification,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -78,6 +79,13 @@ export async function registerWithEmail(
   await sendEmailVerification(credential.user);
   const profile = await createOrLoadAccount(credential.user);
   return { user: credential.user, profile, emailVerificationSent: true };
+}
+
+export async function sendPasswordReset(email: string) {
+  const { auth } = requireFirebase();
+  const normalizedEmail = email.trim();
+  if (!normalizedEmail) throw new Error('Enter your email address first.');
+  await sendPasswordResetEmail(auth, normalizedEmail);
 }
 
 export async function loginWithEmail(email: string, password: string) {
