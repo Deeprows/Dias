@@ -195,6 +195,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   String _sortBy = 'recommended';
   Map<String, dynamic>? _pushToast;
   Timer? _toastTimer;
+  Timer? _notificationTimer;
 
   final List<AppNotification> _notifications = [];
 
@@ -216,11 +217,13 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     super.initState();
     _loadPrefs();
     _restoreDiasSession();
+    _notificationTimer = Timer.periodic(const Duration(seconds: 20), (_) => _loadNotifications());
   }
 
   @override
   void dispose() {
     _toastTimer?.cancel();
+    _notificationTimer?.cancel();
     super.dispose();
   }
 
@@ -251,6 +254,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       await _loadMarketplace();
       await _loadSavedListings();
       await _loadSellerSubscription();
+      await _loadNotifications();
     } on DiasApiException catch (error) {
       if (error.statusCode != 401 && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
@@ -403,25 +407,36 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     setState(() => _pushToast = null);
   }
 
+  Future<void> _loadNotifications() async {
+    if (!_isLoggedIn) return;
+    try {
+      final result = await DiasApi.fetchNotifications();
+      final rows = List<Map<String, dynamic>>.from(result['notifications'] as List? ?? []);
+      final loaded = rows.map((row) {
+        final data = row['data'] is Map ? Map<String, dynamic>.from(row['data'] as Map) : <String, dynamic>{};
+        return AppNotification(
+          id: (row['id'] ?? '').toString(),
+          title: (row['title'] ?? '').toString(),
+          message: (row['message'] ?? '').toString(),
+          time: (row['timestamp'] ?? '').toString(),
+          type: (row['type'] ?? 'order').toString(),
+          productId: (data['listingId'] ?? data['productId'])?.toString(),
+          read: row['read'] == true,
+        );
+      }).toList();
+      if (mounted) setState(() { _notifications..clear()..addAll(loaded); });
+    } catch (_) {}
+  }
+
   void _addNotification({
     required String title,
     required String message,
     required String type,
     String? productId,
   }) {
-    setState(() {
-      _notifications.insert(
-        0,
-        AppNotification(
-          id: 'n-${DateTime.now().microsecondsSinceEpoch}',
-          title: title,
-          message: message,
-          time: 'Just now',
-          type: type,
-          productId: productId,
-        ),
-      );
-    });
+    // Notifications are created by Cloudflare from confirmed server-side events.
+    // Refreshing here avoids adding client-generated demo records.
+    _loadNotifications();
   }
 
   Map<String, dynamic>? _findProduct(String? id) {
@@ -446,17 +461,23 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     );
   }
 
-  void _openNotifications() {
+  Future<void> _openNotifications() async {
+    await _loadNotifications();
+    if (!mounted) return;
     showNotificationsSheet(
       context,
       notifications: List<AppNotification>.from(_notifications),
-      onMarkAllRead: () => setState(() {
-        for (final n in _notifications) {
-          n.read = true;
-        }
-      }),
-      onOpen: (n) {
-        setState(() => n.read = true);
+      onMarkAllRead: () async {
+        try {
+          await DiasApi.markAllNotificationsRead();
+          await _loadNotifications();
+        } catch (_) {}
+      },
+      onOpen: (n) async {
+        try {
+          await DiasApi.markNotificationRead(n.id);
+          await _loadNotifications();
+        } catch (_) {}
         final product = _findProduct(n.productId);
         if (product != null) _openProduct(product);
       },
@@ -2576,6 +2597,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                   setState(() {
                                     _isLoggedIn = false;
                                     _isAdmin = false;
+                                    _notifications.clear();
                                     _savedProductIds.clear();
                                     _currentUser = {'uid': '', 'name': '', 'email': '', 'phone': '', 'isVerified': false, 'role': 'buyer'};
                                   });
