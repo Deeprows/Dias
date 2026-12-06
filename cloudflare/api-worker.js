@@ -837,6 +837,8 @@ async function marketplaceRoutes(request, env, url) {
     const buyerAction=auth.user.id===order.buyer_id&&status==="cancelled";
     if(auth.user.role!=="admin"&&!sellerAction&&!buyerAction)return fail("You cannot update this order.",403);
     if(!["accepted","rejected","cancelled","completed"].includes(status))return fail("Invalid order status.");
+    if(["accepted","rejected"].includes(status) && order.status!=="pending")return fail("Only pending orders can be accepted or declined.",409);
+    if(status==="cancelled" && order.status!=="pending")return fail("Only pending orders can be cancelled.",409);
     if(status==="completed"&&order.status!=="accepted")return fail("Only an accepted order can be completed.",409);
     await env.DB.prepare("UPDATE orders SET status=?,updated_at=? WHERE id=?").bind(status,nowIso(),order.id).run();
     if(status==="completed"){
