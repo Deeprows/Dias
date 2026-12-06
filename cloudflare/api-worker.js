@@ -775,6 +775,17 @@ async function marketplaceRoutes(request, env, url) {
 }
 
 export default {
+  async scheduled(_event, env, _ctx) {
+    const stamp=nowIso();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM sessions WHERE expires_at<=?").bind(stamp),
+      env.DB.prepare("DELETE FROM auth_tokens WHERE expires_at<=? OR used_at IS NOT NULL").bind(stamp),
+      env.DB.prepare("DELETE FROM auth_rate_limits WHERE window_started_at<? AND (blocked_until IS NULL OR blocked_until<?)")
+        .bind(new Date(Date.now()-86400000).toISOString(),stamp),
+      env.DB.prepare("DELETE FROM notifications WHERE created_at<? AND read_at IS NOT NULL")
+        .bind(new Date(Date.now()-180*86400000).toISOString())
+    ]);
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request, env) });
