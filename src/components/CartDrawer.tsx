@@ -15,9 +15,7 @@ interface CartDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   cartItems: CartItem[];
-  onUpdateQuantity: (productId: string, quantity: number) => void;
   onRemoveItem: (productId: string) => void;
-  onToggleHubInspection?: (productId: string) => void;
   selectedCurrency: string;
   currencyRate: number;
   currencySymbol: string;
@@ -29,9 +27,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   isOpen,
   onClose,
   cartItems,
-  onUpdateQuantity,
   onRemoveItem,
-  onToggleHubInspection,
   currencyRate,
   currencySymbol,
   onClearCart,
