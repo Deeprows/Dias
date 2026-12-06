@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, ShieldCheck, Upload, CheckCircle2, AlertCircle, FileText, User, MapPin, Phone } from 'lucide-react';
 import { SUPPORTED_COUNTRIES } from '../data/mockData';
+import { uploadDiasFile } from '../lib/api';
 
 interface CompleteRegistrationModalProps {
   isOpen: boolean;
@@ -14,7 +15,10 @@ interface CompleteRegistrationModalProps {
     idType: string;
     idNumber: string;
     country: string;
-  }) => void;
+    profession: string;
+    bio: string;
+    documentKey: string;
+  }) => Promise<void> | void;
 }
 
 export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps> = ({
@@ -32,6 +36,10 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
   const [idType, setIdType] = useState('National Identification Number (NIN)');
   const [idNumber, setIdNumber] = useState('');
   const [profileImage, setProfileImage] = useState('');
+  const [documentKey, setDocumentKey] = useState('');
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [isUploadingDocument, setIsUploadingDocument] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [agreedPrivacy, setAgreedPrivacy] = useState(false);
@@ -41,24 +49,59 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!agreedTerms || !agreedPrivacy || !agreedCommission) {
       alert('Please agree to the Terms of Use, Privacy Policy, and 5% Seller Commission policy.');
       return;
     }
+    if (!documentKey) {
+      setUploadError('Upload your identity document before submitting.');
+      return;
+    }
+    if (isUploadingPhoto || isUploadingDocument) {
+      setUploadError('Wait for your uploads to finish.');
+      return;
+    }
+    setUploadError(null);
+    try {
+      await onCompleteSubmission({
+        fullName, phone, address, profileImage, idType, idNumber,
+        country: countryCode, profession, bio: portfolioBio, documentKey,
+      });
+      setSubmittedForReview(true);
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Your verification could not be submitted.');
+    }
+  };
 
-    onCompleteSubmission({
-      fullName,
-      phone,
-      address,
-      profileImage,
-      idType,
-      idNumber,
-      country: countryCode,
-    });
+  const handlePhotoUpload = async (file?: File) => {
+    if (!file) return;
+    setIsUploadingPhoto(true);
+    setUploadError(null);
+    try {
+      const uploaded = await uploadDiasFile(file, 'profile');
+      if (!uploaded.url) throw new Error('Profile photo upload returned no URL.');
+      setProfileImage(uploaded.url);
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Profile photo upload failed.');
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
 
-    setSubmittedForReview(true);
+  const handleDocumentUpload = async (file?: File) => {
+    if (!file) return;
+    setIsUploadingDocument(true);
+    setUploadError(null);
+    try {
+      const uploaded = await uploadDiasFile(file, 'verification');
+      setDocumentKey(uploaded.key);
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Identity document upload failed.');
+    } finally {
+      setIsUploadingDocument(false);
+    }
   };
 
   return (
@@ -205,15 +248,12 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Profile Photo URL *</label>
-                  <input
-                    type="url"
-                    value={profileImage}
-                    onChange={(e) => setProfileImage(e.target.value)}
-                    placeholder="https://images.unsplash.com/..."
-                    className="w-full p-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
-                    required
-                  />
+                  <label className="block font-semibold text-slate-700 mb-1">Profile Photo *</label>
+                  <label className="flex items-center gap-2 rounded-xl border border-dashed border-orange-300 bg-orange-50 p-3 text-xs font-semibold text-[#D94F00] cursor-pointer">
+                    <Upload className="w-4 h-4" />
+                    <span>{isUploadingPhoto ? 'Uploading profile photo…' : profileImage ? 'Profile photo uploaded' : 'Choose a profile photo'}</span>
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={isUploadingPhoto} onChange={(e) => { void handlePhotoUpload(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+                  </label>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
@@ -244,11 +284,13 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
 
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Upload ID Document (NIN / International Passport Scan) *</label>
-                  <div className="p-3 border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 text-center cursor-pointer hover:bg-slate-100 flex items-center justify-center gap-2">
+                  <label className="p-3 border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 text-center cursor-pointer hover:bg-slate-100 flex items-center justify-center gap-2">
                     <Upload className="w-4 h-4 text-[#FF6600]" />
-                    <span className="text-[11px] text-slate-600 font-semibold">Click to attach document scan or photo</span>
-                  </div>
+                    <span className="text-[11px] text-slate-600 font-semibold">{isUploadingDocument ? 'Uploading securely…' : documentKey ? 'Identity document uploaded securely' : 'Choose ID document or scan (PDF, JPG, PNG, WebP)'}</span>
+                    <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" disabled={isUploadingDocument} onChange={(e) => { void handleDocumentUpload(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+                  </label>
                 </div>
+                {uploadError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] font-semibold text-red-700">{uploadError}</p>}
 
                 {/* Terms, Privacy & Commission Agreements */}
                 <div className="space-y-2.5 pt-2 border-t border-slate-200">
