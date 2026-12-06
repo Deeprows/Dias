@@ -694,6 +694,17 @@ async function marketplaceRoutes(request, env, url) {
     return new Response(object.body,{status:200,headers});
   }
 
+  if(path==="/api/seller/subscription/free" && request.method==="POST"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const existing=await env.DB.prepare("SELECT status,expires_at FROM seller_subscriptions WHERE user_id=?").bind(auth.user.id).first();
+    if(existing?.status==="active" && existing.expires_at && existing.expires_at>nowIso())return fail("Your paid seller plan is still active.",409);
+    const stamp=nowIso();
+    await env.DB.prepare("INSERT INTO seller_subscriptions (user_id,plan_id,plan_name,billing_interval,price_paid_minor,currency,listing_limit,status,starts_at,expires_at,boosts_remaining,updated_at) VALUES (?,'free','Free Basic Seller','monthly',0,'NGN',5,'active',?,NULL,0,?) ON CONFLICT(user_id) DO UPDATE SET plan_id='free',plan_name='Free Basic Seller',billing_interval='monthly',price_paid_minor=0,currency='NGN',listing_limit=5,status='active',starts_at=excluded.starts_at,expires_at=NULL,boosts_remaining=0,updated_at=excluded.updated_at")
+      .bind(auth.user.id,stamp,stamp).run();
+    await createNotification(env,auth.user.id,"subscription","Free seller plan selected","Your account is using the Free Basic Seller plan.",{planId:"free"});
+    return response(request,env,{ok:true});
+  }
+
   if(path==="/api/seller/subscription" && request.method==="GET"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
     let row=await env.DB.prepare("SELECT * FROM seller_subscriptions WHERE user_id=?").bind(auth.user.id).first();
