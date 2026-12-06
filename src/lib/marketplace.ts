@@ -279,3 +279,23 @@ export function subscribeSellerSubscription(
     onChange(snapshot.exists() ? snapshot.data() : null);
   }, onError);
 }
+
+
+export function subscribePlatformTransactions(
+  onChange: (items: import('../types').MonetizationTransaction[]) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  const firestore = requireDb();
+  return onSnapshot(collection(firestore, 'transactions'), (snapshot) => {
+    const items = snapshot.docs.map((item) => {
+      const data = item.data();
+      const timestamp = data.timestamp?.toDate?.().toISOString?.() || data.timestamp || '';
+      return {
+        ...data,
+        id: item.id,
+        timestamp: typeof timestamp === 'string' ? timestamp : '',
+      } as import('../types').MonetizationTransaction;
+    });
+    onChange(items.sort((a, b) => b.timestamp.localeCompare(a.timestamp)));
+  }, onError);
+}
