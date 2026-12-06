@@ -5,12 +5,17 @@ service firebase.storage {
       return request.auth != null && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return request.auth != null
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
     match /seller-verification/{userId}/{fileName} {
-      allow read: if signedInAs(userId);
+      allow read: if signedInAs(userId) || isAdmin();
       allow create: if signedInAs(userId)
         && request.resource.size < 10 * 1024 * 1024
         && request.resource.contentType.matches('image/.*|application/pdf');
-      allow update, delete: if false;
+      allow update, delete: if isAdmin();
     }
 
     match /{allPaths=**} {
