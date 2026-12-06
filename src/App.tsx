@@ -33,7 +33,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { isFirebaseConfigured } from './lib/firebase';
 import { subscribeToDiasAccount, type DiasporaAccountProfile } from './lib/auth';
-import { createMarketplaceListing, moderateMarketplaceListing, subscribeMarketplaceListings } from './lib/marketplace';
+import { activatePromotionAfterPayment, activateSellerPlanAfterPayment, createMarketplaceListing, moderateMarketplaceListing, recordConfirmedPaymentTransaction, reviewManualPaymentRequest, subscribeMarketplaceListings, subscribePendingPaymentRequests, type ManualPaymentRequest } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -122,6 +122,7 @@ export default function App() {
 
   // Admin role & panel state
   const [accountProfile, setAccountProfile] = useState<DiasporaAccountProfile | null>(null);
+  const [paymentRequests, setPaymentRequests] = useState<ManualPaymentRequest[]>([]);
   const isAdmin = accountProfile?.role === 'admin';
 
   useEffect(() => {
@@ -147,6 +148,21 @@ export default function App() {
       console.error('Marketplace listing feed could not start:', error);
     }
   }, [accountProfile?.uid, isAdmin]);
+  
+  useEffect(() => {
+    if (!isFirebaseConfigured || !isAdmin) {
+      setPaymentRequests([]);
+      return;
+    }
+    try {
+      return subscribePendingPaymentRequests(setPaymentRequests, (error) => {
+        console.error('Manual payment queue could not be loaded:', error);
+      });
+    } catch (error) {
+      console.error('Manual payment queue could not start:', error);
+    }
+  }, [isAdmin]);
+
 
   const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
 
@@ -548,6 +564,45 @@ export default function App() {
       await moderateMarketplaceListing(productId, 'rejected');
     } catch (error) {
       alert(error instanceof Error ? error.message : 'The listing could not be rejected.');
+    }
+  };
+
+  const handleReviewPaymentRequest = async (request: ManualPaymentRequest, status: 'approved' | 'rejected') => {
+    if (!isAdmin) return;
+    try {
+      if (status === 'approved') {
+        if (request.purpose === 'listing_promotion') {
+          const pkg = promotionPackages.find((item) => item.id === request.packageId);
+          if (!pkg) throw new Error('The promotion package no longer exists. Update the package before approving this payment.');
+          await activatePromotionAfterPayment(request, pkg);
+        } else {
+          const plan = sellerPlans.find((item) => item.id === request.packageId);
+          if (!plan) throw new Error('The seller plan no longer exists. Update the plan before approving this payment.');
+          const interval = request.packageName.toLowerCase().includes('(annual)') ? 'annual' : 'monthly';
+          await activateSellerPlanAfterPayment(request, plan, interval);
+        }
+        await recordConfirmedPaymentTransaction(request);
+      }
+      await reviewManualPaymentRequest(request.id, status);
+      setPaymentRequests((prev) => prev.filter((item) => item.id !== request.id));
+      if (status === 'approved') {
+        setTransactions((prev) => [{
+          id: request.id,
+          sellerId: request.userId,
+          amount: request.amount,
+          currency: '₦',
+          type: request.purpose === 'listing_promotion' ? 'promotion' : 'subscription',
+          description: request.packageName,
+          status: 'successful',
+          timestamp: new Date().toLocaleString(),
+          invoiceNumber: request.reference,
+        }, ...prev]);
+        alert('Payment confirmed. The paid service has been activated.');
+      } else {
+        alert('Payment request rejected. The seller can see the request status in their account.');
+      }
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'The payment request could not be reviewed.');
     }
   };
 
@@ -1699,6 +1754,8 @@ export default function App() {
           adCampaigns={adCampaigns}
           onUpdateAdCampaigns={setAdCampaigns}
           transactions={transactions}
+          paymentRequests={paymentRequests}
+          onReviewPaymentRequest={handleReviewPaymentRequest}
         />
 
         <PromoteListingModal
