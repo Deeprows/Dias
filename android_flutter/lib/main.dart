@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:io' show File;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_screens.dart';
 import 'home_widgets.dart';
 import 'i18n.dart';
+import 'image_upload.dart';
 import 'profile_widgets.dart';
 
 const Color kBrandOrange = Color(0xFFFF6600);
@@ -1873,7 +1876,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               children: [
                 CircleAvatar(
                   radius: 26,
-                  backgroundImage: NetworkImage(skill['avatar'] as String),
+                  backgroundImage: appImageProvider(skill['avatar'] as String),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -2037,7 +2040,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               children: [
                 CircleAvatar(
                   radius: 32,
-                  backgroundImage: NetworkImage(skill['avatar'] as String),
+                  backgroundImage: appImageProvider(skill['avatar'] as String),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -2394,7 +2397,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           children: [
             Stack(
               children: [
-                Image.network(
+                appImage(
                   item['imageUrl'] as String,
                   height: 120,
                   width: double.infinity,
@@ -2544,7 +2547,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             children: [
               Stack(
                 children: [
-                  Image.network(
+                  appImage(
                     item['imageUrl'] as String,
                     width: 118,
                     height: 118,
@@ -3213,7 +3216,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     String category = 'vehicles', condition = 'Brand New', country = 'Nigeria';
     String flag = '🇳🇬', verification = 'physical_hub', placement = 'free';
     bool submitting = false;
-    final photos = <String>[];
+    final photos = <String>[];           // finished uploads (public URLs)
+    final pending = <PendingUpload>[];   // uploading / failed photos
     const orange = Color(0xFFFF6600), ink = Color(0xFF172033);
     const muted = Color(0xFF778294), line = Color(0xFFE3E8EF);
     final categories = _categories.where((c) =>
@@ -3240,7 +3244,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           final used = _products.where((p) => p['mine'] == true &&
             (p['status'] == 'pending' || p['status'] == 'approved')).length;
 
-          Future<void> addPhoto() async {
+          int totalPhotos() => photos.length + pending.length;
+          void notify(String message) =>
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+
+          Future<void> addPhotoUrl() async {
             final controller = TextEditingController();
             final url = await showDialog<String>(
               context: dialogContext,
@@ -3263,11 +3271,83 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid image URL.')));
               return;
             }
-            if (photos.length >= 10) {
+            if (totalPhotos() >= 10) {
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You can add up to 10 photos.')));
               return;
             }
-            refresh(() => photos.add(url));
+            if (dialogContext.mounted) refresh(() => photos.add(url));
+          }
+
+          Future<void> startUpload(PendingUpload item) async {
+            item.error = null;
+            item.progress = 0;
+            if (dialogContext.mounted) refresh(() {});
+            try {
+              final url = await ImageUploader.upload(item.file, onProgress: (v) {
+                item.progress = v;
+                if (dialogContext.mounted) refresh(() {});
+              });
+              pending.remove(item);
+              photos.add(url);
+            } catch (e) {
+              item.error = ImageUploader.friendlyError(e);
+            }
+            if (dialogContext.mounted) refresh(() {});
+          }
+
+          Future<void> pickPhotos(ImageSource source) async {
+            final room = 10 - totalPhotos();
+            if (room <= 0) { notify('You can add up to 10 photos.'); return; }
+            try {
+              final picker = ImagePicker();
+              // Resized and compressed on the phone before upload (saves data, loads fast).
+              List<XFile> picked;
+              if (source == ImageSource.camera) {
+                final one = await picker.pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 82);
+                picked = one == null ? <XFile>[] : [one];
+              } else {
+                picked = await picker.pickMultiImage(maxWidth: 1600, maxHeight: 1600, imageQuality: 82);
+              }
+              if (picked.isEmpty) return;
+              if (picked.length > room) {
+                picked = picked.take(room).toList();
+                notify('Only the first $room photos were added (10 max).');
+              }
+              final items = picked.map(PendingUpload.new).toList();
+              pending.addAll(items);
+              if (dialogContext.mounted) refresh(() {});
+              for (final item in items) { startUpload(item); }
+            } on PlatformException {
+              notify('Could not open the camera or gallery. Check app permissions in Settings.');
+            }
+          }
+
+          Future<void> choosePhotoSource() async {
+            if (totalPhotos() >= 10) { notify('You can add up to 10 photos.'); return; }
+            final choice = await showModalBottomSheet<String>(
+              context: dialogContext,
+              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+              builder: (ctx) => SafeArea(child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Container(width: 38, height: 4, margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(9))),
+                  ListTile(leading: const Icon(Icons.photo_camera_outlined, color: orange),
+                    title: const Text('Take a photo', style: TextStyle(fontWeight: FontWeight.w700)),
+                    onTap: () => Navigator.pop(ctx, 'camera')),
+                  ListTile(leading: const Icon(Icons.photo_library_outlined, color: orange),
+                    title: const Text('Choose from gallery', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('Select several photos at once'),
+                    onTap: () => Navigator.pop(ctx, 'gallery')),
+                  ListTile(leading: const Icon(Icons.link_rounded, color: muted),
+                    title: const Text('Paste image link', style: TextStyle(fontWeight: FontWeight.w700)),
+                    onTap: () => Navigator.pop(ctx, 'url')),
+                ]),
+              )),
+            );
+            if (choice == 'camera') { await pickPhotos(ImageSource.camera); }
+            else if (choice == 'gallery') { await pickPhotos(ImageSource.gallery); }
+            else if (choice == 'url') { await addPhotoUrl(); }
           }
 
           void advance() {
@@ -3443,28 +3523,69 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             const SizedBox(height: 20),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               label('Product images *'),
-              Text(photos.length.toString() + '/10 added', style: const TextStyle(fontSize: 11, color: muted, fontWeight: FontWeight.w700)),
+              Text(totalPhotos().toString() + '/10 added', style: const TextStyle(fontSize: 11, color: muted, fontWeight: FontWeight.w700)),
             ]),
-            if (photos.isNotEmpty) Wrap(spacing: 9, runSpacing: 9, children: photos.asMap().entries.map((e) => Stack(children: [
-              Container(width: 88, height: 88, clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(13), border: Border.all(color: line)),
-                child: Image.network(e.value, fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined, color: muted)))),
-              Positioned(top: 4, right: 4, child: InkWell(onTap: () => refresh(() => photos.removeAt(e.key)),
-                child: Container(padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(color: Color(0xFFE53935), shape: BoxShape.circle),
-                  child: const Icon(Icons.delete_outline, color: Colors.white, size: 14)))),
-              if (e.key == 0) const Positioned(left: 4, bottom: 4, child: DecoratedBox(
-                decoration: BoxDecoration(color: orange, borderRadius: BorderRadius.all(Radius.circular(5))),
-                child: Padding(padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                  child: Text('COVER', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900))))),
-            ])).toList()),
+            if (photos.isNotEmpty || pending.isNotEmpty) Wrap(spacing: 9, runSpacing: 9, children: [
+              ...photos.asMap().entries.map((e) => GestureDetector(
+                // Tap any photo to make it the cover image.
+                onTap: e.key == 0 ? null : () => refresh(() { final u = photos.removeAt(e.key); photos.insert(0, u); }),
+                child: Stack(children: [
+                  Container(width: 88, height: 88, clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(13), border: Border.all(color: line)),
+                    child: appImage(e.value, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined, color: muted)))),
+                  Positioned(top: 4, right: 4, child: InkWell(onTap: () => refresh(() => photos.removeAt(e.key)),
+                    child: Container(padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(color: Color(0xFFE53935), shape: BoxShape.circle),
+                      child: const Icon(Icons.delete_outline, color: Colors.white, size: 14)))),
+                  if (e.key == 0) const Positioned(left: 4, bottom: 4, child: DecoratedBox(
+                    decoration: BoxDecoration(color: orange, borderRadius: BorderRadius.all(Radius.circular(5))),
+                    child: Padding(padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      child: Text('COVER', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900))))),
+                ]),
+              )),
+              ...pending.map((p) => GestureDetector(
+                onTap: p.failed ? () => startUpload(p) : null,
+                child: Stack(children: [
+                  Container(width: 88, height: 88, clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(13), border: Border.all(color: p.failed ? const Color(0xFFE53935) : line)),
+                    child: Image.file(File(p.file.path), fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.image_outlined, color: muted)))),
+                  Positioned.fill(child: Container(
+                    decoration: BoxDecoration(color: Colors.black.withOpacity(.45), borderRadius: BorderRadius.circular(13)),
+                    child: Center(child: p.failed
+                      ? const Column(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.refresh_rounded, color: Colors.white, size: 22),
+                          SizedBox(height: 2),
+                          Text('Retry', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                        ])
+                      : Stack(alignment: Alignment.center, children: [
+                          SizedBox(width: 34, height: 34, child: CircularProgressIndicator(
+                            value: p.progress > 0 && p.progress < 1 ? p.progress : null,
+                            strokeWidth: 3, color: Colors.white, backgroundColor: Colors.white24)),
+                          Text('${(p.progress * 100).round()}', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+                        ])))),
+                  Positioned(top: 4, right: 4, child: InkWell(onTap: () => refresh(() => pending.remove(p)),
+                    child: Container(padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(color: Color(0xFFE53935), shape: BoxShape.circle),
+                      child: const Icon(Icons.close_rounded, color: Colors.white, size: 14)))),
+                ]),
+              )),
+            ]),
+            if (pending.any((p) => p.failed)) Padding(padding: const EdgeInsets.only(top: 8),
+              child: Text(pending.firstWhere((p) => p.failed).error ?? 'Upload failed. Tap the photo to retry.',
+                style: const TextStyle(color: Color(0xFFE53935), fontSize: 11.5, fontWeight: FontWeight.w600))),
+            if (photos.length > 1) const Padding(padding: EdgeInsets.only(top: 8),
+              child: Text('Tip: tap a photo to make it the cover image.', style: TextStyle(color: muted, fontSize: 11))),
             const SizedBox(height: 10),
-            OutlinedButton.icon(onPressed: photos.length >= 10 ? null : addPhoto,
-              icon: const Icon(Icons.add_photo_alternate_outlined, size: 18), label: const Text('Add photo URL'),
+            OutlinedButton.icon(onPressed: totalPhotos() >= 10 ? null : choosePhotoSource,
+              icon: const Icon(Icons.add_photo_alternate_outlined, size: 18), label: const Text('Add photos'),
               style: OutlinedButton.styleFrom(foregroundColor: ink, side: const BorderSide(color: line),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)))),
+            if (ImageUploader.isPreviewMode) const Padding(padding: EdgeInsets.only(top: 8),
+              child: Text('Preview mode: IMAGE_UPLOAD_URL is not set, so photos stay on this phone only.',
+                style: TextStyle(color: Color(0xFFB7791F), fontSize: 11, fontWeight: FontWeight.w600))),
             const SizedBox(height: 22), label('Visibility & front page placement *'),
             promotionCard('free', 'Standard Free Ad', 'Free (₦0)',
               'Listed in its selected category. Standard free listings are not placed in the homepage promotion feed.'),
@@ -3488,6 +3609,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             if (titleCtrl.text.trim().isEmpty || amount <= 0 || cityCtrl.text.trim().isEmpty || photos.isEmpty) {
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                 content: Text('Complete the required details and add at least one product photo.')));
+              return;
+            }
+            if (pending.isNotEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: Text('Wait for your photos to finish uploading, or remove any that failed.')));
               return;
             }
             if (used >= _listingLimit) {
@@ -3983,7 +4109,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                         transformationController: transformController,
                         minScale: 1.0,
                         maxScale: 4.5,
-                        child: Image.network(
+                        child: appImage(
                           images[activeIndex],
                           fit: BoxFit.contain,
                           errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white, size: 60),
@@ -4108,7 +4234,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                                       color: isCurrent ? const Color(0xFFFF6600) : Colors.white38,
                                       width: isCurrent ? 2.5 : 1,
                                     ),
-                                    image: DecorationImage(image: NetworkImage(url), fit: BoxFit.cover),
+                                    image: DecorationImage(image: appImageProvider(url), fit: BoxFit.cover),
                                   ),
                                 ),
                               );
@@ -4136,7 +4262,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
         onTap: () => _openTapToZoom(0),
         child: Stack(
           children: [
-            Image.network(
+            appImage(
               images[0],
               height: 260,
               width: double.infinity,
@@ -4169,14 +4295,14 @@ class _ProductDetailViewState extends State<ProductDetailView> {
             Expanded(
               child: GestureDetector(
                 onTap: () => _openTapToZoom(0),
-                child: Image.network(images[0], errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFEDEDED), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.grey, size: 36))), height: 260, fit: BoxFit.cover),
+                child: appImage(images[0], errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFEDEDED), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.grey, size: 36))), height: 260, fit: BoxFit.cover),
               ),
             ),
             const SizedBox(width: 2),
             Expanded(
               child: GestureDetector(
                 onTap: () => _openTapToZoom(1),
-                child: Image.network(images[1], errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFEDEDED), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.grey, size: 36))), height: 260, fit: BoxFit.cover),
+                child: appImage(images[1], errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFEDEDED), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.grey, size: 36))), height: 260, fit: BoxFit.cover),
               ),
             ),
           ],
@@ -4196,7 +4322,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.network(images[0], errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFEDEDED), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.grey, size: 36))), fit: BoxFit.cover),
+                    appImage(images[0], errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFEDEDED), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.grey, size: 36))), fit: BoxFit.cover),
                     Positioned(
                       top: 10,
                       left: 10,
@@ -4236,7 +4362,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                       onTap: () => _openTapToZoom(1),
                       child: SizedBox(
                         width: double.infinity,
-                        child: Image.network(images[1], errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFEDEDED), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.grey, size: 36))), fit: BoxFit.cover),
+                        child: appImage(images[1], errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFEDEDED), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.grey, size: 36))), fit: BoxFit.cover),
                       ),
                     ),
                   ),
@@ -4247,7 +4373,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          Image.network(images[2], errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFEDEDED), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.grey, size: 36))), fit: BoxFit.cover),
+                          appImage(images[2], errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFEDEDED), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.grey, size: 36))), fit: BoxFit.cover),
                           if (images.length > 3)
                             Container(
                               color: Colors.black54,
@@ -4666,4 +4792,3 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     );
   }
 }
-
