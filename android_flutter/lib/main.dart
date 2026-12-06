@@ -3860,8 +3860,6 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   bool _showPhone = false;
   late bool _saved;
   bool _isPriceAlertActive = false;
-  String _escrowStatus = 'ready'; // 'ready', 'held', 'released'
-  int _countdownSeconds = 48 * 3600;
 
   final List<Map<String, dynamic>> _reviews = [];
   bool _reviewsLoading = true;
@@ -4547,40 +4545,27 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                 const SizedBox(height: 16),
                 const Divider(),
 
-                // Escrow Hub Inspection Notice & Countdown
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.orange.shade50,
+                    color: Colors.blueGrey.shade50,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.orange.shade200),
+                    border: Border.all(color: Colors.blueGrey.shade100),
                   ),
-                  child: Column(
+                  child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        children: const [
-                          Icon(Icons.shield_outlined, color: Color(0xFFFF6600), size: 20),
-                          SizedBox(width: 8),
-                          Text('Diaspora Hub Escrow Protection', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFFFF6600))),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Funds are held securely until you physically inspect and approve the item at your local Diaspora Hub.',
-                        style: TextStyle(fontSize: 11, color: Colors.black87),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Inspection Window:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(6)),
-                            child: const Text('47h 58m remaining', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                          ),
+                          Icon(Icons.info_outline, color: Colors.blueGrey, size: 18),
+                          SizedBox(width: 8),
+                          Text('Payment & delivery safety', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.blueGrey)),
                         ],
+                      ),
+                      SizedBox(height: 5),
+                      Text(
+                        'Dias does not collect buyer-to-seller payments or hold funds in escrow. Confirm the item, seller and delivery arrangements before making payment.',
+                        style: TextStyle(fontSize: 11, color: Colors.black87),
                       ),
                     ],
                   ),
@@ -4627,6 +4612,14 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                       child: const Text('+ Write a Review', style: TextStyle(color: Color(0xFFFF6600), fontSize: 11, fontWeight: FontWeight.bold)),
                     ),
                   ],
+                ),
+                if (_reviewsLoading) const Padding(
+                  padding: EdgeInsets.all(10),
+                  child: Center(child: CircularProgressIndicator(color: kBrandOrange)),
+                ),
+                if (!_reviewsLoading && _reviews.isEmpty) const Padding(
+                  padding: EdgeInsets.all(10),
+                  child: Text('No verified purchase reviews yet. Reviews appear after a buyer completes an order.', style: TextStyle(color: Colors.grey, fontSize: 11)),
                 ),
                 ..._reviews.map((r) => Container(
                   margin: const EdgeInsets.only(bottom: 8),
