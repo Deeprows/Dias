@@ -753,6 +753,11 @@ async function marketplaceRoutes(request, env, url) {
     await env.DB.prepare("INSERT INTO cart_items (user_id,listing_id,quantity) VALUES (?,?,1) ON CONFLICT(user_id,listing_id) DO NOTHING").bind(auth.user.id,listingId).run();
     return response(request,env,{ok:true});
   }
+  if(path==="/api/cart" && request.method==="DELETE"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    await env.DB.prepare("DELETE FROM cart_items WHERE user_id=?").bind(auth.user.id).run();
+    return response(request,env,{ok:true});
+  }
   const cartItem=path.match(/^\/api\/cart\/([a-f0-9-]+)$/i);
   if(cartItem && request.method==="PATCH"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
