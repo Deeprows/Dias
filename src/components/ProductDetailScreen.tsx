@@ -93,6 +93,9 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reportError, setReportError] = useState<string | null>(null);
+  const [showReviewModal, setShowReviewModal] = useState(false);
+  const [newRating, setNewRating] = useState(5);
+  const [newComment, setNewComment] = useState('');
   // Report Seller State
   const [showReportModal, setShowReportModal] = useState(false);
   const [selectedReasonIndex, setSelectedReasonIndex] = useState(0);
