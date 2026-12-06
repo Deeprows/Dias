@@ -127,13 +127,12 @@ export default function App() {
   const isAdmin = accountProfile?.role === 'admin';
 
   useEffect(() => {
-    if (!isFirebaseConfigured) return;
     try {
       return subscribeToDiasAccount((_user, profile) => setAccountProfile(profile), (error) => {
-        console.error('Dias account session error:', error);
+        console.error('Dias Cloudflare account session error:', error);
       });
     } catch (error) {
-      console.error('Firebase session could not start:', error);
+      console.error('Dias Cloudflare session could not start:', error);
     }
   }, []);
 
