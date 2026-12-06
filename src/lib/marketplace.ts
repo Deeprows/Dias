@@ -10,6 +10,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured, firebaseSetupMessage } from './firebase';
@@ -205,6 +206,54 @@ export async function submitSellerVerification(
     submittedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+}
+
+export interface SellerVerificationSubmission {
+  id: string;
+  uid: string;
+  fullName: string;
+  phone: string;
+  address: string;
+  profileImage?: string;
+  idType: string;
+  idNumber: string;
+  status: 'pending_review' | 'approved' | 'rejected';
+  submittedAt: string;
+}
+
+export function subscribePendingSellerVerifications(
+  onChange: (items: SellerVerificationSubmission[]) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  const firestore = requireDb();
+  return onSnapshot(
+    query(collection(firestore, 'seller_verification_submissions'), where('status', '==', 'pending_review')),
+    (snapshot) => onChange(snapshot.docs.map((item) => ({
+      ...item.data(),
+      id: item.id,
+      submittedAt: item.data().submittedAt?.toDate?.().toISOString?.() || '',
+    } as SellerVerificationSubmission)).sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))),
+    onError,
+  );
+}
+
+export async function reviewSellerVerification(
+  submission: SellerVerificationSubmission,
+  decision: 'approved' | 'rejected',
+) {
+  const firestore = requireDb();
+  const batch = writeBatch(firestore);
+  batch.update(doc(firestore, 'seller_verification_submissions', submission.id), {
+    status: decision,
+    reviewedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(doc(firestore, 'users', submission.uid), {
+    sellerVerificationStatus: decision,
+    ...(decision === 'approved' ? { role: 'seller', profileCompleted: true } : {}),
+    updatedAt: serverTimestamp(),
+  });
+  await batch.commit();
 }
 
 export interface PublicPaymentDetails {
