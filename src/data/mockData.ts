@@ -1075,8 +1075,8 @@ export const DEFAULT_SELLER_PLANS: SellerPlanConfig[] = [
     monthlyBoosts: 0,
     features: [
       'Publish up to 5 active basic listings for free',
-      'Direct buyer WhatsApp & telephone contact',
-      'Escrow protection & Hub inspection eligibility',
+      'Direct buyer WhatsApp, telephone and Dias messaging',
+      'Seller verification review after document submission',
       'Standard search indexing',
     ],
   },
@@ -1093,10 +1093,10 @@ export const DEFAULT_SELLER_PLANS: SellerPlanConfig[] = [
     isPopular: true,
     features: [
       'Up to 20 active product listings',
-      '2 Free monthly listing boosts (₦3,600 value)',
+      '2 free monthly listing boosts',
       'Verified Seller badge on storefront & ads',
       'Basic listing views & performance analytics',
-      'Reduced commission to 4.5% on escrow',
+      'Priority seller support',
     ],
   },
   {
@@ -1114,8 +1114,8 @@ export const DEFAULT_SELLER_PLANS: SellerPlanConfig[] = [
       '6 Free monthly boosts & priority search placement',
       'Custom storefront banner & logo branding',
       'Full visitor clicks, enquiries & performance insights',
-      'Priority queue at physical Hub Inspection centers',
-      'Reduced commission to 4.0% on escrow',
+      'Priority seller support',
+      'Full visitor views and enquiry insights',
     ],
   },
   {
@@ -1134,7 +1134,7 @@ export const DEFAULT_SELLER_PLANS: SellerPlanConfig[] = [
       'VIP Crown Seller badge across platform',
       'Dedicated Diaspora Mall account manager',
       'Featured on homepage newsletter & social highlights',
-      'Lowest commission at 3.5% on escrow',
+      'Eligible for homepage promotional placements',
     ],
   },
 ];
@@ -1149,7 +1149,7 @@ export const DEFAULT_PROMOTION_PACKAGES: PromotionPackage[] = [
     durationDays: 3,
     badgeLabel: 'Boosted',
     description: 'Boost your ad to the top of its category search results for 3 days.',
-    features: ['Up to 3x more buyer impressions', 'Highlighted in orange search list', 'Active for 72 hours'],
+    features: ['Category-level promoted placement', 'Highlighted in orange search list', 'Active for 72 hours'],
   },
   {
     id: 'promo-top-7d',
@@ -1171,7 +1171,7 @@ export const DEFAULT_PROMOTION_PACKAGES: PromotionPackage[] = [
     durationDays: 14,
     badgeLabel: 'Featured',
     description: 'Showcase your product in the prominent Featured Ads carousel for 2 weeks.',
-    features: ['Featured badge & carousel placement', '5x buyer click-through rate', 'Priority in search suggestions', 'Active for 14 days'],
+    features: ['Featured badge & carousel placement', 'Priority placement in relevant sections', 'Priority in search suggestions', 'Active for 14 days'],
   },
   {
     id: 'promo-homepage-30d',
@@ -1181,7 +1181,7 @@ export const DEFAULT_PROMOTION_PACKAGES: PromotionPackage[] = [
     currency: '₦',
     durationDays: 30,
     badgeLabel: 'Sponsored',
-    description: 'Exclusive spotlight placement directly on the Diaspora Mall homepage for 30 days.',
+    description: 'Promote your listing in a homepage showcase for 30 days.',
     features: ['Prime homepage promotional banner spotlight', 'Maximum visibility across all countries', 'Sponsored distinction badge', 'Active for 30 full days'],
   },
 ];
