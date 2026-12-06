@@ -685,6 +685,27 @@ async function marketplaceRoutes(request, env, url) {
     return response(request,env,{ok:true});
   }
 
+  if(path==="/api/notifications" && request.method==="GET"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const rows=await env.DB.prepare("SELECT id,type,title,body,data_json,read_at,created_at FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100").bind(auth.user.id).all();
+    return response(request,env,{notifications:rows.results.map(n=>({
+      id:n.id,title:n.title,message:n.body,timestamp:n.created_at,read:!!n.read_at,
+      type:n.type==="verification"?"verification":"order",
+      actionUrl:null,data:JSON.parse(n.data_json||"{}")
+    }))});
+  }
+  if(path==="/api/notifications/read-all" && request.method==="POST"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    await env.DB.prepare("UPDATE notifications SET read_at=? WHERE user_id=? AND read_at IS NULL").bind(nowIso(),auth.user.id).run();
+    return response(request,env,{ok:true});
+  }
+  const notificationRead=path.match(/^\/api\/notifications\/([a-f0-9-]+)\/read$/i);
+  if(notificationRead && request.method==="POST"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    await env.DB.prepare("UPDATE notifications SET read_at=? WHERE id=? AND user_id=?").bind(nowIso(),notificationRead[1],auth.user.id).run();
+    return response(request,env,{ok:true});
+  }
+
   if(path==="/api/favorites" && request.method==="GET"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
     const rows=await env.DB.prepare("SELECT listing_id FROM favorites WHERE user_id=? ORDER BY created_at DESC").bind(auth.user.id).all();
