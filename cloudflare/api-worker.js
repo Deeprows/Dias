@@ -370,14 +370,16 @@ async function listingsRoute(request, env, url) {
     const rows = await env.DB.prepare(`SELECT l.*,u.display_name AS seller_name,u.photo_url AS seller_photo,u.seller_verification_status,u.phone FROM listings l JOIN users u ON u.id=l.owner_id ${conditions.length ? "WHERE "+conditions.join(" AND ") : ""} ORDER BY l.is_promoted DESC,l.created_at DESC LIMIT ?`)
       .bind(...values,limit).all();
     const ids = rows.results.map(r => r.id);
-    let imageRows = [];
+    let imageRows = [], favoriteRows = [];
     if (ids.length) {
       const placeholders = ids.map(() => "?").join(",");
       imageRows = (await env.DB.prepare(`SELECT listing_id,public_url,sort_order FROM listing_images WHERE listing_id IN (${placeholders}) ORDER BY sort_order`).bind(...ids).all()).results;
+      favoriteRows = (await env.DB.prepare(`SELECT listing_id,COUNT(*) AS total FROM favorites WHERE listing_id IN (${placeholders}) GROUP BY listing_id`).bind(...ids).all()).results;
     }
-    const byListing = new Map();
+    const byListing = new Map(), favoritesByListing = new Map();
     for (const image of imageRows) byListing.set(image.listing_id,[...(byListing.get(image.listing_id)||[]),image.public_url]);
-    return response(request, env, { listings: rows.results.map(row => ({ ...row, images: byListing.get(row.id)||[], price: row.price_minor, seller: { id: row.owner_id, storeName: row.seller_name, logo: row.seller_photo } })) });
+    for (const favorite of favoriteRows) favoritesByListing.set(favorite.listing_id,Number(favorite.total||0));
+    return response(request, env, { listings: rows.results.map(row => ({ ...row, images: byListing.get(row.id)||[], favorite_count:favoritesByListing.get(row.id)||0, price: row.price_minor, seller: { id: row.owner_id, storeName: row.seller_name, logo: row.seller_photo } })) });
   }
   if (url.pathname === "/api/listings" && request.method === "POST") {
     const auth = await requireUser(request, env);
