@@ -22,6 +22,7 @@ import { Product, SellerSubscription, MonetizationTransaction, PromotionPackage 
 
 interface SellerListingsManagerProps {
   products: Product[];
+  userId: string;
   subscription: SellerSubscription;
   transactions: MonetizationTransaction[];
   onOpenPromoteModal: (product: Product) => void;
