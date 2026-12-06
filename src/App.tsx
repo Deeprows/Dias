@@ -29,9 +29,10 @@ import { AndroidAppModal } from './components/AndroidAppModal';
 import { PromoteListingModal } from './components/PromoteListingModal';
 import { SellerPlansModal } from './components/SellerPlansModal';
 import { SellerListingsManager } from './components/SellerListingsManager';
+import { ResetPasswordModal } from './components/ResetPasswordModal';
 import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
-import { subscribeToDiasAccount, updateDiasAccountProfile, type DiasporaAccountProfile } from './lib/auth';
+import { subscribeToDiasAccount, updateDiasAccountProfile, verifyDiasEmail, type DiasporaAccountProfile } from './lib/auth';
 import { uploadDiasFile } from './lib/api';
 import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
@@ -99,6 +100,19 @@ export default function App() {
   useEffect(() => {
     const detected = detectBrowserLanguage();
     setCurrentLanguage(detected);
+  }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const token = url.searchParams.get('token');
+    if (url.pathname.endsWith('/verify-email') && token) {
+      verifyDiasEmail(token)
+        .then((result) => alert(result.message || 'Your email has been verified.'))
+        .catch((error) => alert(error instanceof Error ? error.message : 'Email verification failed.'))
+        .finally(() => window.history.replaceState({}, '', '/'));
+    } else if (url.pathname.endsWith('/reset-password') && token) {
+      setResetPasswordToken(token);
+    }
   }, []);
 
   const t = useMemo(() => getTranslations(currentLanguage), [currentLanguage]);
@@ -335,6 +349,7 @@ export default function App() {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isCompleteRegOpen, setIsCompleteRegOpen] = useState(false);
   const [completeRegEmail, setCompleteRegEmail] = useState('');
+  const [resetPasswordToken, setResetPasswordToken] = useState<string | null>(null);
 
   // Monetization & Freemium Marketplace state
   const [sellerPlans, setSellerPlans] = useState<SellerPlanConfig[]>(DEFAULT_SELLER_PLANS);
@@ -1768,6 +1783,19 @@ export default function App() {
           sellerName={accountProfile?.displayName || ''}
           sellerVerified={accountProfile?.sellerVerificationStatus === 'approved'}
         />
+
+        {resetPasswordToken && (
+          <ResetPasswordModal
+            token={resetPasswordToken}
+            onClose={() => {
+              setResetPasswordToken(null);
+              window.history.replaceState({}, '', '/');
+            }}
+            onComplete={() => {
+              window.history.replaceState({}, '', '/');
+            }}
+          />
+        )}
 
         <AuthModal
           isOpen={isAuthOpen}
