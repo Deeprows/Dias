@@ -229,6 +229,7 @@ export interface MarketplaceConversation {
   buyerName: string;
   sellerName: string;
   sellerPhoto: string;
+  buyerPhoto: string;
   lastMessage: string;
   updatedAt: string;
   unreadCountByUid: Record<string, number>;
