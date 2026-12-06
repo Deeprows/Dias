@@ -828,6 +828,84 @@ async function marketplaceRoutes(request, env, url) {
     return response(request,env,{ok:true,status});
   }
 
+  const listingReviews=path.match(/^\/api\/listings\/([a-f0-9-]+)\/reviews$/i);
+  if(listingReviews && request.method==="GET"){
+    const rows=await env.DB.prepare("SELECT r.id,r.rating,r.comment,r.created_at,u.display_name AS reviewer_name FROM reviews r JOIN users u ON u.id=r.reviewer_id WHERE r.listing_id=? ORDER BY r.created_at DESC LIMIT 100").bind(listingReviews[1]).all();
+    return response(request,env,{reviews:rows.results});
+  }
+  if(listingReviews && request.method==="POST"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const body=await parseJson(request), rating=Number(body.rating), comment=String(body.comment||"").trim();
+    if(!Number.isInteger(rating)||rating<1||rating>5||!comment||comment.length>2000)return fail("Enter a rating from 1 to 5 and a comment under 2,000 characters.");
+    const listing=await env.DB.prepare("SELECT owner_id,title FROM listings WHERE id=? AND status IN ('approved','sold')").bind(listingReviews[1]).first();
+    if(!listing||listing.owner_id===auth.user.id)return fail("This listing cannot be reviewed.",404);
+    const completed=await env.DB.prepare("SELECT o.id FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.buyer_id=? AND o.seller_id=? AND i.listing_id=? AND o.status='completed' LIMIT 1")
+      .bind(auth.user.id,listing.owner_id,listingReviews[1]).first();
+    if(!completed)return fail("Only a buyer with a completed order can review this seller.",403);
+    const reviewId=uuid();
+    try{
+      await env.DB.prepare("INSERT INTO reviews (id,order_id,listing_id,reviewer_id,seller_id,rating,comment) VALUES (?,?,?,?,?,?,?)")
+        .bind(reviewId,completed.id,listingReviews[1],auth.user.id,listing.owner_id,rating,comment).run();
+    }catch(_){return fail("You have already reviewed this completed purchase.",409);}
+    await createNotification(env,listing.owner_id,"review","New verified review",`A buyer left a ${rating}-star review for "${listing.title}".`,{listingId:listingReviews[1],reviewId});
+    return response(request,env,{ok:true,id:reviewId},201);
+  }
+
+  if(path==="/api/price-alerts" && request.method==="GET"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const rows=await env.DB.prepare("SELECT listing_id FROM price_alerts WHERE user_id=?").bind(auth.user.id).all();
+    return response(request,env,{listingIds:rows.results.map(row=>row.listing_id)});
+  }
+  if(path==="/api/price-alerts" && request.method==="POST"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const body=await parseJson(request), listingId=String(body.listingId||"");
+    const listing=await env.DB.prepare("SELECT id,owner_id,price_minor,status FROM listings WHERE id=?").bind(listingId).first();
+    if(!listing||listing.status!=="approved"||listing.owner_id===auth.user.id)return fail("This listing cannot have a price alert.",404);
+    await env.DB.prepare("INSERT INTO price_alerts (user_id,listing_id,target_price_minor) VALUES (?,?,?) ON CONFLICT(user_id,listing_id) DO UPDATE SET target_price_minor=excluded.target_price_minor,created_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')")
+      .bind(auth.user.id,listingId,Number(listing.price_minor)).run();
+    return response(request,env,{ok:true});
+  }
+  const priceAlert=path.match(/^\/api\/price-alerts\/([a-f0-9-]+)$/i);
+  if(priceAlert && request.method==="DELETE"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    await env.DB.prepare("DELETE FROM price_alerts WHERE user_id=? AND listing_id=?").bind(auth.user.id,priceAlert[1]).run();
+    return response(request,env,{ok:true});
+  }
+
+  const listingReport=path.match(/^\/api\/listings\/([a-f0-9-]+)\/report$/i);
+  if(listingReport && request.method==="POST"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const body=await parseJson(request), reason=String(body.reason||"").trim(), details=String(body.details||"").trim();
+    if(!reason||reason.length>120||details.length>2000)return fail("Choose a report reason and keep details under 2,000 characters.");
+    const listing=await env.DB.prepare("SELECT owner_id,title FROM listings WHERE id=? AND status='approved'").bind(listingReport[1]).first();
+    if(!listing||listing.owner_id===auth.user.id)return fail("This listing cannot be reported.",404);
+    const duplicate=await env.DB.prepare("SELECT id FROM listing_reports WHERE listing_id=? AND reporter_id=? AND status='pending'").bind(listingReport[1],auth.user.id).first();
+    if(duplicate)return fail("You already have a pending report for this listing.",409);
+    const reportId=uuid();
+    await env.DB.prepare("INSERT INTO listing_reports (id,listing_id,reporter_id,reason,details) VALUES (?,?,?,?,?)").bind(reportId,listingReport[1],auth.user.id,reason,details).run();
+    await notifyAdmins(env,"report","Listing reported by a user",String(listing.title),{reportId,listingId:listingReport[1]});
+    return response(request,env,{ok:true,id:reportId},201);
+  }
+  if(path==="/api/admin/reports" && request.method==="GET"){
+    const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
+    const status=url.searchParams.get("status")||"pending";
+    const rows=await env.DB.prepare("SELECT r.*,l.title AS listing_title,l.owner_id,u.email AS reporter_email FROM listing_reports r JOIN listings l ON l.id=r.listing_id JOIN users u ON u.id=r.reporter_id WHERE r.status=? ORDER BY r.created_at ASC LIMIT 200").bind(status).all();
+    return response(request,env,{reports:rows.results});
+  }
+  const reportReview=path.match(/^\/api\/admin\/reports\/([a-f0-9-]+)$/i);
+  if(reportReview && request.method==="PATCH"){
+    const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
+    const body=await parseJson(request), status=String(body.status||"");
+    if(!["reviewed","dismissed","actioned"].includes(status))return fail("Invalid report status.");
+    const report=await env.DB.prepare("SELECT * FROM listing_reports WHERE id=?").bind(reportReview[1]).first();
+    if(!report)return fail("Report not found.",404);
+    await env.DB.prepare("UPDATE listing_reports SET status=?,admin_note=?,reviewed_by=?,reviewed_at=? WHERE id=?")
+      .bind(status,String(body.adminNote||""),admin.user.id,nowIso(),report.id).run();
+    await createNotification(env,report.reporter_id,"report","Your listing report was reviewed",`Your report has been marked ${status}.`,{reportId:report.id});
+    await audit(env,admin.user.id,"report."+status,"listing_report",report.id);
+    return response(request,env,{ok:true});
+  }
+
   if(path==="/api/notifications" && request.method==="GET"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
     const rows=await env.DB.prepare("SELECT id,type,title,body,data_json,read_at,created_at FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100").bind(auth.user.id).all();
