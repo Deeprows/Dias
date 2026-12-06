@@ -564,7 +564,7 @@ async function marketplaceRoutes(request, env, url) {
   if(path==="/api/admin/seller-verifications" && request.method==="GET"){
     const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
     const status=url.searchParams.get("status")||"pending_review";
-    const rows=await env.DB.prepare("SELECT v.*,u.email FROM seller_verification_submissions v JOIN users u ON u.id=v.user_id WHERE v.status=? ORDER BY v.created_at ASC").bind(status).all();
+    const rows=await env.DB.prepare("SELECT v.*,u.email,u.photo_url FROM seller_verification_submissions v JOIN users u ON u.id=v.user_id WHERE v.status=? ORDER BY v.created_at ASC").bind(status).all();
     return response(request,env,{submissions:rows.results.map(v=>({...v,uid:v.user_id,fullName:v.legal_name,submittedAt:v.created_at,documentKey:v.document_r2_key}))});
   }
   const verificationReview=path.match(/^\/api\/admin\/seller-verifications\/([a-f0-9-]+)$/i);
