@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'image_upload.dart';
 import 'profile_widgets.dart' show kBrandOrange, kNavy;
 
 // ---------------------------------------------------------------------------
@@ -155,7 +156,7 @@ class PromotedAdvertisersSection extends StatelessWidget {
                               child: CircleAvatar(
                                 radius: 20,
                                 backgroundColor: Colors.grey.shade200,
-                                backgroundImage: NetworkImage(a.topProduct['imageUrl'] as String),
+                                backgroundImage: appImageProvider(a.topProduct['imageUrl'] as String),
                                 onBackgroundImageError: (_, __) {},
                               ),
                             ),
