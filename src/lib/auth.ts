@@ -1,6 +1,5 @@
 import {
   GoogleAuthProvider,
-  getIdToken,
   signInWithPopup,
   signOut,
   type User as FirebaseUser,
@@ -90,7 +89,7 @@ export async function loginWithGoogle() {
   try {
     const credential = await signInWithPopup(auth, provider);
     firebaseUser = credential.user;
-    const idToken = await getIdToken(firebaseUser, true);
+    const idToken = await firebaseUser.getIdToken(true);
     const result = await diasApi<AuthResponse>("/api/auth/google", {
       method: "POST",
       body: jsonBody({ idToken }),
