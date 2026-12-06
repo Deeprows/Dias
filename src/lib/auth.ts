@@ -113,6 +113,24 @@ export async function logoutFromDiasporaMall() {
   notifyAuthChanged();
 }
 
+export async function updateDiasAccountProfile(values: {
+  displayName?: string;
+  phone?: string;
+  photoURL?: string;
+  countryCode?: string;
+  city?: string;
+  address?: string;
+  bio?: string;
+  profession?: string;
+}) {
+  const result = await diasApi<{ user: DiasporaAccountProfile }>("/api/profile", {
+    method: "PATCH",
+    body: jsonBody(values),
+  });
+  notifyAuthChanged();
+  return result.user;
+}
+
 export async function getDiasporaAccountProfile(uid: string) {
   const result = await diasApi<{ user: DiasporaAccountProfile }>("/api/profile");
   return result.user.uid === uid ? result.user : null;
