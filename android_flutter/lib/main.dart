@@ -3863,29 +3863,36 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   String _escrowStatus = 'ready'; // 'ready', 'held', 'released'
   int _countdownSeconds = 48 * 3600;
 
-  // Verified Buyer Reviews
-  final List<Map<String, dynamic>> _reviews = [
-    {
-      'author': 'Chinedu E.',
-      'rating': 5,
-      'date': '2 days ago',
-      'comment': 'Inspected at Ikeja Hub. Condition was exactly as described. Very trustworthy seller!',
-      'verifiedHub': true,
-    },
-    {
-      'author': 'Amina K.',
-      'rating': 5,
-      'date': '1 week ago',
-      'comment': 'Smooth escrow transaction. Funds were released after successful delivery and hub check.',
-      'verifiedHub': true,
-    },
-  ];
+  final List<Map<String, dynamic>> _reviews = [];
+  bool _reviewsLoading = true;
+  bool _reviewSubmitting = false;
 
   @override
   void initState() {
     super.initState();
     _saved = widget.isSaved;
     _loadPriceAlert();
+    _loadReviews();
+  }
+
+  Future<void> _loadReviews() async {
+    try {
+      final rows = await DiasApi.fetchListingReviews((widget.item['id'] ?? '').toString());
+      if (!mounted) return;
+      setState(() {
+        _reviews
+          ..clear()
+          ..addAll(rows.map((row) => <String, dynamic>{
+            'author': (row['reviewer_name'] ?? 'Dias buyer').toString(),
+            'rating': (row['rating'] as num?)?.toInt() ?? 0,
+            'comment': (row['comment'] ?? '').toString(),
+            'date': (row['created_at'] ?? '').toString(),
+          }));
+        _reviewsLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _reviewsLoading = false);
+    }
   }
 
   Future<void> _loadPriceAlert() async {
@@ -4294,95 +4301,88 @@ class _ProductDetailViewState extends State<ProductDetailView> {
 
   void _showWriteReviewModal() {
     final commentCtrl = TextEditingController();
-    final nameCtrl = TextEditingController();
     int rating = 5;
-
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setRevState) {
-          return Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 16, right: 16, top: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Write a Verified Review', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
-                  ],
-                ),
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Your Name *', border: OutlineInputBorder())),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    const Text('Rating: ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                    ...List.generate(5, (index) {
-                      return IconButton(
-                        icon: Icon(
-                          index < rating ? Icons.star : Icons.star_border,
-                          color: Colors.amber,
-                          size: 24,
-                        ),
-                        onPressed: () => setRevState(() => rating = index + 1),
+        builder: (ctx, setRevState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 16, right: 16, top: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Review a completed purchase', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                ],
+              ),
+              const Text('Only buyers with a completed order can submit a verified review.', style: TextStyle(color: Colors.grey, fontSize: 11)),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const Text('Rating: ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  ...List.generate(5, (index) => IconButton(
+                    icon: Icon(index < rating ? Icons.star : Icons.star_border, color: Colors.amber, size: 24),
+                    onPressed: () => setRevState(() => rating = index + 1),
+                  )),
+                ],
+              ),
+              TextField(
+                controller: commentCtrl,
+                maxLines: 3,
+                maxLength: 2000,
+                decoration: const InputDecoration(labelText: 'Your review *', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: kBrandOrange),
+                  onPressed: _reviewSubmitting ? null : () async {
+                    final comment = commentCtrl.text.trim();
+                    if (comment.isEmpty) return;
+                    setRevState(() => _reviewSubmitting = true);
+                    try {
+                      await DiasApi.submitListingReview((widget.item['id'] ?? '').toString(), rating, comment);
+                      await _loadReviews();
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your verified purchase review has been submitted.')));
+                    } catch (error) {
+                      if (ctx.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(error is DiasApiException ? error.message : 'Review could not be submitted.')),
                       );
-                    }),
-                  ],
+                    } finally {
+                      if (mounted) setRevState(() => _reviewSubmitting = false);
+                    }
+                  },
+                  child: _reviewSubmitting
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Text('Submit Review', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                 ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: commentCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Review & Hub Experience *', border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6600)),
-                    onPressed: () {
-                      if (commentCtrl.text.trim().isNotEmpty) {
-                        setState(() {
-                          _reviews.insert(0, {
-                            'author': nameCtrl.text.trim().isNotEmpty ? nameCtrl.text.trim() : 'Verified Buyer',
-                            'rating': rating,
-                            'date': 'Just now',
-                            'comment': commentCtrl.text.trim(),
-                            'verifiedHub': true,
-                          });
-                        });
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Verified review submitted!')));
-                      }
-                    },
-                    child: const Text('Submit Review', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-            ),
-          );
-        },
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
       ),
-    );
+    ).whenComplete(commentCtrl.dispose);
   }
 
   void _showReportSellerDialog() {
     int selectedReason = 0;
     final reasons = [
-      'Counterfeit / Misleading item condition',
-      'Seller requested advance payment outside escrow',
-      'Refused Hub physical inspection',
-      'Incorrect pricing or phone contact',
+      'Counterfeit or misleading listing',
+      'Prohibited or illegal item',
+      'Incorrect price or contact information',
+      'Suspicious or fraudulent seller behaviour',
     ];
-
-    showDialog(
+    showDialog<void>(
       context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, setRepState) => AlertDialog(
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setReportState) => AlertDialog(
           title: Row(
             children: const [
               Icon(Icons.flag, color: Colors.red),
@@ -4392,25 +4392,28 @@ class _ProductDetailViewState extends State<ProductDetailView> {
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
-            children: reasons.asMap().entries.map((e) {
-              return RadioListTile<int>(
-                dense: true,
-                title: Text(e.value, style: const TextStyle(fontSize: 12)),
-                value: e.key,
-                groupValue: selectedReason,
-                onChanged: (v) => setRepState(() => selectedReason = v!),
-              );
-            }).toList(),
+            children: reasons.asMap().entries.map((entry) => RadioListTile<int>(
+              dense: true,
+              title: Text(entry.value, style: const TextStyle(fontSize: 12)),
+              value: entry.key,
+              groupValue: selectedReason,
+              onChanged: (value) => setReportState(() => selectedReason = value!),
+            )).toList(),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-              onPressed: () {
-                Navigator.pop(c);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('✓ Report submitted to Diaspora Mall Trust & Safety.')),
-                );
+              onPressed: () async {
+                try {
+                  await DiasApi.reportListing((widget.item['id'] ?? '').toString(), reasons[selectedReason]);
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your report has been sent to Dias Trust & Safety.')));
+                } catch (error) {
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(error is DiasApiException ? error.message : 'Your report could not be submitted.')),
+                  );
+                }
               },
               child: const Text('Submit Report', style: TextStyle(color: Colors.white)),
             ),
