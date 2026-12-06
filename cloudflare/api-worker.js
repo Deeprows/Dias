@@ -366,7 +366,7 @@ async function listingsRoute(request, env, url) {
     if (city) { conditions.push("l.city=?"); values.push(city); }
     if (search) { conditions.push("(l.title LIKE ? OR l.description LIKE ?)"); values.push(`%${search.slice(0,80)}%`, `%${search.slice(0,80)}%`); }
     const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || 30),1),100);
-    const rows = await env.DB.prepare(`SELECT l.*,u.display_name AS seller_name,u.photo_url AS seller_photo FROM listings l JOIN users u ON u.id=l.owner_id ${conditions.length ? "WHERE "+conditions.join(" AND ") : ""} ORDER BY l.is_promoted DESC,l.created_at DESC LIMIT ?`)
+    const rows = await env.DB.prepare(`SELECT l.*,u.display_name AS seller_name,u.photo_url AS seller_photo,u.seller_verification_status,u.phone FROM listings l JOIN users u ON u.id=l.owner_id ${conditions.length ? "WHERE "+conditions.join(" AND ") : ""} ORDER BY l.is_promoted DESC,l.created_at DESC LIMIT ?`)
       .bind(...values,limit).all();
     const ids = rows.results.map(r => r.id);
     let imageRows = [];
@@ -693,7 +693,7 @@ async function marketplaceRoutes(request, env, url) {
     const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
     const status=url.searchParams.get("status")||"pending";
     const rows=status==="all"
-      ? await env.DB.prepare("SELECT l.*,u.email,u.display_name FROM listings l JOIN users u ON u.id=l.owner_id WHERE l.status<>'deleted' ORDER BY l.created_at ASC LIMIT 500").all()
+      ? await env.DB.prepare("SELECT l.*,u.email,u.display_name,u.photo_url,u.seller_verification_status,u.phone FROM listings l JOIN users u ON u.id=l.owner_id WHERE l.status<>'deleted' ORDER BY l.created_at ASC LIMIT 500").all()
       : await env.DB.prepare("SELECT l.*,u.email,u.display_name FROM listings l JOIN users u ON u.id=l.owner_id WHERE l.status=? ORDER BY l.created_at ASC LIMIT 200").bind(status).all();
     const ids=rows.results.map(row=>row.id);
     let photos=[];
