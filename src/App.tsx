@@ -35,7 +35,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { subscribeToDiasAccount, updateDiasAccountProfile, verifyDiasEmail, type DiasporaAccountProfile } from './lib/auth';
 import { uploadDiasFile } from './lib/api';
-import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, subscribeSellerAnalytics, subscribeDiasOrders, updateDiasOrder, updateMarketplaceListing, deleteMarketplaceListing, selectFreeSellerPlan, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
+import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, subscribeSellerAnalytics, subscribeDiasOrders, updateDiasOrder, updateMarketplaceListing, deleteMarketplaceListing, selectFreeSellerPlan, subscribeMarketplaceConfig, saveMarketplaceConfig, saveMarketplaceAdCampaigns, recordMarketplaceAdEvent, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -164,6 +164,25 @@ export default function App() {
         : 'pending_review',
     );
   }, [accountProfile?.role, accountProfile?.sellerVerificationStatus]);
+
+  useEffect(() => {
+    return subscribeMarketplaceConfig((config) => {
+      if (Array.isArray(config.sellerPlans) && config.sellerPlans.length) setSellerPlans(config.sellerPlans);
+      if (Array.isArray(config.promotionPackages) && config.promotionPackages.length) setPromotionPackages(config.promotionPackages);
+      setAdCampaigns(Array.isArray(config.adCampaigns) ? config.adCampaigns : []);
+    }, (error) => {
+      console.error('Marketplace configuration could not be loaded:', error);
+    });
+  }, [isAdmin]);
+
+  const activeAdCampaignId = adCampaigns.find(campaign => campaign.status === 'active')?.id || '';
+  useEffect(() => {
+    if (activeAdCampaignId) {
+      void recordMarketplaceAdEvent(activeAdCampaignId, 'impression').catch((error) => {
+        console.error('Ad impression could not be recorded:', error);
+      });
+    }
+  }, [activeAdCampaignId]);
 
   useEffect(() => {
     try {
@@ -791,12 +810,29 @@ export default function App() {
   };
 
   const handleAdClick = (campaignId: string) => {
-    setAdCampaigns(prev => prev.map(c => {
-      if (c.id === campaignId) {
-        return { ...c, clicks: c.clicks + 1 };
-      }
-      return c;
-    }));
+    void recordMarketplaceAdEvent(campaignId, 'click').then(() => {
+      setAdCampaigns(prev => prev.map(c => c.id === campaignId ? { ...c, clicks: c.clicks + 1 } : c));
+    }).catch((error) => {
+      console.error('Ad click could not be recorded:', error);
+    });
+  };
+
+  const handleUpdateSellerPlans = (plans: SellerPlanConfig[]) => {
+    void saveMarketplaceConfig({ sellerPlans: plans }).then(() => setSellerPlans(plans)).catch((error) => {
+      alert(error instanceof Error ? error.message : 'Seller plans could not be saved.');
+    });
+  };
+
+  const handleUpdatePromotionPackages = (packages: PromotionPackage[]) => {
+    void saveMarketplaceConfig({ promotionPackages: packages }).then(() => setPromotionPackages(packages)).catch((error) => {
+      alert(error instanceof Error ? error.message : 'Promotion packages could not be saved.');
+    });
+  };
+
+  const handleUpdateAdCampaigns = (campaigns: AdBannerCampaign[]) => {
+    void saveMarketplaceAdCampaigns(campaigns).then(() => setAdCampaigns(campaigns)).catch((error) => {
+      alert(error instanceof Error ? error.message : 'Ad campaigns could not be saved.');
+    });
   };
 
   const savedProducts = useMemo(() => {
@@ -1795,11 +1831,11 @@ export default function App() {
           onRejectProduct={handleRejectProduct}
           isAdmin={isAdmin}
           sellerPlans={sellerPlans}
-          onUpdateSellerPlans={setSellerPlans}
+          onUpdateSellerPlans={handleUpdateSellerPlans}
           promotionPackages={promotionPackages}
-          onUpdatePromotionPackages={setPromotionPackages}
+          onUpdatePromotionPackages={handleUpdatePromotionPackages}
           adCampaigns={adCampaigns}
-          onUpdateAdCampaigns={setAdCampaigns}
+          onUpdateAdCampaigns={handleUpdateAdCampaigns}
           transactions={transactions}
           paymentRequests={paymentRequests}
           sellerVerifications={sellerVerifications}
