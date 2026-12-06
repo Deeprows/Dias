@@ -3683,12 +3683,15 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                   children: [
                                     ElevatedButton.icon(
                                       style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6600)),
-                                      onPressed: () {
-                                        setState(() {
-                                          item['status'] = 'approved';
-                                        });
-                                        setSheetState(() {});
-                                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Ad approved and published live!')));
+                                      onPressed: () async {
+                                        try {
+                                          await DiasApi.reviewListing((item['id'] ?? '').toString(), status: 'approved');
+                                          await _loadMarketplace();
+                                          if (ctx.mounted) setSheetState(() {});
+                                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Listing approved and published.')));
+                                        } catch (error) {
+                                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Listing approval failed.')));
+                                        }
                                       },
                                       icon: const Icon(Icons.check, size: 16, color: Colors.white),
                                       label: const Text('Approve', style: TextStyle(color: Colors.white, fontSize: 11)),
@@ -3696,11 +3699,15 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                     const SizedBox(width: 8),
                                     OutlinedButton.icon(
                                       style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-                                      onPressed: () {
-                                        setState(() {
-                                          _products.removeWhere((p) => p['id'] == item['id']);
-                                        });
-                                        setSheetState(() {});
+                                      onPressed: () async {
+                                        try {
+                                          await DiasApi.reviewListing((item['id'] ?? '').toString(), status: 'rejected', reason: 'Rejected by admin after review.');
+                                          await _loadMarketplace();
+                                          if (ctx.mounted) setSheetState(() {});
+                                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Listing rejected.')));
+                                        } catch (error) {
+                                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Listing rejection failed.')));
+                                        }
                                       },
                                       icon: const Icon(Icons.close, size: 16),
                                       label: const Text('Reject', style: TextStyle(fontSize: 11)),
