@@ -37,8 +37,9 @@ The marketplace uses these collections:
 - `listings/{listingId}` — adverts, owner UID and moderation status.
 - `payment_requests/{requestId}` — manual bank-transfer claims awaiting admin review.
 - `transactions/{transactionId}` — admin-confirmed revenue ledger.
-- `seller_subscriptions/{uid}` — active seller plan, changed only by an admin.
+- `seller_subscriptions/{uid}` — active seller plan; administrators manage plan fields, while a seller may only decrement one existing boost credit during an atomic promotion.
 - `ad_campaigns/{campaignId}` — sponsored campaigns.
+- `seller_verification_submissions/{uid}` — seller identity/contact details awaiting administrator review.
 - `settings/public_payment_details` — public bank-transfer instructions (never store secret credentials here).
 
 A newly submitted listing is saved with `status: pending`. Only an administrator can approve it. Public users can read approved listings; sellers can read their own listings and pending review status.
