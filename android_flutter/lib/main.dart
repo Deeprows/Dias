@@ -3722,13 +3722,30 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     );
   }
 
-  // SELLER PLANS MODAL
-  void _showUpgradePlansModal() {
-    showModalBottomSheet(
+  // SELLER PLANS MODAL — prices and approvals are controlled by Cloudflare.
+  Future<void> _showUpgradePlansModal() async {
+    List<Map<String, dynamic>> plans = [];
+    try {
+      final config = await DiasApi.fetchMarketplaceConfig();
+      plans = List<Map<String, dynamic>>.from(config['sellerPlans'] as List? ?? [])
+          .where((plan) => plan['tier'] != 'free' && (plan['priceMonthly'] as num? ?? 0) > 0)
+          .toList();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error is DiasApiException ? error.message : 'Seller plans could not be loaded.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    if (plans.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No paid seller plans are currently available.')));
+      return;
+    }
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => Container(
-        height: 520,
+        height: 540,
         padding: const EdgeInsets.all(16),
         child: ListView(
           children: [
@@ -3739,39 +3756,207 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
               ],
             ),
-            const Text('Upgrade your listing capacity and get free monthly boosts', style: TextStyle(color: Colors.grey, fontSize: 12)),
+            const Text('Choose a plan. Paid access starts only after Dias confirms your bank transfer.', style: TextStyle(color: Colors.grey, fontSize: 12)),
             const SizedBox(height: 12),
-            _buildPlanCard('Starter Seller', '₦4,900/mo', 20, 2, () {
-              setState(() {
-                _currentPlanName = 'Starter Seller';
-                _listingLimit = 20;
-                _boostsRemaining = 2;
-              });
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Plan upgraded to Starter Seller!')));
+            ...plans.map((plan) {
+              final price = (plan['priceMonthly'] as num?)?.toDouble() ?? 0;
+              final currency = (plan['currency'] ?? '₦').toString();
+              final formatted = '$currency${price.toStringAsFixed(0)}/mo';
+              final limit = (plan['listingLimit'] as num?)?.toInt() ?? 5;
+              final boosts = (plan['monthlyBoosts'] as num?)?.toInt() ?? 0;
+              return _buildPlanCard(
+                (plan['name'] ?? 'Seller plan').toString(),
+                formatted,
+                limit,
+                boosts,
+                () {
+                  Navigator.pop(ctx);
+                  _showPlanPaymentDialog(plan);
+                },
+              );
             }),
-            _buildPlanCard('Business Growth', '₦14,900/mo', 60, 6, () {
-              setState(() {
-                _currentPlanName = 'Business Growth';
-                _listingLimit = 60;
-                _boostsRemaining = 6;
-              });
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Plan upgraded to Business Growth!')));
-            }),
-            _buildPlanCard('VIP Enterprise', '₦34,900/mo', 999, 15, () {
-              setState(() {
-                _currentPlanName = 'VIP Enterprise';
-                _listingLimit = 999;
-                _boostsRemaining = 15;
-              });
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Plan upgraded to VIP Enterprise!')));
-            }),
+            const SizedBox(height: 10),
+            const Center(child: Text('Paystack · Coming Soon', style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.bold))),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _showPlanPaymentDialog(Map<String, dynamic> plan) async {
+    Map<String, dynamic>? bankDetails;
+    try {
+      final result = await DiasApi.fetchPaymentDetails();
+      if (result['details'] is Map) bankDetails = Map<String, dynamic>.from(result['details'] as Map);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error is DiasApiException ? error.message : 'Bank details could not be loaded.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final sender = TextEditingController();
+    final reference = TextEditingController();
+    String transferDate = DateTime.now().toIso8601String().substring(0, 10);
+    String receiptKey = '';
+    String receiptName = '';
+    bool uploading = false;
+    bool submitting = false;
+    String? formError;
+    final price = (plan['priceMonthly'] as num?)?.toDouble() ?? 0;
+    final amountMinor = (price * 100).round();
+    final bankName = (bankDetails?['bankName'] ?? '').toString();
+    final accountName = (bankDetails?['accountName'] ?? '').toString();
+    final accountNumber = (bankDetails?['accountNumber'] ?? '').toString();
+    final hasBankDetails = bankName.isNotEmpty && accountName.isNotEmpty && accountNumber.isNotEmpty;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, updateSheet) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .86,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(child: Text('Pay for ${plan['name']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(sheetContext)),
+                    ],
+                  ),
+                  Text('Monthly plan · ₦${price.toStringAsFixed(0)}', style: const TextStyle(color: kBrandOrange, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 12),
+                  if (hasBankDetails) Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.orange.shade200)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Transfer to this account', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      const SizedBox(height: 8),
+                      Text(bankName, style: const TextStyle(fontSize: 12)),
+                      Text(accountName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      Row(children: [
+                        Expanded(child: Text(accountNumber, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 1))),
+                        IconButton(
+                          tooltip: 'Copy account number',
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: accountNumber));
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Account number copied.')));
+                          },
+                          icon: const Icon(Icons.copy, color: kBrandOrange),
+                        ),
+                      ]),
+                      if ((bankDetails?['instructions'] ?? '').toString().isNotEmpty)
+                        Text((bankDetails?['instructions'] ?? '').toString(), style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                    ]),
+                  ) else Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(10)),
+                    child: const Text('Dias has not configured bank transfer details yet. Please contact support before making any payment.', style: TextStyle(color: Colors.red, fontSize: 12)),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(controller: sender, decoration: const InputDecoration(labelText: 'Account name used for transfer *', border: OutlineInputBorder())),
+                  const SizedBox(height: 10),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Transfer date *', style: TextStyle(fontSize: 12)),
+                    subtitle: Text(transferDate),
+                    trailing: const Icon(Icons.calendar_month, color: kBrandOrange),
+                    onTap: () async {
+                      final selected = await showDatePicker(
+                        context: sheetContext,
+                        initialDate: DateTime.tryParse(transferDate) ?? DateTime.now(),
+                        firstDate: DateTime.now().subtract(const Duration(days: 90)),
+                        lastDate: DateTime.now(),
+                      );
+                      if (selected != null) updateSheet(() => transferDate = selected.toIso8601String().substring(0, 10));
+                    },
+                  ),
+                  TextField(controller: reference, decoration: const InputDecoration(labelText: 'Bank transfer reference *', border: OutlineInputBorder())),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: uploading ? null : () async {
+                      final picked = await FilePicker.platform.pickFiles(
+                        type: FileType.custom,
+                        allowedExtensions: ['jpg','jpeg','png','webp','pdf'],
+                        allowMultiple: false,
+                      );
+                      final file = picked?.files.single;
+                      if (file?.path == null) return;
+                      updateSheet(() { uploading = true; formError = null; });
+                      try {
+                        final uploaded = await DiasApi.uploadPrivateFile(filePath: file!.path!, fileName: file.name, purpose: 'receipt');
+                        updateSheet(() {
+                          receiptKey = (uploaded['key'] ?? '').toString();
+                          receiptName = file.name;
+                        });
+                      } catch (error) {
+                        updateSheet(() => formError = error is DiasApiException ? error.message : 'Receipt upload failed.');
+                      } finally {
+                        updateSheet(() => uploading = false);
+                      }
+                    },
+                    icon: uploading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.attach_file),
+                    label: Text(uploading ? 'Uploading receipt…' : receiptName.isEmpty ? 'Attach transfer receipt (optional)' : 'Receipt attached: $receiptName'),
+                  ),
+                  if (formError != null) Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(formError!, style: const TextStyle(color: Colors.red, fontSize: 11)),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: kBrandOrange, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
+                      onPressed: !hasBankDetails || submitting || uploading ? null : () async {
+                        if (sender.text.trim().isEmpty || reference.text.trim().isEmpty) {
+                          updateSheet(() => formError = 'Enter the sender name and bank reference.');
+                          return;
+                        }
+                        updateSheet(() { submitting = true; formError = null; });
+                        try {
+                          await DiasApi.createPaymentRequest({
+                            'purpose': 'seller_subscription',
+                            'amountMinor': amountMinor,
+                            'packageId': (plan['id'] ?? '').toString(),
+                            'packageName': (plan['name'] ?? 'Seller plan').toString(),
+                            'senderName': sender.text.trim(),
+                            'transferDate': transferDate,
+                            'bankReference': reference.text.trim(),
+                            if (receiptKey.isNotEmpty) 'receiptKey': receiptKey,
+                          });
+                          if (sheetContext.mounted) Navigator.pop(sheetContext);
+                          if (mounted) {
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Payment request submitted. Your plan activates only after admin confirmation.')));
+                          }
+                        } catch (error) {
+                          updateSheet(() => formError = error is DiasApiException ? error.message : 'Payment request could not be submitted.');
+                        } finally {
+                          if (sheetContext.mounted) updateSheet(() => submitting = false);
+                        }
+                      },
+                      child: submitting ? const CircularProgressIndicator(color: Colors.white) : const Text('Submit transfer for confirmation', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Center(child: Text('Paystack · Coming Soon', style: TextStyle(color: Colors.grey, fontSize: 10))),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ).whenComplete(() {
+      sender.dispose();
+      reference.dispose();
+    });
   }
 
   Widget _buildPlanCard(String name, String price, int limit, int boosts, VoidCallback onSelect) {
