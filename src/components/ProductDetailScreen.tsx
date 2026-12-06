@@ -25,7 +25,8 @@ import {
   BellRing,
   Clock,
   Maximize2,
-  X
+  X,
+  ShoppingCart
 } from 'lucide-react';
 import { Product, SellerProfile } from '../types';
 import { ProductCard } from './ProductCard';
@@ -49,6 +50,7 @@ interface ProductDetailScreenProps {
   onSelectProduct: (product: Product) => void;
   onViewSeller?: (seller: SellerProfile) => void;
   onStartConversation: (product: Product, firstMessage: string) => Promise<void>;
+  onAddToCart: (productId: string) => Promise<void> | void;
   t: Translations;
   currentLanguage: LanguageCode;
 }
@@ -62,6 +64,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   onSelectProduct,
   onViewSeller,
   onStartConversation,
+  onAddToCart,
   t,
   currentLanguage,
 }) => {
@@ -564,76 +567,22 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
             </button>
           </div>
 
-          {/* ESCROW STATUS & BUY BUTTON */}
-          <div className="mb-4 p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
+          {/* Real order request — no fake escrow or payment state */}
+          <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-700">Escrow Status:</span>
-              {escrowStatus === 'none' && (
-                <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                  <Lock className="w-3 h-3" /> Ready for Secure Escrow Checkout
-                </span>
-              )}
-              {escrowStatus === 'held_in_escrow' && (
-                <span className="text-xs font-bold text-orange-800 bg-orange-100 px-2.5 py-0.5 rounded-full flex items-center gap-1 animate-pulse">
-                  <Lock className="w-3 h-3" /> Payment Held in Escrow 🛡️
-                </span>
-              )}
-              {escrowStatus === 'released_to_seller' && (
-                <span className="text-xs font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                  <Unlock className="w-3 h-3 text-emerald-600" /> Released to Seller ✓
-                </span>
-              )}
+              <span className="text-xs font-bold text-slate-700">Purchase request</span>
+              <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">Not yet placed</span>
             </div>
-
-            {escrowStatus === 'none' && (
-              <button
-                onClick={() => setEscrowStatus('held_in_escrow')}
-                className="w-full py-2.5 bg-[#FF6600] hover:bg-[#E05A00] text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-md"
-              >
-                <Lock className="w-4 h-4" />
-                <span>Buy with Escrow Protection ({product.priceFormatted || product.price})</span>
-              </button>
-            )}
-
-            {escrowStatus === 'held_in_escrow' && (
-              <div className="space-y-2.5 bg-orange-50/80 p-3 rounded-xl border border-orange-200">
-                <div className="flex items-center justify-between text-xs font-bold text-orange-900">
-                  <div className="flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-[#FF6600] animate-pulse" />
-                    <span>Hub Inspection Window:</span>
-                  </div>
-                  <span className="bg-orange-600 text-white px-2 py-0.5 rounded-md tabular-nums font-mono text-xs shadow-2xs">
-                    {formatCountdown(countdownSeconds)}
-                  </span>
-                </div>
-
-                {/* Progress bar */}
-                <div className="w-full bg-orange-200/80 h-2 rounded-full overflow-hidden">
-                  <div 
-                    className="bg-[#FF6600] h-full transition-all duration-1000 rounded-full"
-                    style={{ width: `${(countdownSeconds / (48 * 3600)) * 100}%` }}
-                  />
-                </div>
-
-                <p className="text-[11px] text-slate-600 leading-tight">
-                  Your payment is securely held in Diaspora Mall Hub Escrow. Inspect the item at your local Hub before the window expires or release funds.
-                </p>
-                <button
-                  onClick={() => setEscrowStatus('released_to_seller')}
-                  className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-md"
-                >
-                  <Building2 className="w-4 h-4" />
-                  <span>Confirm Hub Inspection & Release Funds</span>
-                </button>
-              </div>
-            )}
-
-            {escrowStatus === 'released_to_seller' && (
-              <div className="p-2.5 bg-emerald-50 rounded-lg border border-emerald-200 text-emerald-900 text-[11px] font-medium flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Inspection confirmed at Hub. Funds have been successfully released to seller account!</span>
-              </div>
-            )}
+            <button
+              onClick={() => void onAddToCart(product.id)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF6600] py-2.5 text-xs font-bold text-white shadow-md transition-colors hover:bg-[#E05A00]"
+            >
+              <ShoppingCart className="h-4 w-4" />
+              <span>Add to basket ({product.priceFormatted || product.price})</span>
+            </button>
+            <p className="text-[11px] leading-relaxed text-slate-600">
+              This creates an order request only. No payment is collected here. The seller must confirm availability and agree delivery or inspection details with you.
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 mb-3">
