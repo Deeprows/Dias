@@ -33,7 +33,7 @@ Keep the public and private R2 buckets separate:
 
 ## 2. Apply the D1 schema
 
-The D1 schema is managed by the numbered SQL migrations in `cloudflare/migrations/` (currently `0001_initial.sql` and `0002_ad_campaigns.sql`). The second migration adds persistent ad campaign records.
+The D1 schema is managed by the numbered SQL migrations in `cloudflare/migrations/` (currently `0001_initial.sql`, `0002_ad_campaigns.sql`, and `0003_default_marketplace_config.sql`). The second migration adds persistent ad campaign records. The third seeds seller plans and promotion packages in D1 so the Cloudflare API is the source of truth from first deployment.
 
 ```bash
 cd cloudflare
