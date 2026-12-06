@@ -26,6 +26,7 @@ interface PostAdModalProps {
   currentActiveCount?: number;
   onOpenPlansModal?: () => void;
   sellerName?: string;
+  sellerVerified?: boolean;
 }
 
 export const PostAdModal: React.FC<PostAdModalProps> = ({
@@ -40,6 +41,7 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
   currentActiveCount = 0,
   onOpenPlansModal,
   sellerName,
+  sellerVerified = false,
 }) => {
   const [step, setStep] = useState(1);
   const [title, setTitle] = useState('');
@@ -103,8 +105,8 @@ export const PostAdModal: React.FC<PostAdModalProps> = ({
           flag: targetCountry.flag,
         },
         memberSince: 'Today',
-        isIdentityVerified: false,
-        isSellerVerified: false,
+        isIdentityVerified: sellerVerified,
+        isSellerVerified: sellerVerified,
         responseTime: '< 5 mins',
         phoneContact: '',
       },
