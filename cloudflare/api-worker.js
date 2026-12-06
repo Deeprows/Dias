@@ -46,20 +46,26 @@ function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
   const allowed = String(env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
   const headers = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Dias-Client", "Access-Control-Max-Age": "86400" };
-  if (origin && (allowed.includes(origin) || allowed.includes("*"))) {
-    headers["Access-Control-Allow-Origin"] = allowed.includes("*") ? "*" : origin;
-    if (!allowed.includes("*")) headers["Access-Control-Allow-Credentials"] = "true";
+  headers["Access-Control-Expose-Headers"] = "x-dias-session";
+  if (origin && allowed.includes(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+    headers["Access-Control-Allow-Credentials"] = "true";
   }
   return headers;
 }
 function response(request, env, data, status = 200, headers = {}) {
   return json(data, status, { ...corsHeaders(request, env), ...headers });
 }
+function attachCors(res, request, env) {
+  const headers = new Headers(res.headers);
+  for (const [key, value] of Object.entries(corsHeaders(request, env))) headers.set(key, value);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
 function isAllowedOrigin(request, env) {
   const origin = request.headers.get("Origin");
   if (!origin) return true; // native app / server-to-server
   const allowed = String(env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
-  return allowed.includes(origin) || allowed.includes("*");
+  return allowed.includes(origin);
 }
 function cookieValue(request, name) {
   const raw = request.headers.get("Cookie") || "";
@@ -159,6 +165,7 @@ async function authRoutes(request, env, url) {
     const name = String(body.name || "").trim();
     const email = cleanEmail(body.email);
     const password = String(body.password || "");
+    if (!env.EMAIL || !env.MAIL_FROM || !env.APP_ORIGIN) return fail("Cloudflare Email Service and APP_ORIGIN must be configured before registration.", 503);
     if (name.length < 2 || name.length > 100) return fail("Enter your full name.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return fail("Enter a valid email address.");
     if (password.length < 10 || password.length > 128) return fail("Use a password with at least 10 characters.");
@@ -231,6 +238,7 @@ async function authRoutes(request, env, url) {
   }
   if (path === "/api/auth/password/forgot" && request.method === "POST") {
     const body = await parseJson(request);
+    if (!env.EMAIL || !env.MAIL_FROM || !env.APP_ORIGIN) return fail("Cloudflare Email Service and APP_ORIGIN must be configured before password reset.", 503);
     const email = cleanEmail(body.email);
     const user = await env.DB.prepare("SELECT id FROM users WHERE email=? AND disabled_at IS NULL").bind(email).first();
     if (user) {
@@ -284,6 +292,10 @@ async function uploadRoute(request, env, kind) {
   if (!bucket) return fail("Cloudflare R2 storage is not configured.", 503);
   await bucket.put(key, buffer, { httpMetadata: { contentType: type, cacheControl: isPrivate ? "private, no-store" : "public, max-age=31536000, immutable" }, customMetadata: { ownerId: auth.user.id, purpose: folder } });
   const base = String(env.PUBLIC_MEDIA_BASE_URL || "").replace(/\/$/, "");
+  if (!isPrivate && !base) {
+    await bucket.delete(key);
+    return fail("Set PUBLIC_MEDIA_BASE_URL to your public R2 media domain.", 503);
+  }
   return response(request, env, isPrivate
     ? { key, private: true, fileName: String(file.name || "upload").slice(0,120), contentType: type }
     : { key, url: `${base}/${key}`, contentType: type }, 201);
@@ -386,11 +398,11 @@ export default {
     if (url.pathname === "/api/health") return response(request, env, { ok: true, service: "dias-marketplace-api", time: nowIso() });
     try {
       const authResponse = await authRoutes(request, env, url);
-      if (authResponse) return authResponse;
-      if (url.pathname === "/api/uploads/images" && request.method === "POST") return await uploadRoute(request,env,"public");
-      if (url.pathname === "/api/uploads/private" && request.method === "POST") return await uploadRoute(request,env,"private");
+      if (authResponse) return attachCors(authResponse, request, env);
+      if (url.pathname === "/api/uploads/images" && request.method === "POST") return attachCors(await uploadRoute(request,env,"public"), request, env);
+      if (url.pathname === "/api/uploads/private" && request.method === "POST") return attachCors(await uploadRoute(request,env,"private"), request, env);
       const listingResponse = await listingsRoute(request,env,url);
-      if (listingResponse) return listingResponse;
+      if (listingResponse) return attachCors(listingResponse, request, env);
       return response(request,env,{error:"Not found."},404);
     } catch (error) {
       return response(request,env,{error:error instanceof Error ? error.message : "Unexpected server error."},500);
