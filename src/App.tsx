@@ -33,7 +33,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { subscribeToDiasAccount, updateDiasAccountProfile, type DiasporaAccountProfile } from './lib/auth';
 import { uploadDiasFile } from './lib/api';
-import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
+import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -163,6 +163,16 @@ export default function App() {
     }
     return subscribeSavedListingIds(accountProfile.uid, setSavedProductIds, (error) => {
       console.error('Saved listings could not be loaded:', error);
+    });
+  }, [accountProfile?.uid]);
+
+  useEffect(() => {
+    if (!accountProfile?.uid) {
+      setNotifications([]);
+      return;
+    }
+    return subscribeDiasNotifications(setNotifications, (error) => {
+      console.error('Dias notifications could not be loaded:', error);
     });
   }, [accountProfile?.uid]);
 
@@ -1847,8 +1857,13 @@ export default function App() {
           isOpen={isNotificationsOpen}
           onClose={() => setIsNotificationsOpen(false)}
           notifications={notifications}
-          onMarkAllAsRead={() => {
-            setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+          onMarkAllAsRead={async () => {
+            try {
+              await markAllDiasNotificationsRead();
+              setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+            } catch (error) {
+              alert(error instanceof Error ? error.message : 'Notifications could not be marked as read.');
+            }
           }}
         />
 
