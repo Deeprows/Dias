@@ -91,7 +91,9 @@ Never put a Firebase service-account key in the browser or Worker. The Worker va
 
 Add `VITE_DIAS_API_URL` to Cloudflare Pages build environment variables. It must be the exact Worker API origin, for example the Worker URL Cloudflare gives you. Do not include a trailing slash.
 
-The browser uses secure HttpOnly cookie sessions with `credentials: include`. The API's `ALLOWED_ORIGINS` must include the exact Pages production and preview origins that should be allowed.
+The browser uses secure HttpOnly cookie sessions with `credentials: include`. The API's `ALLOWED_ORIGINS` must include the exact Pages production and preview origins that should be allowed. Do not use wildcard CORS origins.
+
+**Important cookie-domain requirement:** for reliable browser login, put the Pages site and API on the same registrable domain (for example, `market.example.com` and `api.example.com`) or route `/api/*` through the same Pages origin. A `pages.dev` website calling a separate `workers.dev` hostname is cross-site; browser third-party-cookie restrictions can prevent the session cookie from being retained even though the API responds successfully. The Worker cookie is Secure and SameSite=None to support cross-origin calls, but a same-site custom-domain/proxy setup is the recommended production configuration.
 
 ## 7. Native Android
 
