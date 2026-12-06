@@ -1773,6 +1773,7 @@ export default function App() {
           currentActiveCount={products.filter(p => p.seller.id === accountProfile?.uid && (p.status === 'approved' || !p.status)).length}
           onOpenPlansModal={() => setIsPlansModalOpen(true)}
           sellerName={accountProfile?.displayName || ''}
+          sellerVerified={accountProfile?.sellerVerificationStatus === 'approved'}
         />
 
         <AuthModal
