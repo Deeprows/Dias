@@ -361,6 +361,54 @@ export async function getPublicPaymentDetails(): Promise<PublicPaymentDetails | 
   };
 }
 
+
+/** Atomically spend one seller boost credit and promote the seller's own listing. */
+export async function activatePromotionWithSellerCredit(
+  listingId: string,
+  userId: string,
+  pkg: PromotionPackage,
+) {
+  const firestore = requireDb();
+  const listingRef = doc(firestore, 'listings', listingId);
+  const subscriptionRef = doc(firestore, 'seller_subscriptions', userId);
+
+  await runTransaction(firestore, async (transaction) => {
+    const [listingSnapshot, subscriptionSnapshot] = await Promise.all([
+      transaction.get(listingRef),
+      transaction.get(subscriptionRef),
+    ]);
+    if (!listingSnapshot.exists() || listingSnapshot.data().ownerUid !== userId) {
+      throw new Error('You can only promote a listing that belongs to your account.');
+    }
+    if (!subscriptionSnapshot.exists() || Number(subscriptionSnapshot.data().boostsRemaining || 0) < 1) {
+      throw new Error('You do not have any promotion credits remaining.');
+    }
+    if (listingSnapshot.data().isPromoted === true) {
+      throw new Error('This listing is already promoted.');
+    }
+
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + pkg.durationDays * 86400000);
+    transaction.update(subscriptionRef, {
+      boostsRemaining: Number(subscriptionSnapshot.data().boostsRemaining) - 1,
+      updatedAt: serverTimestamp(),
+    });
+    transaction.update(listingRef, {
+      isPromoted: true,
+      isPaidPromotion: false,
+      promoType: pkg.title,
+      promotion: {
+        type: pkg.type,
+        packageTitle: pkg.title,
+        activatedAt: now.toISOString(),
+        expiresAt: expiresAt.toISOString(),
+        isExpired: false,
+      },
+      updatedAt: serverTimestamp(),
+    });
+  });
+}
+
 export async function activatePromotionAfterPayment(
   request: ManualPaymentRequest,
   pkg: PromotionPackage,
