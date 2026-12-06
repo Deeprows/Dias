@@ -79,6 +79,10 @@ export async function resetDiasPassword(token: string, password: string) {
   });
 }
 
+export async function resendDiasVerification() {
+  return diasApi<{ ok: boolean; message: string }>("/api/auth/verify-email/resend", { method: "POST" });
+}
+
 export async function verifyDiasEmail(token: string) {
   return diasApi<{ ok: boolean; message: string }>("/api/auth/verify-email", {
     method: "POST",
