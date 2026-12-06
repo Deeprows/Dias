@@ -33,33 +33,40 @@ export function subscribeMarketplaceListings(
   onError: (error: Error) => void,
 ): Unsubscribe {
   const firestore = requireDb();
+  let publicItems: Product[] = [];
+  let ownItems: Product[] = [];
+
+  const emit = () => {
+    const merged = new Map<string, Product>();
+    [...publicItems, ...ownItems].forEach((item) => merged.set(item.id, item));
+    onChange([...merged.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+  };
+
   const publicQuery = query(
     collection(firestore, 'listings'),
     where('status', '==', 'approved'),
     orderBy('createdAt', 'desc'),
   );
-
-  return onSnapshot(publicQuery, (snapshot) => {
-    const publicItems = snapshot.docs.map((item) => productFromSnapshot(item.id, item.data()));
-    if (!userId) {
-      onChange(publicItems);
-      return;
-    }
-
-    const ownQuery = query(
-      collection(firestore, 'listings'),
-      where('ownerUid', '==', userId),
-      orderBy('createdAt', 'desc'),
-    );
-    // Fetch the seller's own listings once per public-feed update; the owner query is independently live below.
-    const ownUnsubscribe = onSnapshot(ownQuery, (ownSnapshot) => {
-      const merged = new Map<string, Product>();
-      [...publicItems, ...ownSnapshot.docs.map((item) => productFromSnapshot(item.id, item.data()))]
-        .forEach((item) => merged.set(item.id, item));
-      onChange([...merged.values()]);
-    }, onError);
-    return () => ownUnsubscribe();
+  const stopPublic = onSnapshot(publicQuery, (snapshot) => {
+    publicItems = snapshot.docs.map((item) => productFromSnapshot(item.id, item.data()));
+    emit();
   }, onError);
+
+  const stopOwn = userId
+    ? onSnapshot(query(
+        collection(firestore, 'listings'),
+        where('ownerUid', '==', userId),
+        orderBy('createdAt', 'desc'),
+      ), (snapshot) => {
+        ownItems = snapshot.docs.map((item) => productFromSnapshot(item.id, item.data()));
+        emit();
+      }, onError)
+    : () => {};
+
+  return () => {
+    stopPublic();
+    stopOwn();
+  };
 }
 
 export async function createMarketplaceListing(
