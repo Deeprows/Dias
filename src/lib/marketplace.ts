@@ -1,4 +1,4 @@
-import type { Product, PromotionPackage, SellerPlanConfig, MonetizationTransaction, SellerSubscription } from "../types";
+import type { Product, PromotionPackage, SellerPlanConfig, MonetizationTransaction, SellerSubscription, CartItem } from "../types";
 import { diasApi, subscribeByPolling, jsonBody } from "./api";
 
 type Unsubscribe = () => void;
@@ -109,6 +109,38 @@ export async function createMarketplaceListing(listing: Omit<Product, "id">, own
     }),
   });
   return result.id;
+}
+
+export function subscribeCart(userId: string, onChange: (items: CartItem[]) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(async () => {
+    const result = await diasApi<{ items: Array<{ quantity: number; product: any }> }>("/api/cart");
+    return result.items.map(item => ({
+      product: toProduct(item.product),
+      quantity: Number(item.quantity || 1),
+      includeHubInspection: false,
+    }));
+  }, onChange, onError, 10000);
+}
+export async function addListingToCart(listingId: string) {
+  await diasApi("/api/cart", { method: "POST", body: jsonBody({ listingId }) });
+}
+export async function updateCartQuantity(listingId: string, quantity: number) {
+  await diasApi(`/api/cart/${encodeURIComponent(listingId)}`, { method: "PATCH", body: jsonBody({ quantity }) });
+}
+export async function removeCartListing(listingId: string) {
+  await diasApi(`/api/cart/${encodeURIComponent(listingId)}`, { method: "DELETE" });
+}
+export async function clearDiasCart() {
+  await diasApi("/api/cart", { method: "DELETE" });
+}
+export async function createDiasOrder() {
+  return diasApi<{ orderIds: string[]; status: string; message: string }>("/api/orders", { method: "POST", body: jsonBody({}) });
+}
+export function subscribeDiasOrders(userId: string, onChange: (orders: any[]) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(async () => {
+    const result = await diasApi<{ orders: any[] }>("/api/orders");
+    return result.orders;
+  }, onChange, onError, 15000);
 }
 
 export function subscribeDiasNotifications(onChange: (items: import("../types").AppNotification[]) => void, onError: (error: Error) => void): Unsubscribe {
