@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { loginWithEmail, loginWithGoogle, registerWithEmail } from '../lib/auth';
 import {
   X, ShieldCheck, Mail, Lock, UserRound, ArrowRight, CheckCircle2,
   Eye, EyeOff, ShoppingBag, Sparkles, Globe2,
@@ -26,20 +27,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSuccessMsg(true);
-    setTimeout(() => {
-      setSuccessMsg(false);
-      onLoginSuccess(fullName || email.split('@')[0] || 'Diaspora Member', email || 'user@gmail.com');
-      onClose();
-    }, 1200);
+    try {
+      const result = isRegister
+        ? await registerWithEmail(fullName, email, password)
+        : await loginWithEmail(email, password);
+      setSuccessMsg(true);
+      onLoginSuccess(result.profile.displayName || result.user.email?.split('@')[0] || 'Dias Member', result.user.email || email);
+      window.setTimeout(() => {
+        setSuccessMsg(false);
+        onClose();
+      }, 700);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Unable to authenticate. Please try again.');
+    }
   };
 
-  const handleGmailLogin = () => {
-    const gmailEmail = 'user.gmail@gmail.com';
-    onClose();
-    onStartCompleteRegistration(gmailEmail);
+  const handleGmailLogin = async () => {
+    try {
+      const result = await loginWithGoogle();
+      onLoginSuccess(result.profile.displayName || result.user.email?.split('@')[0] || 'Dias Member', result.user.email || '');
+      onClose();
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Google sign-in failed. Please try again.');
+    }
   };
 
   const switchMode = () => {
