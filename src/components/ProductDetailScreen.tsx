@@ -31,7 +31,7 @@ import {
 import { Product, SellerProfile } from '../types';
 import { ProductCard } from './ProductCard';
 import { Translations, LanguageCode } from '../utils/i18n';
-import { getMarketplaceReviews, submitMarketplaceReview } from '../lib/marketplace';
+import { getMarketplaceReviews, submitMarketplaceReview, recordMarketplaceListingView } from '../lib/marketplace';
 
 interface Review {
   id: string;
@@ -104,6 +104,10 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
 
   useEffect(() => {
     setActivePhotoIndex(0);
+  }, [product.id]);
+
+  useEffect(() => {
+    recordMarketplaceListingView(product.id).catch(() => undefined);
   }, [product.id]);
 
   useEffect(() => {
