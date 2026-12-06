@@ -230,6 +230,23 @@ class _AuthFlowState extends State<_AuthFlow> {
     }
   }
 
+  Future<void> _forgotPassword() async {
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      setState(() => _errors = {'email': 'Enter your account email first.'});
+      return;
+    }
+    setState(() { _busy = true; _errors = {}; });
+    try {
+      final result = await DiasApi.requestPasswordReset(email);
+      if (mounted) setState(() => _errors = {'auth': (result['message'] ?? 'If the account exists, a password reset email has been sent.').toString()});
+    } catch (error) {
+      if (mounted) setState(() => _errors = {'auth': error is DiasApiException ? error.message : 'Password reset could not be requested.'});
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _continueWithGoogle() async {
     FocusScope.of(context).unfocus();
     setState(() { _busy = true; _errors = {}; });
@@ -619,6 +636,13 @@ class _AuthFlowState extends State<_AuthFlow> {
               size: 22,
             ),
             tooltip: _showPass ? 'Hide password' : 'Show password',
+          ),
+        ),
+        if (!_register) Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: _busy ? null : _forgotPassword,
+            child: const Text('Forgot password?', style: TextStyle(color: _orange, fontWeight: FontWeight.w700)),
           ),
         ),
         const SizedBox(height: 22),
