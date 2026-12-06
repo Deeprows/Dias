@@ -1,6 +1,7 @@
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
+  onAuthStateChanged,
   sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -58,7 +59,7 @@ async function createOrLoadAccount(user: User): Promise<DiasporaAccountProfile> 
     email: user.email || saved.email || '',
     displayName: saved.displayName || user.displayName || '',
     photoURL: saved.photoURL ?? user.photoURL,
-    role: saved.role === 'admin' ? 'buyer' : (saved.role || 'buyer'),
+    role: saved.role === 'admin' || saved.role === 'seller' ? saved.role : 'buyer',
     profileCompleted: saved.profileCompleted === true,
     sellerVerificationStatus: saved.sellerVerificationStatus || 'not_submitted',
   };
@@ -104,4 +105,24 @@ export async function getDiasporaAccountProfile(uid: string) {
   const { db } = requireFirebase();
   const snapshot = await getDoc(doc(db, 'users', uid));
   return snapshot.exists() ? snapshot.data() : null;
+}
+
+
+export function subscribeToDiasAccount(
+  onChange: (user: User | null, profile: DiasporaAccountProfile | null) => void,
+  onError?: (error: Error) => void,
+) {
+  const { auth } = requireFirebase();
+  return onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+      onChange(null, null);
+      return;
+    }
+    try {
+      const profile = await createOrLoadAccount(user);
+      onChange(user, profile);
+    } catch (error) {
+      onError?.(error instanceof Error ? error : new Error('Unable to load your account.'));
+    }
+  }, (error) => onError?.(error));
 }
