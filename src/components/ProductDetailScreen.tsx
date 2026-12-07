@@ -546,7 +546,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
               <span>Add to basket ({product.priceFormatted || product.price})</span>
             </button>
             <p className="text-[11px] leading-relaxed text-slate-600">
-              This creates an order request only. No payment is collected here. The seller must confirm availability and agree delivery or inspection details with you.
+              Add the item to your bag and pay securely through Paystack. Dias creates the order after payment is confirmed; delivery and inspection details are then arranged with the seller.
             </p>
           </div>
 
