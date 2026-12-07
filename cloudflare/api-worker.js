@@ -689,15 +689,19 @@ async function syncSellerSettlements(env, sellerId) {
     SELECT o.* FROM orders o
     JOIN order_payments p ON p.reference=json_extract(o.delivery_details_json,'$.paymentReference') AND p.status='success'
     WHERE o.seller_id=?
-      AND o.status IN ('accepted','completed')
+      AND o.transaction_model='dias'
+      AND o.status='completed'
       AND o.fulfillment_status IN ('delivered','collected')
       AND o.inspection_deadline IS NOT NULL
       AND o.inspection_deadline<=?
-    AND NOT EXISTS (
-      SELECT 1 FROM order_disputes d WHERE d.order_id=o.id
-      AND d.status IN ('pending','reviewing','resolved_buyer')
-    )
-    AND NOT EXISTS (SELECT 1 FROM order_refunds r WHERE r.order_id=o.id)
+      AND NOT EXISTS (
+        SELECT 1 FROM order_disputes d WHERE d.order_id=o.id
+        AND d.status IN ('pending','reviewing','resolved_buyer')
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM order_refunds r WHERE r.order_id=o.id
+        AND r.status IN ('pending','processing','processed','needs-attention')
+      )
     ORDER BY o.created_at ASC
   `).bind(sellerId, stamp).all();
 
@@ -845,7 +849,17 @@ async function marketplaceRoutes(request, env, url) {
     const account = await env.DB.prepare("SELECT recipient_code FROM seller_payout_accounts WHERE seller_id=? AND status='active'").bind(auth.user.id).first();
     if (!account) return fail("Add and verify your bank payout account first.", 409);
     await syncSellerSettlements(env, auth.user.id);
-    const total = await env.DB.prepare("SELECT COALESCE(SUM(net_amount_minor),0) AS amount FROM seller_settlements WHERE seller_id=? AND status='available'").bind(auth.user.id).first();
+    const total = await env.DB.prepare(`
+      SELECT COALESCE(SUM(st.net_amount_minor),0) AS amount
+      FROM seller_settlements st JOIN orders o ON o.id=st.order_id
+      JOIN order_payments p ON p.reference=json_extract(o.delivery_details_json,'$.paymentReference') AND p.status='success'
+      WHERE st.seller_id=? AND st.status='available'
+        AND o.transaction_model='dias' AND o.status='completed'
+        AND o.fulfillment_status IN ('delivered','collected')
+        AND o.inspection_deadline IS NOT NULL AND o.inspection_deadline<=?
+        AND NOT EXISTS (SELECT 1 FROM order_disputes d WHERE d.order_id=o.id AND d.status IN ('pending','reviewing','resolved_buyer'))
+        AND NOT EXISTS (SELECT 1 FROM order_refunds r WHERE r.order_id=o.id AND r.status IN ('pending','processing','processed','needs-attention'))
+    `).bind(auth.user.id, nowIso()).first();
     const amount = Number(total?.amount || 0);
     if (!Number.isSafeInteger(amount) || amount < 10000) return fail("Your available balance has not reached the minimum payout of ₦100.");
     const active = await env.DB.prepare("SELECT id FROM seller_payout_requests WHERE seller_id=? AND status IN ('pending','processing','otp')").bind(auth.user.id).first();
@@ -855,9 +869,29 @@ async function marketplaceRoutes(request, env, url) {
       await env.DB.batch([
         env.DB.prepare("INSERT INTO seller_payout_requests (id,seller_id,amount_minor,currency,status,reference,recipient_code) VALUES (?,?,?,'NGN','pending',?,?)")
           .bind(id, auth.user.id, amount, reference, account.recipient_code),
-        env.DB.prepare("UPDATE seller_settlements SET status='payout_pending',payout_request_id=? WHERE seller_id=? AND status='available'")
-          .bind(id, auth.user.id)
+        env.DB.prepare(`
+          UPDATE seller_settlements SET status='payout_pending',payout_request_id=?
+          WHERE seller_id=? AND status='available'
+            AND EXISTS (
+              SELECT 1 FROM orders o JOIN order_payments p
+                ON p.reference=json_extract(o.delivery_details_json,'$.paymentReference') AND p.status='success'
+              WHERE o.id=seller_settlements.order_id
+                AND o.transaction_model='dias' AND o.status='completed'
+                AND o.fulfillment_status IN ('delivered','collected')
+                AND o.inspection_deadline IS NOT NULL AND o.inspection_deadline<=?
+                AND NOT EXISTS (SELECT 1 FROM order_disputes d WHERE d.order_id=o.id AND d.status IN ('pending','reviewing','resolved_buyer'))
+                AND NOT EXISTS (SELECT 1 FROM order_refunds r WHERE r.order_id=o.id AND r.status IN ('pending','processing','processed','needs-attention'))
+            )
+        `).bind(id, auth.user.id, nowIso())
       ]);
+      const reserved = await env.DB.prepare("SELECT COALESCE(SUM(net_amount_minor),0) AS amount FROM seller_settlements WHERE payout_request_id=? AND status='payout_pending'").bind(id).first();
+      if (Number(reserved?.amount || 0) !== amount) {
+        await env.DB.batch([
+          env.DB.prepare("UPDATE seller_settlements SET status='available',payout_request_id=NULL WHERE payout_request_id=? AND status='payout_pending'").bind(id),
+          env.DB.prepare("DELETE FROM seller_payout_requests WHERE id=? AND status='pending'").bind(id)
+        ]);
+        return fail("Some orders became ineligible while the payout was being reserved. Refresh your balance and try again.", 409);
+      }
     } catch (_) { return fail("A payout request is already open or the available balance changed. Refresh and try again.", 409); }
     await notifyAdmins(env, "seller_payout", "Seller payout awaiting approval", "A seller has requested a payout of ₦" + (amount / 100).toLocaleString("en-NG"), { payoutRequestId: id });
     await audit(env, auth.user.id, "seller.payout.requested", "seller_payout", id, { amountMinor: amount });
