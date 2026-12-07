@@ -49,9 +49,11 @@ interface AdminPanelModalProps {
   sellerVerifications: SellerVerificationSubmission[];
   onReviewSellerVerification: (submission: SellerVerificationSubmission, decision: 'approved' | 'rejected') => void;
   onReviewPaymentRequest: (request: ManualPaymentRequest, status: 'approved' | 'rejected') => void;
+  orderDisputes: any[];
+  onReviewOrderDispute: (disputeId: string, status: 'reviewing' | 'resolved_buyer' | 'resolved_seller') => void;
 }
 
-type AdminTab = 'queue' | 'verification' | 'payments' | 'plans' | 'promotions' | 'ads' | 'revenue';
+type AdminTab = 'queue' | 'verification' | 'payments' | 'disputes' | 'plans' | 'promotions' | 'ads' | 'revenue';
 
 const inputCls =
   'w-full px-3 py-2.5 bg-white rounded-xl border border-slate-300 text-slate-900 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#FF6600] focus:border-transparent';
@@ -94,6 +96,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   sellerVerifications,
   onReviewSellerVerification,
   onReviewPaymentRequest,
+  orderDisputes,
+  onReviewOrderDispute,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('queue');
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
@@ -240,6 +244,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     { id: 'queue', label: `Pending Ads (${pendingProducts.length})`, icon: <Clock className="w-5 h-5" /> },
     { id: 'verification', label: `Seller Verification (${sellerVerifications.length})`, icon: <ShieldCheck className="w-5 h-5" /> },
     { id: 'payments', label: `Bank Transfers (${paymentRequests.filter((item) => item.status === 'pending').length})`, icon: <Building2 className="w-5 h-5" /> },
+    { id: 'disputes', label: `Order Disputes (${orderDisputes.filter((item) => ['pending','reviewing'].includes(item.status)).length})`, icon: <AlertCircle className="w-5 h-5" /> },
     { id: 'plans', label: `Seller Plans (${sellerPlans.length})`, icon: <Layers className="w-5 h-5" /> },
     { id: 'promotions', label: `Promotions (${promotionPackages.length})`, icon: <Rocket className="w-5 h-5" /> },
     { id: 'ads', label: `Ad Banners (${adCampaigns.length})`, icon: <ImageIcon className="w-5 h-5" /> },
@@ -861,6 +866,44 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       {request.status === 'pending' && <div className="flex flex-wrap gap-2"><button onClick={() => onReviewPaymentRequest(request, 'approved')} className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white">Confirm payment & activate</button><button onClick={() => onReviewPaymentRequest(request, 'rejected')} className="rounded-lg bg-red-50 px-4 py-2 text-xs font-bold text-red-700">Reject payment</button></div>}
                     </div>
                   ))}
+                </div>
+              )}
+
+
+              {activeTab === 'disputes' && (
+                <div className="space-y-4">
+                  <SectionHeader icon={<AlertCircle className="h-5 w-5 text-amber-600" />} title="Dias Deal Disputes" subtitle="Review buyer complaints submitted during the 24-hour inspection window. A buyer-favour decision requests a Paystack refund." />
+                  {orderDisputes.length === 0 ? (
+                    <div className={cardCls + " p-8 text-center text-sm text-slate-500"}>No order disputes have been submitted.</div>
+                  ) : (
+                    <div className="space-y-3">
+                      {orderDisputes.map(dispute => (
+                        <article key={dispute.id} className={cardCls + " space-y-3 p-4"}>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Order #{String(dispute.order_id).slice(-8).toUpperCase()}</p>
+                              <p className="mt-1 text-xs font-semibold text-slate-800">{dispute.buyer_email} · Buyer</p>
+                              <p className="text-xs text-slate-600">{dispute.seller_email} · Seller</p>
+                            </div>
+                            <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold capitalize text-amber-900">{dispute.status}</span>
+                          </div>
+                          <div className="rounded-xl bg-slate-50 p-3 text-xs">
+                            <p><strong>Reason:</strong> {dispute.reason}</p>
+                            <p className="mt-2 whitespace-pre-wrap text-slate-700">{dispute.details}</p>
+                            <p className="mt-2 font-bold text-slate-900">Order amount: ₦ {(Number(dispute.subtotal_minor || 0) / 100).toLocaleString('en-NG')}</p>
+                            <p className="mt-1 text-[10px] text-slate-500">Submitted: {dispute.created_at ? new Date(dispute.created_at).toLocaleString() : '—'}</p>
+                          </div>
+                          {dispute.status !== 'resolved_buyer' && dispute.status !== 'resolved_seller' && (
+                            <div className="flex flex-wrap gap-2">
+                              {dispute.status === 'pending' && <button onClick={() => onReviewOrderDispute(dispute.id, 'reviewing')} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700">Mark reviewing</button>}
+                              <button onClick={() => onReviewOrderDispute(dispute.id, 'resolved_buyer')} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">Resolve for buyer · request refund</button>
+                              <button onClick={() => onReviewOrderDispute(dispute.id, 'resolved_seller')} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">Resolve for seller</button>
+                            </div>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
