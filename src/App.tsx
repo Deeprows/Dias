@@ -786,8 +786,7 @@ export default function App() {
     if (!result.authorizationUrl || !result.reference) {
       throw new Error('Secure checkout could not be opened. Your cart has not been cleared.');
     }
-    window.location.assign(result.authorizationUrl);
-    return { reference: result.reference, serviceFeeMinor: result.serviceFeeMinor, amountMinor: result.amountMinor };
+    return { reference: result.reference, serviceFeeMinor: result.serviceFeeMinor, amountMinor: result.amountMinor, authorizationUrl: result.authorizationUrl };
   };
 
   const toggleBookmark = async (id: string) => {
