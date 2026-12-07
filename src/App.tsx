@@ -1900,6 +1900,8 @@ export default function App() {
                 profileImage: data.profileImage,
                 idType: data.idType,
                 idNumber: data.idNumber,
+                profession: data.profession,
+                bio: data.portfolioBio,
               }));
               setAccountProfile(previous => previous ? {
                 ...previous,
@@ -1907,6 +1909,8 @@ export default function App() {
                 phone: data.phone,
                 address: data.address,
                 photoURL: data.profileImage || previous.photoURL,
+                profession: data.profession,
+                bio: data.portfolioBio,
                 profileCompleted: true,
                 sellerVerificationStatus: 'pending_review',
               } : previous);
