@@ -84,6 +84,7 @@ class _Profession {
 }
 
 const List<_Profession> _professions = [
+  _Profession('Not specified', 'I am not showcasing skills yet'),
   _Profession('Tailor & Fashion Designer', 'Tailor & Fashion Designer (Fashion)'),
   _Profession('Auto Mechanic & Engineer', 'Auto Mechanic & Engineer (Vehicles)'),
   _Profession('Software & Tech Expert', 'Software & Tech Expert (Electronics)'),
@@ -152,7 +153,6 @@ class _AuthFlowState extends State<_AuthFlow> {
   String? _profilePhotoPath;
   String? _profilePhotoUrl;
   Map<String, dynamic>? _googleDiasUser;
-  bool _agreeCommission = false;
   bool _agreePrivacy = false;
   bool _agreeTerms = false;
 
@@ -320,13 +320,12 @@ class _AuthFlowState extends State<_AuthFlow> {
     FocusScope.of(context).unfocus();
     final errs = <String, String>{};
     if (_pName.text.trim().length < 2) errs['pName'] = 'Enter your legal full name.';
-    if (_pBio.text.trim().isEmpty) errs['pBio'] = 'Add a short description of your skills.';
     if (_pPhone.text.trim().length < 7) errs['pPhone'] = 'Enter a valid phone number.';
     if (_pAddress.text.trim().isEmpty) errs['pAddress'] = 'Enter your physical address.';
     if (_profilePhotoPath == null) errs['pPhoto'] = 'Choose a profile photo to upload.';
     if (_docPath == null) errs['doc'] = 'Please attach your identity document.';
     if (_pIdNumber.text.trim().isEmpty) errs['pId'] = 'Enter your ID number.';
-    if (!(_agreeCommission && _agreePrivacy && _agreeTerms)) errs['agree'] = 'Please agree to the Terms of Use, Privacy Policy, and 5% Seller Commission policy.';
+    if (!(_agreePrivacy && _agreeTerms)) errs['agree'] = 'Please agree to the Terms of Use and Privacy Policy.';
     if (errs.isNotEmpty) {
       setState(() => _errors = errs);
       return;
@@ -769,15 +768,6 @@ class _AuthFlowState extends State<_AuthFlow> {
         const SizedBox(height: 16),
         const Divider(color: _line, height: 1),
         const SizedBox(height: 10),
-        _agreeRow(
-          value: _agreeCommission,
-          onChanged: (v) => setState(() {
-            _agreeCommission = v;
-            _errors.remove('agree');
-          }),
-          lead: '5% Seller Commission Agreement',
-          text: 'I agree that Diaspora Mall management charges a 5% platform service fee on each successful sale made on the platform.',
-        ),
         _agreeRow(
           value: _agreePrivacy,
           onChanged: (v) => setState(() {
