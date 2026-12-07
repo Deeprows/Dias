@@ -520,12 +520,20 @@ async function finalizePaystackPayment(env, payment, transaction) {
     for (const item of snapshot) groups.set(item.seller_id, [...(groups.get(item.seller_id) || []), item]);
     const statements = [];
     const orderIds = [];
-    for (const [sellerId, items] of groups) {
+    const groupEntries = [...groups.entries()];
+    const cartSubtotal = snapshot.reduce((sum, item) => sum + Number(item.price_minor) * Number(item.quantity), 0);
+    let feeRemaining = Number(payment.service_fee_minor || 0);
+    for (let groupIndex = 0; groupIndex < groupEntries.length; groupIndex++) {
+      const [sellerId, items] = groupEntries[groupIndex];
       const orderId = uuid();
       const total = items.reduce((sum, item) => sum + Number(item.price_minor) * Number(item.quantity), 0);
+      const allocatedServiceFee = groupIndex === groupEntries.length - 1
+        ? feeRemaining
+        : Math.round(Number(payment.service_fee_minor || 0) * total / cartSubtotal);
+      feeRemaining -= allocatedServiceFee;
       orderIds.push(orderId);
-      statements.push(env.DB.prepare("INSERT INTO orders (id,buyer_id,seller_id,status,subtotal_minor,currency,delivery_details_json) VALUES (?,?,?,'pending',?,?,?)")
-        .bind(orderId, payment.buyer_id, sellerId, total, payment.currency, JSON.stringify({ paymentReference: payment.reference, deliveryNote: "Payment confirmed. Seller to contact buyer to agree delivery and inspection details." })));
+      statements.push(env.DB.prepare("INSERT INTO orders (id,buyer_id,seller_id,status,subtotal_minor,currency,buyer_service_fee_minor,delivery_details_json) VALUES (?,?,?,'pending',?,?,?,?)")
+        .bind(orderId, payment.buyer_id, sellerId, total, payment.currency, allocatedServiceFee, JSON.stringify({ paymentReference: payment.reference, deliveryNote: "Payment confirmed. Seller to contact buyer to arrange delivery and inspection details." })));
       for (const item of items) {
         statements.push(env.DB.prepare("INSERT INTO order_items (order_id,listing_id,title_snapshot,price_minor,quantity) VALUES (?,?,?,?,?)")
           .bind(orderId, item.listing_id, item.title, item.price_minor, item.quantity));
@@ -643,15 +651,16 @@ async function initiateOrderRefund(env, order, actorId, reason) {
 
   const refundId = uuid();
   const refundReference = "DIASREFUND-" + refundId.replace(/-/g,"").toUpperCase();
+  const refundAmountMinor = Number(order.subtotal_minor) + Number(order.buyer_service_fee_minor || 0);
   await env.DB.prepare("INSERT INTO order_refunds (id,order_id,payment_id,refund_reference,amount_minor,status) VALUES (?,?,?,?,?,'pending')")
-    .bind(refundId, order.id, payment.id, refundReference, Number(order.subtotal_minor)).run();
+    .bind(refundId, order.id, payment.id, refundReference, refundAmountMinor).run();
   try {
     const refundResponse = await fetch("https://api.paystack.co/refund", {
       method: "POST",
       headers: { "Authorization": "Bearer " + env.PAYSTACK_SECRET_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({
         transaction: payment.paystack_transaction_id || payment.reference,
-        amount: Number(order.subtotal_minor),
+        amount: refundAmountMinor,
         currency: order.currency || "NGN",
         reference: refundReference,
         customer_note: "Refund for order " + order.id,
