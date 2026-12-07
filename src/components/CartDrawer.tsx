@@ -9,7 +9,7 @@ import {
   Lock,
   Building2
 } from 'lucide-react';
-import { CartItem } from '../types';
+import { CartItem, DiasDealFeeConfig } from '../types';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -20,7 +20,8 @@ interface CartDrawerProps {
   currencyRate: number;
   currencySymbol: string;
   onClearCart: () => void;
-  onCreateOrder: () => Promise<string>;
+  onCreateOrder: () => Promise<{ reference: string; serviceFeeMinor: number; amountMinor: number }>;
+  diasDealFees: DiasDealFeeConfig;
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
@@ -32,25 +33,31 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   currencySymbol,
   onClearCart,
   onCreateOrder,
+  diasDealFees,
 }) => {
   const [checkoutStep, setCheckoutStep] = useState<'cart' | 'checkout' | 'success'>('cart');
   const [orderRef, setOrderRef] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [confirmedFeeMinor, setConfirmedFeeMinor] = useState<number | null>(null);
 
   if (!isOpen) return null;
 
   // Listings are stored and charged in NGN minor units; display the same currency Paystack will collect.
   const subtotalNGN = cartItems.reduce((total, item) => total + item.product.price * item.quantity, 0);
   const formatNGN = (amount: number) => '₦' + amount.toLocaleString('en-NG', { maximumFractionDigits: 2 });
+  const estimatedFeeMinor = Math.round(subtotalNGN * 100 * diasDealFees.buyerFeePercent / 100) + diasDealFees.buyerFeeFixedMinor;
+  const serviceFeeMinor = confirmedFeeMinor ?? estimatedFeeMinor;
+  const totalPayableNGN = subtotalNGN + serviceFeeMinor / 100;
 
   const handleCompleteOrder = async () => {
     if (submitting) return;
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const reference = await onCreateOrder();
-      setOrderRef(reference);
+      const result = await onCreateOrder();
+      setOrderRef(result.reference);
+      setConfirmedFeeMinor(result.serviceFeeMinor);
       setCheckoutStep('success');
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Your order request could not be sent.');
@@ -157,6 +164,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
           {checkoutStep === 'checkout' && (
             <div className="space-y-4 text-xs">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-700">
+                <p className="text-[11px] leading-relaxed">Direct Deal remains free of Dias transaction commission. This optional Dias Deal route displays any configured service fee separately before payment.</p>
+              </div>
               <div className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-orange-950 space-y-1.5">
                 <div className="flex items-center gap-1.5 font-bold">
                   <ShieldCheck className="h-4 w-4 text-[#FF6600]" />
@@ -204,14 +214,20 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     {formatNGN(subtotalNGN)}
                   </span>
                 </div>
+                {checkoutStep === 'checkout' && (
+                  <div className="flex justify-between">
+                    <span>Dias Deal service fee:</span>
+                    <span className="tabular-nums font-medium text-slate-800">{formatNGN(serviceFeeMinor / 100)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span>Delivery:</span>
                   <span className="tabular-numbers font-medium text-slate-800">Agreed with seller</span>
                 </div>
                 <div className="flex justify-between text-sm font-extrabold text-slate-900 pt-2 border-t border-slate-200">
-                  <span>Items total payable now:</span>
+                  <span>{checkoutStep === 'checkout' ? 'Total payable now:' : 'Items subtotal:'}</span>
                   <span className="text-[#0A3D2E] tabular-numbers">
-                    {formatNGN(subtotalNGN)}
+                    {formatNGN(checkoutStep === 'checkout' ? totalPayableNGN : subtotalNGN)}
                   </span>
                 </div>
               </div>
