@@ -1447,7 +1447,7 @@ export default function App() {
                       <span className="text-[10px] font-semibold text-slate-500">Saved items</span>
                     </button>
                     <button
-                      onClick={() => setIsEditingProfile(true)}
+                      onClick={() => document.getElementById('seller-listings-manager')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
                       className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 text-left hover:border-orange-300 hover:bg-orange-50/40 transition-colors"
                     >
                       <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-50 text-[#FF6600]"><Package className="h-4 w-4" /></span>
@@ -1571,7 +1571,7 @@ export default function App() {
                 </div>
 
                 {/* SELLER MONETIZATION & LISTING MANAGEMENT (PROMPTS 2, 3, 4, 7) */}
-                <div className="pt-1">
+                <div id="seller-listings-manager" className="pt-1 scroll-mt-20">
                   <SellerListingsManager
                     userId={accountProfile?.uid || ''}
                     products={products}
