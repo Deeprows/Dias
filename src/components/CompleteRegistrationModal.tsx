@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, ShieldCheck, Upload, CheckCircle2, AlertCircle, FileText, User, MapPin, Phone } from 'lucide-react';
+import { ShieldCheck, Upload, CheckCircle2, AlertCircle, FileText, User, MapPin, Phone } from 'lucide-react';
 import { SUPPORTED_COUNTRIES } from '../data/mockData';
 import { uploadDiasFile } from '../lib/api';
 
@@ -109,9 +109,9 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs overflow-y-auto">
+    <div className="min-h-screen w-full flex items-center justify-center px-3 py-8 sm:px-6 bg-[#f6f3ef]">
       <div 
-        className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[95vh] flex flex-col"
+        className="relative w-full max-w-2xl bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden my-auto min-h-[80vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -125,12 +125,7 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
               <p className="text-[11px] text-orange-100">Required for selling on Diaspora Mall</p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-orange-100 hover:text-white rounded-lg hover:bg-orange-700 transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <span className="text-[11px] font-semibold text-orange-100">STEP 2 · PROFILE SETUP</span>
         </div>
 
         {/* Body */}
