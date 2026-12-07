@@ -39,6 +39,7 @@ export const CategoryLandingPage: React.FC<CategoryLandingPageProps> = ({
     accent: 'from-emerald-700 to-teal-500',
   };
   const Icon = isTrending ? TrendingUp : category.id === 'skills-portfolios' ? Sparkles : Compass;
+  const displayTitle: Record<string, string> = { home: 'Home & Furniture', beauty: 'Beauty & Personal Care', groceries: 'Food & Agriculture', commercial: 'Commercial Equipment', repair: 'Repair & Construction' };
 
   return (
     <section className="px-3.5 pt-4 pb-2">
@@ -53,10 +54,10 @@ export const CategoryLandingPage: React.FC<CategoryLandingPageProps> = ({
             {isTrending ? <Flame className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
             {copy.eyebrow}
           </div>
-          <h1 className="mt-3 text-2xl sm:text-3xl font-black tracking-tight">{category.name.replace(/&$/, '&')}</h1>
+          <h1 className="mt-3 text-2xl sm:text-3xl font-black tracking-tight">{displayTitle[category.id] || category.name.replace(/&$/, '').trim()}</h1>
           <p className="mt-2 max-w-xl text-xs sm:text-sm leading-relaxed text-white/90">{copy.description}</p>
           <div className="mt-4 flex flex-wrap items-center gap-2 text-[10px] font-bold">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5"><Grid3X3 className="w-3.5 h-3.5" /> {listingCount.toLocaleString()} {category.id === 'skills-portfolios' ? 'professionals' : 'listings'}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5"><Grid3X3 className="w-3.5 h-3.5" /> {category.id === 'skills-portfolios' ? 'Professional directory' : `${listingCount.toLocaleString()} ${isTrending ? 'popular listings' : 'listings'}`}</span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5"><MapPin className="w-3.5 h-3.5" /> Across the Dias community</span>
           </div>
         </div>
