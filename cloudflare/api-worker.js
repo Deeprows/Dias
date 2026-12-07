@@ -33,7 +33,7 @@ const parseJson = async (request) => {
 const publicUser = (row) => ({
   id: row.id, uid: row.id, email: row.email, emailVerified: !!row.email_verified,
   displayName: row.display_name, phone: row.phone, photoURL: row.photo_url,
-  countryCode: row.country_code, city: row.city, address: row.address, bio: row.bio,
+  countryCode: row.country_code, city: row.city, bio: row.bio,
   profession: row.profession, role: row.role,
   sellerVerificationStatus: row.seller_verification_status,
   profileCompleted: !!row.profile_completed, createdAt: row.created_at,
@@ -699,6 +699,24 @@ async function marketplaceRoutes(request, env, url) {
     const status=url.searchParams.get("status")||"pending_review";
     const rows=await env.DB.prepare("SELECT v.*,u.email,u.photo_url FROM seller_verification_submissions v JOIN users u ON u.id=v.user_id WHERE v.status=? ORDER BY v.created_at ASC").bind(status).all();
     return response(request,env,{submissions:rows.results.map(v=>({...v,uid:v.user_id,fullName:v.legal_name,submittedAt:v.created_at,documentKey:v.document_r2_key}))});
+  }
+  const verificationDocument=path.match(/^\/api\/admin\/seller-verifications\/([a-f0-9-]+)\/document$/i);
+  if(verificationDocument && request.method==="GET"){
+    const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
+    if(!env.PRIVATE_FILES)return fail("Private document storage is not configured.",503);
+    const submission=await env.DB.prepare("SELECT document_r2_key,id_type,legal_name FROM seller_verification_submissions WHERE id=?")
+      .bind(verificationDocument[1]).first();
+    if(!submission || !submission.document_r2_key)return fail("Verification document not found.",404);
+    const object=await env.PRIVATE_FILES.get(submission.document_r2_key);
+    if(!object)return fail("Verification document is unavailable.",404);
+    const headers=new Headers({
+      "Content-Type":object.httpMetadata?.contentType || "application/octet-stream",
+      "Content-Disposition":"inline; filename=\"verification-document\"",
+      "Cache-Control":"private, no-store, max-age=0",
+      "X-Content-Type-Options":"nosniff",
+      "Content-Security-Policy":"default-src 'none'; sandbox"
+    });
+    return new Response(object.body,{status:200,headers});
   }
   const verificationReview=path.match(/^\/api\/admin\/seller-verifications\/([a-f0-9-]+)$/i);
   if(verificationReview && request.method==="PATCH"){
