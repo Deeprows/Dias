@@ -587,8 +587,66 @@ async function paystackWebhook(request, env) {
   } else if (event.event === "charge.failed" && payment.status === "pending") {
     await env.DB.prepare("UPDATE order_payments SET status='failed',updated_at=? WHERE id=? AND status='pending'")
       .bind(nowIso(), payment.id).run();
+  } else if (String(event.event || "").startsWith("refund.")) {
+    const refundData = event.data || {};
+    const refundId = String(refundData.id || "");
+    const refundReference = String(refundData.reference || refundData.refund_reference || "");
+    let refund = refundId ? await env.DB.prepare("SELECT * FROM order_refunds WHERE paystack_refund_id=?").bind(refundId).first() : null;
+    if (!refund && refundReference) refund = await env.DB.prepare("SELECT * FROM order_refunds WHERE refund_reference=?").bind(refundReference).first();
+    if (refund) {
+      const eventStatus = String(event.event).slice("refund.".length).toLowerCase();
+      const status = eventStatus === "processed" ? "processed" : eventStatus === "failed" ? "failed" : eventStatus === "needs-attention" ? "needs-attention" : eventStatus === "processing" ? "processing" : "pending";
+      await env.DB.prepare("UPDATE order_refunds SET status=?,paystack_refund_id=COALESCE(NULLIF(? ,''),paystack_refund_id),updated_at=?,processed_at=? WHERE id=?")
+        .bind(status, refundId, nowIso(), status === "processed" ? nowIso() : null, refund.id).run();
+    }
   }
   return response(request, env, { received: true });
+}
+
+
+async function initiateOrderRefund(env, order, actorId, reason) {
+  const delivery = JSON.parse(order.delivery_details_json || "{}");
+  const paymentReference = String(delivery.paymentReference || "");
+  if (!paymentReference) return null; // Legacy order requests were never charged through Dias.
+  const payment = await env.DB.prepare("SELECT * FROM order_payments WHERE reference=? AND status='success'")
+    .bind(paymentReference).first();
+  if (!payment) throw new Error("The original Dias payment could not be found. Contact support before changing this order.");
+
+  const existing = await env.DB.prepare("SELECT * FROM order_refunds WHERE order_id=?").bind(order.id).first();
+  if (existing) {
+    if (["pending","processing","processed","needs-attention"].includes(existing.status)) return existing;
+    throw new Error("A refund attempt already exists for this order. Contact Dias support before retrying.");
+  }
+
+  const refundId = uuid();
+  const refundReference = "DIASREFUND-" + refundId.replace(/-/g,"").toUpperCase();
+  await env.DB.prepare("INSERT INTO order_refunds (id,order_id,payment_id,refund_reference,amount_minor,status) VALUES (?,?,?,?,?,'pending')")
+    .bind(refundId, order.id, payment.id, refundReference, Number(order.subtotal_minor)).run();
+  try {
+    const refundResponse = await fetch("https://api.paystack.co/refund", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + env.PAYSTACK_SECRET_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        transaction: payment.paystack_transaction_id || payment.reference,
+        amount: Number(order.subtotal_minor),
+        currency: order.currency || "NGN",
+        reference: refundReference,
+        customer_note: "Refund for order " + order.id,
+        merchant_note: "Dias marketplace order " + order.id + " cancelled by " + actorId + ": " + String(reason || "order not proceeding").slice(0,120)
+      })
+    });
+    const payload = await refundResponse.json().catch(() => ({}));
+    if (!refundResponse.ok || payload.status !== true) throw new Error(payload.message || "Paystack could not initiate the refund.");
+    const rawStatus = String(payload.data?.status || "pending").toLowerCase();
+    const status = ["pending","processing","processed","failed","needs-attention"].includes(rawStatus) ? rawStatus : "pending";
+    await env.DB.prepare("UPDATE order_refunds SET paystack_refund_id=?,status=?,updated_at=?,processed_at=? WHERE id=?")
+      .bind(String(payload.data?.id || ""), status, nowIso(), status === "processed" ? nowIso() : null, refundId).run();
+    return { id: refundId, status, refundReference };
+  } catch (error) {
+    await env.DB.prepare("UPDATE order_refunds SET status='failed',failure_message=?,updated_at=? WHERE id=?")
+      .bind(error instanceof Error ? error.message : "Refund request failed.", nowIso(), refundId).run();
+    throw error;
+  }
 }
 
 async function marketplaceRoutes(request, env, url) {
@@ -1102,9 +1160,10 @@ async function marketplaceRoutes(request, env, url) {
   if(path==="/api/orders" && request.method==="GET"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
     const rows=await env.DB.prepare(`SELECT o.*,b.display_name AS buyer_name,s.display_name AS seller_name,
-      p.status AS payment_status,p.reference AS payment_reference
+      p.status AS payment_status,p.reference AS payment_reference,r.status AS refund_status,r.refund_reference
       FROM orders o JOIN users b ON b.id=o.buyer_id JOIN users s ON s.id=o.seller_id
       LEFT JOIN order_payments p ON p.reference=json_extract(o.delivery_details_json,'$.paymentReference')
+      LEFT JOIN order_refunds r ON r.order_id=o.id
       WHERE o.buyer_id=? OR o.seller_id=? ORDER BY o.created_at DESC LIMIT 200`).bind(auth.user.id,auth.user.id).all();
     const ids=rows.results.map(row=>row.id);
     let items=[];
@@ -1126,6 +1185,13 @@ async function marketplaceRoutes(request, env, url) {
     if(["accepted","rejected"].includes(status) && order.status!=="pending")return fail("Only pending orders can be accepted or declined.",409);
     if(status==="cancelled" && order.status!=="pending")return fail("Only pending orders can be cancelled.",409);
     if(status==="completed"&&order.status!=="accepted")return fail("Only an accepted order can be completed.",409);
+    if(status==="rejected"||status==="cancelled"){
+      try {
+        await initiateOrderRefund(env,order,auth.user.id,status);
+      } catch(error) {
+        return fail(error instanceof Error?error.message:"Refund could not be initiated. The order status was not changed.",502);
+      }
+    }
     await env.DB.prepare("UPDATE orders SET status=?,updated_at=? WHERE id=?").bind(status,nowIso(),order.id).run();
     if(status==="completed"){
       await env.DB.prepare("UPDATE listings SET status='sold',updated_at=? WHERE id IN (SELECT listing_id FROM order_items WHERE order_id=?)").bind(nowIso(),order.id).run();
