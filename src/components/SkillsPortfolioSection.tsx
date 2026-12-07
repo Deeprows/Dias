@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Briefcase, 
   ShieldCheck, 
@@ -19,7 +19,7 @@ import {
   Zap
 } from 'lucide-react';
 import { ProfessionalSkill } from '../types';
-import { MOCK_PROFESSIONAL_SKILLS } from '../data/mockData';
+import { diasApi, jsonBody } from '../lib/api';
 
 export interface SkillLevelInfo {
   badgeTitle: string;
@@ -257,54 +257,64 @@ interface SkillsPortfolioSectionProps {
   selectedCategoryId: string;
   categoryName: string;
   isAdmin: boolean;
+  userId?: string | null;
 }
 
 export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
   selectedCategoryId,
   categoryName,
   isAdmin,
+  userId,
 }) => {
-  const [skillsList, setSkillsList] = useState<ProfessionalSkill[]>([
-    ...MOCK_PROFESSIONAL_SKILLS,
-    {
-      id: 'skill-05',
-      name: 'Dr. Folashade Adeleke',
-      profession: 'Legal & Immigration Consultant',
-      categoryId: 'services',
-      location: { country: 'United Kingdom', countryCode: 'GB', city: 'London', flag: '🇬🇧' },
-      bio: 'Assisting diaspora families with UK visa applications, property acquisition back home, and business incorporation in Nigeria & Ghana.',
-      rating: 4.98,
-      completedJobs: 160,
-      avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
-      portfolioImages: ['https://images.unsplash.com/photo-1450133064473-71024230f91b?w=600'],
-      phone: '+44 20 7946 0912',
-      whatsapp: '442079460912',
-      isVerified: true,
-      yearsExperience: '14 Years Experience',
-      linkedinUrl: 'https://linkedin.com/in/folashade-adeleke-legal',
-      skillBadge: 'Top Rated Consultant',
-      skillLevel: 'Senior Legal & Trade Consultant (Level 5)',
-    },
-    {
-      id: 'skill-06',
-      name: 'Tunde Bakare Motors & Spares',
-      profession: 'Heavy Duty Truck & Spare Parts Expert',
-      categoryId: 'vehicles',
-      location: { country: 'Nigeria', countryCode: 'NG', city: 'Apapa Port, Lagos', flag: '🇳🇬' },
-      bio: 'Direct importation and installation of heavy-duty truck engines, Mack & Mercedes Actros transmission gearboxes.',
-      rating: 4.9,
-      completedJobs: 88,
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
-      portfolioImages: ['https://images.unsplash.com/photo-1486006920555-c77dce18193b?w=600'],
-      phone: '+234 803 992 1100',
-      whatsapp: '2348039921100',
-      isVerified: true,
-      yearsExperience: '11 Years Experience',
-      linkedinUrl: 'https://linkedin.com/in/tunde-bakare-motors',
-      skillBadge: 'Verified Auto Tech',
-      skillLevel: 'Master Diagnostic Tech (Level 5)',
-    },
-  ]);
+  const [skillsList, setSkillsList] = useState<ProfessionalSkill[]>([]);
+  const [isLoadingSkills, setIsLoadingSkills] = useState(true);
+
+  const refreshSkills = async () => {
+    const result = await diasApi<{ profiles: any[] }>('/api/professionals');
+    setSkillsList(result.profiles.map((row): ProfessionalSkill => {
+      const countryCode = String(row.countryCode || 'NG').toUpperCase();
+      const country = countryCode === 'NG' ? 'Nigeria' : countryCode === 'GB' ? 'United Kingdom' : countryCode === 'US' ? 'United States' : countryCode;
+      const projects = Array.isArray(row.projects) ? row.projects : [];
+      return {
+        id: String(row.id), userId: row.userId, name: String(row.name || ''),
+        profession: String(row.profession || ''), categoryId: String(row.categoryId || 'services'),
+        location: { country, countryCode, city: String(row.city || ''), flag: countryCode === 'NG' ? '🇳🇬' : '🌍' },
+        bio: String(row.bio || ''), rating: Number(row.rating || 0), completedJobs: Number(row.completedJobs || 0),
+        avatar: String(row.avatar || ''), portfolioImages: Array.isArray(row.portfolioImages) ? row.portfolioImages : [],
+        phone: String(row.phone || ''), whatsapp: String(row.whatsapp || ''),
+        isVerified: !!row.isVerified, status: row.status, adminNote: row.adminNote,
+        yearsExperience: String(row.yearsExperience || ''), linkedinUrl: row.linkedinUrl || undefined,
+        projects,
+        skillLevel: undefined, skillBadge: undefined,
+      };
+    }));
+  };
+
+  useEffect(() => {
+    let active = true;
+    setIsLoadingSkills(true);
+    diasApi<{ profiles: any[] }>('/api/professionals')
+      .then(result => {
+        if (!active) return;
+        const countryName = (code: string) => code === 'NG' ? 'Nigeria' : code === 'GB' ? 'United Kingdom' : code === 'US' ? 'United States' : code;
+        setSkillsList(result.profiles.map((row): ProfessionalSkill => {
+          const countryCode = String(row.countryCode || 'NG').toUpperCase();
+          return {
+            id: String(row.id), userId: row.userId, name: String(row.name || ''),
+            profession: String(row.profession || ''), categoryId: String(row.categoryId || 'services'),
+            location: { country: countryName(countryCode), countryCode, city: String(row.city || ''), flag: countryCode === 'NG' ? '🇳🇬' : '🌍' },
+            bio: String(row.bio || ''), rating: Number(row.rating || 0), completedJobs: Number(row.completedJobs || 0),
+            avatar: String(row.avatar || ''), portfolioImages: Array.isArray(row.portfolioImages) ? row.portfolioImages : [],
+            phone: String(row.phone || ''), whatsapp: String(row.whatsapp || ''), isVerified: !!row.isVerified,
+            status: row.status, adminNote: row.adminNote, yearsExperience: String(row.yearsExperience || ''),
+            linkedinUrl: row.linkedinUrl || undefined, projects: Array.isArray(row.projects) ? row.projects : [],
+          };
+        }));
+      })
+      .catch(error => console.error('Dias professional directory could not load:', error))
+      .finally(() => { if (active) setIsLoadingSkills(false); });
+    return () => { active = false; };
+  }, [userId, isAdmin]);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [isFullPageOpen, setIsFullPageOpen] = useState(false);
@@ -354,46 +364,70 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
   const paginatedSkills = filteredSkills.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
   const totalPages = Math.ceil(filteredSkills.length / ITEMS_PER_PAGE) || 1;
 
-  const handleAddSkillSubmit = (e: React.FormEvent) => {
+  const handleAddSkillSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim() || !newProfession.trim()) return;
-
-    // New submissions remain unverified until reviewed by Dias.
-    const newSkillEntry: ProfessionalSkill = {
-      id: 'skill-' + Date.now(),
-      name: newName.trim(),
-      profession: newProfession.trim(),
-      categoryId: newCategory,
-      location: { country: 'Nigeria', countryCode: 'NG', city: 'Lagos Hub', flag: '🇳🇬' },
-      bio: newBio.trim() || 'Skilled diaspora artisan and professional service provider.',
-      rating: 0,
-      completedJobs: 0,
-      avatar: newAvatar,
-      portfolioImages: [newPortfolioImg],
-      phone: newPhone.trim() || '+234 803 000 0000',
-      whatsapp: '2348030000000',
-      isVerified: false,
-      yearsExperience: 'Experience not yet specified',
-      linkedinUrl: newLinkedin.trim() || undefined,
-    };
-
-    setSkillsList(prev => [newSkillEntry, ...prev]);
-    setShowAddModal(false);
-    setNewName('');
-    setNewProfession('');
-    setNewBio('');
-    setNewPhone('');
-    setNewLinkedin('');
-    setSuccessToast('✓ Your professional skill & portfolio have been successfully published!');
-    setTimeout(() => setSuccessToast(null), 4000);
+    if (!userId) {
+      setSuccessToast('Please sign in to create your professional profile.');
+      return;
+    }
+    if (!newName.trim() || !newProfession.trim() || !newBio.trim() || !newPhone.trim()) return;
+    try {
+      await diasApi('/api/professionals', {
+        method: 'POST',
+        body: jsonBody({
+          name: newName.trim(),
+          profession: newProfession.trim(),
+          categoryId: newCategory,
+          bio: newBio.trim(),
+          phone: newPhone.trim(),
+          linkedinUrl: newLinkedin.trim() || undefined,
+          avatar: newAvatar,
+          projects: [{
+            title: 'Portfolio sample',
+            description: newBio.trim(),
+            images: [newPortfolioImg],
+          }],
+        }),
+      });
+      await refreshSkills();
+      setShowAddModal(false);
+      setNewName('');
+      setNewProfession('');
+      setNewBio('');
+      setNewPhone('');
+      setNewLinkedin('');
+      setSuccessToast('Your profile and portfolio have been submitted for Dias review. They will appear publicly after approval.');
+      window.setTimeout(() => setSuccessToast(null), 6000);
+    } catch (error) {
+      setSuccessToast(error instanceof Error ? error.message : 'Your professional profile could not be saved.');
+    }
   };
 
-  const handleDeletePost = (id: string, e: React.MouseEvent) => {
+  const handleModerateSkill = async (skill: ProfessionalSkill, status: 'approved' | 'rejected', e: React.MouseEvent) => {
     e.stopPropagation();
-    if (window.confirm('Admin: Are you sure you want to remove this skill post?')) {
-      setSkillsList(prev => prev.filter(s => s.id !== id));
-      setSuccessToast('✓ Post successfully removed by Admin.');
-      setTimeout(() => setSuccessToast(null), 3000);
+    const adminNote = status === 'rejected' ? (window.prompt('Tell the professional what needs to be changed:') || '') : '';
+    if (status === 'rejected' && !adminNote.trim()) return;
+    try {
+      await diasApi('/api/admin/professionals/' + skill.id, {
+        method: 'PATCH',
+        body: jsonBody({ status, adminNote }),
+      });
+      await refreshSkills();
+      setSuccessToast(status === 'approved' ? 'Professional profile approved and published.' : 'Profile returned to the professional for changes.');
+    } catch (error) {
+      setSuccessToast(error instanceof Error ? error.message : 'Unable to update professional review status.');
+    }
+  };
+
+  const handleDeletePost = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!window.confirm('Dias admin: permanently remove this professional profile and its portfolio?')) return;
+    try {
+      await diasApi('/api/professionals/' + id, { method: 'DELETE' });
+      setSkillsList(prev => prev.filter(skill => skill.id !== id));
+      setSuccessToast('Professional profile removed.');
+    } catch (error) {
+      setSuccessToast(error instanceof Error ? error.message : 'Unable to remove this profile.');
     }
   };
 
@@ -462,9 +496,15 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
                   onClick={() => setSelectedProfile(skill)}
                   className="bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all p-4 space-y-3 flex flex-col justify-between cursor-pointer relative"
                 >
-                  {isAdmin && (
+                  {isAdmin && skill.status === 'pending_review' && (
+                    <div className="absolute top-3 right-3 z-20 flex gap-1">
+                      <button onClick={(e) => handleModerateSkill(skill, 'approved', e)} className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold">Approve</button>
+                      <button onClick={(e) => handleModerateSkill(skill, 'rejected', e)} className="px-2 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold">Request changes</button>
+                    </div>
+                  )}
+                  {isAdmin && skill.status !== 'pending_review' && (
                     <button
-                      onClick={(e) => handleDeletePost(skill.id, e)}
+                      onClick={(e) => handleDeletePost(skill.id, e)
                       className="absolute top-3 right-3 p-1.5 bg-red-100 hover:bg-red-200 text-red-600 rounded-lg cursor-pointer transition-colors z-20"
                       title="Admin: Remove Post"
                     >
@@ -620,6 +660,15 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
             <span>{filteredSkills.length} professional{filteredSkills.length === 1 ? '' : 's'} found</span>
             {directorySearch && <button onClick={() => { setDirectorySearch(''); setCurrentPage(1); }} className="font-bold text-[#FF6600]">Clear search</button>}
           </div>
+
+          {isLoadingSkills && <div className="py-8 text-center text-xs font-semibold text-slate-500">Loading Dias professionals…</div>}
+          {!isLoadingSkills && filteredSkills.length === 0 && (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center">
+              <Briefcase className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+              <h3 className="text-sm font-extrabold text-slate-800">No approved professionals yet</h3>
+              <p className="text-xs text-slate-500 mt-1">Be among the first to create a profile. Dias reviews every submission before it appears publicly.</p>
+            </div>
+          )}
 
           {/* Grid of 10 items per page */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
