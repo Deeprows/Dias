@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   X,
+  Building2,
   ShieldCheck,
   CheckCircle2,
   XCircle,
@@ -20,6 +21,8 @@ import {
   Eye,
   MousePointerClick,
 } from 'lucide-react';
+import type { ManualPaymentRequest, SellerVerificationSubmission } from '../lib/marketplace';
+import { diasApiUrl } from '../lib/api';
 import {
   Product,
   SellerPlanConfig,
@@ -35,7 +38,6 @@ interface AdminPanelModalProps {
   onApproveProduct: (productId: string) => void;
   onRejectProduct: (productId: string) => void;
   isAdmin: boolean;
-  onToggleAdmin: () => void;
   sellerPlans: SellerPlanConfig[];
   onUpdateSellerPlans: (plans: SellerPlanConfig[]) => void;
   promotionPackages: PromotionPackage[];
@@ -43,9 +45,13 @@ interface AdminPanelModalProps {
   adCampaigns: AdBannerCampaign[];
   onUpdateAdCampaigns: (campaigns: AdBannerCampaign[]) => void;
   transactions: MonetizationTransaction[];
+  paymentRequests: ManualPaymentRequest[];
+  sellerVerifications: SellerVerificationSubmission[];
+  onReviewSellerVerification: (submission: SellerVerificationSubmission, decision: 'approved' | 'rejected') => void;
+  onReviewPaymentRequest: (request: ManualPaymentRequest, status: 'approved' | 'rejected') => void;
 }
 
-type AdminTab = 'queue' | 'plans' | 'promotions' | 'ads' | 'revenue';
+type AdminTab = 'queue' | 'verification' | 'payments' | 'plans' | 'promotions' | 'ads' | 'revenue';
 
 const inputCls =
   'w-full px-3 py-2.5 bg-white rounded-xl border border-slate-300 text-slate-900 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#FF6600] focus:border-transparent';
@@ -77,7 +83,6 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   onApproveProduct,
   onRejectProduct,
   isAdmin,
-  onToggleAdmin,
   sellerPlans,
   onUpdateSellerPlans,
   promotionPackages,
@@ -85,6 +90,10 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   adCampaigns,
   onUpdateAdCampaigns,
   transactions,
+  paymentRequests,
+  sellerVerifications,
+  onReviewSellerVerification,
+  onReviewPaymentRequest,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('queue');
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
@@ -229,6 +238,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
   const tabs: { id: AdminTab; label: string; icon: React.ReactNode }[] = [
     { id: 'queue', label: `Pending Ads (${pendingProducts.length})`, icon: <Clock className="w-5 h-5" /> },
+    { id: 'verification', label: `Seller Verification (${sellerVerifications.length})`, icon: <ShieldCheck className="w-5 h-5" /> },
+    { id: 'payments', label: `Bank Transfers (${paymentRequests.filter((item) => item.status === 'pending').length})`, icon: <Building2 className="w-5 h-5" /> },
     { id: 'plans', label: `Seller Plans (${sellerPlans.length})`, icon: <Layers className="w-5 h-5" /> },
     { id: 'promotions', label: `Promotions (${promotionPackages.length})`, icon: <Rocket className="w-5 h-5" /> },
     { id: 'ads', label: `Ad Banners (${adCampaigns.length})`, icon: <ImageIcon className="w-5 h-5" /> },
@@ -304,12 +315,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               Admin Privilege: {isAdmin ? 'Active (Full Privileges)' : 'Standard User (Read-Only Mode)'}
             </span>
           </div>
-          <button
-            onClick={onToggleAdmin}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-sm cursor-pointer shrink-0 active:scale-95 transition-transform"
-          >
-            {isAdmin ? 'Switch to Standard User' : 'Enable Admin Privileges'}
-          </button>
+
         </div>
 
         {/* Navigation Tabs */}
@@ -352,7 +358,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               <AlertCircle className="w-12 h-12 text-amber-500 mx-auto" />
               <h4 className="font-bold text-slate-900 text-base">Administrator Access Required</h4>
               <p className="text-slate-500 text-sm max-w-xs mx-auto">
-                Please click "Enable Admin Privileges" above to view and configure marketplace monetization.
+                Sign in with an administrator account to manage marketplace operations.
               </p>
             </div>
           ) : (
@@ -802,6 +808,59 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {/* TAB: SELLER VERIFICATION REVIEW */}
+              {activeTab === 'verification' && (
+                <div className="space-y-4">
+                  <SectionHeader
+                    icon={<ShieldCheck className="w-5 h-5 text-emerald-600" />}
+                    title={`Seller Verification Requests (${sellerVerifications.length})`}
+                    subtitle="Review submitted identity and contact details before granting selling privileges."
+                  />
+                  {sellerVerifications.length === 0 ? (
+                    <div className="py-12 text-center text-sm text-slate-500">No seller verification requests are waiting for review.</div>
+                  ) : sellerVerifications.map((submission) => (
+                    <div key={submission.id} className={`${cardCls} p-4 space-y-3`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h5 className="font-bold text-slate-900">{submission.fullName}</h5>
+                          <p className="text-[11px] text-slate-500">Account UID: <span className="font-mono">{submission.uid}</span></p>
+                        </div>
+                        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-extrabold uppercase text-amber-800">Pending review</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
+                        <p><strong>Phone:</strong> {submission.phone}</p>
+                        <p><strong>Address:</strong> {submission.address}</p>
+                        <p><strong>ID type:</strong> {submission.idType}</p>
+                        <p><strong>ID number:</strong> <span className="font-mono">{submission.idNumber}</span></p>
+                        <p><strong>Submitted:</strong> {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString() : '—'}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-3 text-xs">
+                        {submission.profileImage && <a href={submission.profileImage} target="_blank" rel="noreferrer" className="text-orange-700 underline">Open profile photo</a>}
+                        {submission.documentKey && <a href={diasApiUrl(`/api/private-files?key=${encodeURIComponent(submission.documentKey)}`)} target="_blank" rel="noreferrer" className="text-orange-700 underline">Open private ID document</a>}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button onClick={() => onReviewSellerVerification(submission, 'approved')} className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white">Approve seller</button>
+                        <button onClick={() => onReviewSellerVerification(submission, 'rejected')} className="rounded-lg bg-red-50 px-4 py-2 text-xs font-bold text-red-700">Reject verification</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* TAB: MANUAL BANK TRANSFER REVIEW */}
+              {activeTab === 'payments' && (
+                <div className="space-y-4">
+                  <SectionHeader icon={<Building2 className="w-5 h-5 text-emerald-600" />} title={`Manual Bank Transfers (${paymentRequests.filter((item) => item.status === 'pending').length} pending)`} subtitle="Check the actual bank statement before approving any transfer." />
+                  {paymentRequests.length === 0 ? <div className="py-12 text-center text-sm text-slate-500">No bank-transfer requests have been submitted.</div> : paymentRequests.map((request) => (
+                    <div key={request.id} className={`${cardCls} p-4 space-y-3`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2"><div><h5 className="font-bold text-slate-900">{request.packageName}</h5><p className="text-[11px] text-slate-500">{request.purpose.replace('_', ' ')} · User {request.userId}</p></div><span className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${request.status === 'pending' ? 'bg-amber-100 text-amber-800' : request.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>{request.status}</span></div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600"><p><strong>Amount:</strong> ₦ {request.amount.toLocaleString()}</p><p><strong>Transfer name:</strong> {request.senderName}</p><p><strong>Transfer date:</strong> {request.transferDate}</p><p><strong>Reference:</strong> <span className="font-mono">{request.reference}</span></p><p><strong>Submitted:</strong> {request.createdAt ? new Date(request.createdAt).toLocaleString() : '—'}</p>{request.receiptKey && <p><strong>Receipt:</strong> <a href={diasApiUrl(`/api/private-files?key=${encodeURIComponent(request.receiptKey)}`)} target="_blank" rel="noreferrer" className="text-orange-700 underline">Open private receipt</a></p>}</div>
+                      {request.status === 'pending' && <div className="flex flex-wrap gap-2"><button onClick={() => onReviewPaymentRequest(request, 'approved')} className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white">Confirm payment & activate</button><button onClick={() => onReviewPaymentRequest(request, 'rejected')} className="rounded-lg bg-red-50 px-4 py-2 text-xs font-bold text-red-700">Reject payment</button></div>}
+                    </div>
+                  ))}
                 </div>
               )}
 

@@ -53,10 +53,8 @@ export interface PublicUser {
 export const CURRENT_USER_ID = 'me';
 
 /** Same ownership rule the rest of the app uses for "my" ads. */
-export const isCurrentUserProduct = (p: Product): boolean =>
-  p.seller.id === 'seller-current-user' ||
-  p.seller.storeName === 'Diaspora Trader' ||
-  p.seller.storeName === 'My Verified Store';
+export const isCurrentUserProduct = (p: Product, userId?: string | null): boolean =>
+  !!userId && p.seller.id === userId;
 
 export const userFromSeller = (seller: SellerProfile): PublicUser => ({
   id: seller.id,
@@ -93,11 +91,12 @@ export const userFromAccount = (
   account: AccountProfileData,
   ownProducts: Product[],
   location = 'Lagos, Nigeria',
-  memberSince = 'Nov 2026'
+  memberSince = 'Nov 2026',
+  userId = ''
 ): PublicUser => {
   const mine = ownProducts[0]?.seller;
   return {
-    id: CURRENT_USER_ID,
+    id: userId,
     name: account.name,
     avatar: account.profileImage,
     bio: mine?.description || 'Diaspora Mall member.',
@@ -193,7 +192,7 @@ export const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
   const userAds = useMemo(
     () =>
       products.filter((p) =>
-        isOwnProfile ? isCurrentUserProduct(p) : p.seller.id === user.id
+        p.seller.id === user.id
       ),
     [products, user.id, isOwnProfile]
   );

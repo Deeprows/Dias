@@ -25,11 +25,13 @@ import {
   BellRing,
   Clock,
   Maximize2,
-  X
+  X,
+  ShoppingCart
 } from 'lucide-react';
 import { Product, SellerProfile } from '../types';
 import { ProductCard } from './ProductCard';
 import { Translations, LanguageCode } from '../utils/i18n';
+import { getMarketplaceReviews, submitMarketplaceReview, recordMarketplaceListingView } from '../lib/marketplace';
 
 interface Review {
   id: string;
@@ -37,7 +39,7 @@ interface Review {
   rating: number;
   date: string;
   comment: string;
-  verifiedHub: boolean;
+  verifiedPurchase: boolean;
 }
 
 interface ProductDetailScreenProps {
@@ -48,6 +50,11 @@ interface ProductDetailScreenProps {
   allProducts: Product[];
   onSelectProduct: (product: Product) => void;
   onViewSeller?: (seller: SellerProfile) => void;
+  onStartConversation: (product: Product, firstMessage: string) => Promise<void>;
+  onAddToCart: (productId: string) => Promise<void> | void;
+  isPriceAlertActive: boolean;
+  onTogglePriceAlert: (productId: string) => Promise<void> | void;
+  onReportListing: (listingId: string, reason: string, details: string) => Promise<void>;
   t: Translations;
   currentLanguage: LanguageCode;
 }
@@ -60,13 +67,19 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   allProducts,
   onSelectProduct,
   onViewSeller,
+  onStartConversation,
+  onAddToCart,
+  isPriceAlertActive,
+  onTogglePriceAlert,
+  onReportListing,
   t,
   currentLanguage,
 }) => {
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [showPhone, setShowPhone] = useState(false);
   const [chatMessage, setChatMessage] = useState('');
-  const [chatSent, setChatSent] = useState(false);
+  const [chatSending, setChatSending] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
   const [showShareModal, setShowShareModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -75,55 +88,14 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   const [zoomScale, setZoomScale] = useState<number>(1);
   const [zoomPosition, setZoomPosition] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  // Escrow / Trust Tracker & Inspection Window Countdown State
-  const [escrowStatus, setEscrowStatus] = useState<'none' | 'held_in_escrow' | 'released_to_seller'>('none');
-  const [countdownSeconds, setCountdownSeconds] = useState<number>(48 * 3600); // 48 hours local Hub inspection window
-
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (escrowStatus === 'held_in_escrow' && countdownSeconds > 0) {
-      timer = setInterval(() => {
-        setCountdownSeconds(prev => (prev > 0 ? prev - 1 : 0));
-      }, 1000);
-    }
-    return () => clearInterval(timer);
-  }, [escrowStatus, countdownSeconds]);
-
-  const formatCountdown = (totalSeconds: number) => {
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-    return `${hours.toString().padStart(2, '0')}h ${minutes.toString().padStart(2, '0')}m ${seconds.toString().padStart(2, '0')}s`;
-  };
-
-  // Price Alert State
-  const [isPriceAlertActive, setIsPriceAlertActive] = useState(false);
-  const [alertToast, setAlertToast] = useState<string | null>(null);
-
-  // Seller Reviews State
-  const [reviews, setReviews] = useState<Review[]>([
-    {
-      id: 'rev-1',
-      author: 'Chinedu E.',
-      rating: 5,
-      date: '2 days ago',
-      comment: 'Inspected at Ikeja Hub. Condition was exactly as described. Very trustworthy seller!',
-      verifiedHub: true,
-    },
-    {
-      id: 'rev-2',
-      author: 'Amina K.',
-      rating: 5,
-      date: '1 week ago',
-      comment: 'Smooth escrow transaction. Funds were released after successful delivery.',
-      verifiedHub: true,
-    },
-  ]);
+  // Real reviews are loaded from Cloudflare after a completed order.
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [newRating, setNewRating] = useState(5);
   const [newComment, setNewComment] = useState('');
-  const [newAuthor, setNewAuthor] = useState('');
-
   // Report Seller State
   const [showReportModal, setShowReportModal] = useState(false);
   const [selectedReasonIndex, setSelectedReasonIndex] = useState(0);
@@ -134,9 +106,31 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
     setActivePhotoIndex(0);
   }, [product.id]);
 
-  const images = product.images.length > 0 ? product.images : [
-    'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=900'
-  ];
+  useEffect(() => {
+    recordMarketplaceListingView(product.id).catch(() => undefined);
+  }, [product.id]);
+
+  useEffect(() => {
+    let active = true;
+    setReviewsLoading(true);
+    getMarketplaceReviews(product.id)
+      .then((rows) => {
+        if (!active) return;
+        setReviews(rows.map((row: any) => ({
+          id: row.id,
+          author: row.reviewer_name || 'Dias buyer',
+          rating: Number(row.rating || 0),
+          date: row.created_at || '',
+          comment: row.comment || '',
+          verifiedPurchase: true,
+        })));
+      })
+      .catch(() => { if (active) setReviews([]); })
+      .finally(() => { if (active) setReviewsLoading(false); });
+    return () => { active = false; };
+  }, [product.id]);
+
+  const images = product.images || [];
 
   const safeActiveIndex = activePhotoIndex < images.length ? activePhotoIndex : 0;
   const sidePhotos = images
@@ -147,14 +141,18 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
     .filter(p => p.id !== product.id && (p.categoryId === product.categoryId || p.seller.storeName === product.seller.storeName))
     .slice(0, 4);
 
-  const handleStartChat = (e: React.FormEvent) => {
+  const handleStartChat = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (chatMessage.trim()) {
-      setChatSent(true);
-      setTimeout(() => {
-        setChatSent(false);
-        setChatMessage('');
-      }, 3000);
+    if (!chatMessage.trim() || chatSending) return;
+    setChatSending(true);
+    setChatError(null);
+    try {
+      await onStartConversation(product, chatMessage.trim());
+      setChatMessage('');
+    } catch (error) {
+      setChatError(error instanceof Error ? error.message : 'The message could not be sent.');
+    } finally {
+      setChatSending(false);
     }
   };
 
@@ -204,44 +202,38 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
     }, 1800);
   };
 
-  const handleReportSubmit = (e: React.FormEvent) => {
+  const handleReportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setReportSubmitted(true);
-    setTimeout(() => {
-      setReportSubmitted(false);
-      setShowReportModal(false);
-      setReportDetails('');
-    }, 2500);
+    const reason = ['Suspicious or fraudulent listing', 'Prohibited or illegal item', 'Misleading description or photos', 'Seller behaviour or safety concern'][selectedReasonIndex] || 'Other';
+    try {
+      await onReportListing(product.id, reason, reportDetails);
+      setReportSubmitted(true);
+      window.setTimeout(() => {
+        setReportSubmitted(false);
+        setShowReportModal(false);
+        setReportDetails('');
+      }, 1500);
+    } catch (error) {
+      setReportError(error instanceof Error ? error.message : 'Your report could not be submitted.');
+    }
   };
 
-  const handleAddReview = (e: React.FormEvent) => {
+  const handleAddReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newComment.trim()) return;
-
-    const review: Review = {
-      id: 'rev-' + Date.now(),
-      author: newAuthor.trim() || 'Verified Buyer',
-      rating: newRating,
-      date: 'Just now',
-      comment: newComment.trim(),
-      verifiedHub: true,
-    };
-
-    setReviews(prev => [review, ...prev]);
-    setShowReviewModal(false);
-    setNewComment('');
-    setNewAuthor('');
-  };
-
-  const togglePriceAlert = () => {
-    const nextState = !isPriceAlertActive;
-    setIsPriceAlertActive(nextState);
-    if (nextState) {
-      setAlertToast(`🔔 Price Alert Enabled for ID [${product.id}]! Push notification will fire if price drops below ${product.priceFormatted || product.price}.`);
-    } else {
-      setAlertToast('🔕 Price Alert disabled.');
+    setReviewError(null);
+    try {
+      await submitMarketplaceReview(product.id, newRating, newComment.trim());
+      const rows = await getMarketplaceReviews(product.id);
+      setReviews(rows.map((row: any) => ({
+        id: row.id, author: row.reviewer_name || 'Dias buyer', rating: Number(row.rating || 0),
+        date: row.created_at || '', comment: row.comment || '', verifiedPurchase: true,
+      })));
+      setShowReviewModal(false);
+      setNewComment('');
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : 'Only buyers with a completed order can review this listing.');
     }
-    setTimeout(() => setAlertToast(null), 3500);
   };
 
   // Dynamically generate pre-filled WhatsApp message with product title, price, and deep link
@@ -252,9 +244,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
     } else if (cleanPhone.length === 10 && (cleanPhone.startsWith('8') || cleanPhone.startsWith('7') || cleanPhone.startsWith('9'))) {
       cleanPhone = '234' + cleanPhone;
     }
-    if (!cleanPhone) {
-      cleanPhone = '2348034567890';
-    }
+    if (!cleanPhone) return null;
 
     const productUrl = `${window.location.origin}/?product=${encodeURIComponent(product.id)}`;
     const formattedPrice = product.priceFormatted || `₦${product.price.toLocaleString()}`;
@@ -267,14 +257,6 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
 
   return (
     <div className="bg-[#FAF8F5] min-h-screen pb-24">
-      {/* Toast Alert */}
-      {alertToast && (
-        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-2xl flex items-center gap-2 border border-orange-500 animate-in fade-in slide-in-from-top-3">
-          <BellRing className="w-4 h-4 text-[#FF6600]" />
-          <span>{alertToast}</span>
-        </div>
-      )}
-
       {/* Top App Bar */}
       <div className="bg-white px-3 py-2.5 flex items-center justify-between border-b border-slate-200 sticky top-0 z-40 shadow-2xs">
         <button
@@ -319,25 +301,18 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
       </div>
 
       <div className="max-w-lg mx-auto">
-        {/* ESCROW / TRUST STATUS BANNER */}
-        <div className="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between text-xs border-b border-slate-800">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-full bg-[#FF6600]/20 text-[#FF6600] flex items-center justify-center shrink-0 border border-[#FF6600]/30">
-              <ShieldCheck className="w-3.5 h-3.5" />
-            </div>
-            <div>
-              <p className="font-bold">Diaspora Hub Escrow Protection</p>
-              <p className="text-[10px] text-slate-400">Funds remain locked until physical Hub inspection confirmed.</p>
-            </div>
-          </div>
-          <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
-            100% Secured
-          </span>
+        <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2.5 text-xs">
+          <span className="font-semibold text-slate-600">Dias Marketplace listing</span>
+          {product.seller.isSellerVerified
+            ? <span className="flex items-center gap-1 font-bold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" /> Seller verified</span>
+            : <span className="text-slate-500">Seller verification not confirmed</span>}
         </div>
 
         {/* Immersive Masonry Grid Layout for Product Photos */}
         <div className="relative w-full bg-slate-950 select-none">
-          {images.length === 1 ? (
+          {images.length === 0 ? (
+            <div className="flex h-64 w-full items-center justify-center bg-slate-100 text-sm font-semibold text-slate-500">No listing photos available</div>
+          ) : images.length === 1 ? (
             <div 
               className="relative w-full aspect-4/3 bg-black overflow-hidden cursor-zoom-in group"
               onClick={() => {
@@ -544,7 +519,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
 
             {/* SET PRICE ALERT BUTTON */}
             <button
-              onClick={togglePriceAlert}
+              onClick={() => void onTogglePriceAlert(product.id)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer shadow-xs ${
                 isPriceAlertActive
                   ? 'bg-amber-500 text-slate-950 ring-2 ring-amber-400'
@@ -557,80 +532,26 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
             </button>
           </div>
 
-          {/* ESCROW STATUS & BUY BUTTON */}
-          <div className="mb-4 p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
+          {/* Real order request — no fake escrow or payment state */}
+          <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-700">Escrow Status:</span>
-              {escrowStatus === 'none' && (
-                <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                  <Lock className="w-3 h-3" /> Ready for Secure Escrow Checkout
-                </span>
-              )}
-              {escrowStatus === 'held_in_escrow' && (
-                <span className="text-xs font-bold text-orange-800 bg-orange-100 px-2.5 py-0.5 rounded-full flex items-center gap-1 animate-pulse">
-                  <Lock className="w-3 h-3" /> Payment Held in Escrow 🛡️
-                </span>
-              )}
-              {escrowStatus === 'released_to_seller' && (
-                <span className="text-xs font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                  <Unlock className="w-3 h-3 text-emerald-600" /> Released to Seller ✓
-                </span>
-              )}
+              <span className="text-xs font-bold text-slate-700">Purchase request</span>
+              <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">Not yet placed</span>
             </div>
-
-            {escrowStatus === 'none' && (
-              <button
-                onClick={() => setEscrowStatus('held_in_escrow')}
-                className="w-full py-2.5 bg-[#FF6600] hover:bg-[#E05A00] text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-md"
-              >
-                <Lock className="w-4 h-4" />
-                <span>Buy with Escrow Protection ({product.priceFormatted || product.price})</span>
-              </button>
-            )}
-
-            {escrowStatus === 'held_in_escrow' && (
-              <div className="space-y-2.5 bg-orange-50/80 p-3 rounded-xl border border-orange-200">
-                <div className="flex items-center justify-between text-xs font-bold text-orange-900">
-                  <div className="flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-[#FF6600] animate-pulse" />
-                    <span>Hub Inspection Window:</span>
-                  </div>
-                  <span className="bg-orange-600 text-white px-2 py-0.5 rounded-md tabular-nums font-mono text-xs shadow-2xs">
-                    {formatCountdown(countdownSeconds)}
-                  </span>
-                </div>
-
-                {/* Progress bar */}
-                <div className="w-full bg-orange-200/80 h-2 rounded-full overflow-hidden">
-                  <div 
-                    className="bg-[#FF6600] h-full transition-all duration-1000 rounded-full"
-                    style={{ width: `${(countdownSeconds / (48 * 3600)) * 100}%` }}
-                  />
-                </div>
-
-                <p className="text-[11px] text-slate-600 leading-tight">
-                  Your payment is securely held in Diaspora Mall Hub Escrow. Inspect the item at your local Hub before the window expires or release funds.
-                </p>
-                <button
-                  onClick={() => setEscrowStatus('released_to_seller')}
-                  className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-md"
-                >
-                  <Building2 className="w-4 h-4" />
-                  <span>Confirm Hub Inspection & Release Funds</span>
-                </button>
-              </div>
-            )}
-
-            {escrowStatus === 'released_to_seller' && (
-              <div className="p-2.5 bg-emerald-50 rounded-lg border border-emerald-200 text-emerald-900 text-[11px] font-medium flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Inspection confirmed at Hub. Funds have been successfully released to seller account!</span>
-              </div>
-            )}
+            <button
+              onClick={() => void onAddToCart(product.id)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF6600] py-2.5 text-xs font-bold text-white shadow-md transition-colors hover:bg-[#E05A00]"
+            >
+              <ShoppingCart className="h-4 w-4" />
+              <span>Add to basket ({product.priceFormatted || product.price})</span>
+            </button>
+            <p className="text-[11px] leading-relaxed text-slate-600">
+              This creates an order request only. No payment is collected here. The seller must confirm availability and agree delivery or inspection details with you.
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 mb-3">
-            <a
+            {whatsAppUrl ? <a
               href={whatsAppUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -638,7 +559,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
             >
               <MessageCircle className="w-4 h-4 fill-white text-white" />
               <span>Chat on WhatsApp</span>
-            </a>
+            </a> : <span className="py-2.5 px-3 bg-slate-200 text-slate-500 rounded-lg font-bold text-xs flex items-center justify-center">Seller contact unavailable</span>}
 
             <button
               onClick={() => setShowPhone(!showPhone)}
@@ -687,17 +608,13 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
 
             <button
               type="submit"
+              disabled={chatSending}
               className="w-full py-2.5 bg-[#FDBA74] hover:bg-[#FB923C] active:scale-98 text-slate-900 font-bold text-xs rounded-lg transition-colors cursor-pointer"
             >
-              {t.startChat}
+              {chatSending ? 'Sending…' : t.startChat}
             </button>
 
-            {chatSent && (
-              <p className="text-xs font-semibold text-orange-700 flex items-center gap-1 justify-center">
-                <CheckCircle2 className="w-4 h-4" />
-                Message sent to seller!
-              </p>
-            )}
+            {chatError && <p className="text-xs font-semibold text-red-600">{chatError}</p>}
           </form>
         </div>
 
@@ -784,15 +701,17 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
           </div>
 
           <div className="space-y-2.5">
+            {reviewsLoading && <p className="text-xs text-slate-500">Loading verified purchase reviews…</p>}
+            {!reviewsLoading && reviews.length === 0 && <p className="text-xs text-slate-500">No verified purchase reviews yet.</p>}
             {reviews.map((rev) => (
               <div key={rev.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1 text-xs">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5 font-bold text-slate-900">
                     <UserCheck className="w-3.5 h-3.5 text-[#FF6600]" />
                     <span>{rev.author}</span>
-                    {rev.verifiedHub && (
+                    {rev.verifiedPurchase && (
                       <span className="text-[9px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.2 rounded-xs">
-                        Verified Hub Buyer
+                        Verified purchase
                       </span>
                     )}
                   </div>
@@ -856,6 +775,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
       <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-2.5 flex items-center justify-center shadow-lg">
         <div className="w-full max-w-[430px] flex items-center gap-2.5">
           <button
+            disabled={!product.seller.phoneContact}
             onClick={() => setShowPhone(!showPhone)}
             className="flex-1 py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-slate-200"
           >
@@ -863,7 +783,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
             <span className="truncate">{showPhone ? product.seller.phoneContact : 'Call Seller'}</span>
           </button>
 
-          <a
+          {whatsAppUrl ? <a
             href={whatsAppUrl}
             target="_blank"
             rel="noopener noreferrer"
@@ -871,7 +791,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
           >
             <MessageCircle className="w-4 h-4 fill-white text-white" />
             <span>Chat on WhatsApp</span>
-          </a>
+          </a> : <span className="flex-[1.6] py-2.5 px-3 bg-slate-200 text-slate-500 rounded-xl font-bold text-xs flex items-center justify-center">Contact unavailable</span>}
         </div>
       </div>
 
@@ -896,17 +816,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
             </div>
 
             <form onSubmit={handleAddReview} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Your Name *</label>
-                <input
-                  type="text"
-                  value={newAuthor}
-                  onChange={(e) => setNewAuthor(e.target.value)}
-                  placeholder="e.g. Adebayo O."
-                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900"
-                  required
-                />
-              </div>
+              {reviewError && <p role="alert" className="rounded-lg bg-red-50 p-2.5 text-xs text-red-700">{reviewError}</p>}
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Rating Stars *</label>
@@ -1032,6 +942,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
               </div>
             ) : (
               <form onSubmit={handleReportSubmit} className="space-y-3 text-xs">
+            {reportError && <p role="alert" className="rounded-lg bg-red-50 p-2.5 text-xs text-red-700">{reportError}</p>}
                 <p className="text-slate-600 font-medium">
                   Select reason for reporting <strong>{product.seller.storeName}</strong>:
                 </p>

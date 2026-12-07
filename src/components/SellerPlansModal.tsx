@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { getPublicPaymentDetails, submitManualPaymentRequest, type PublicPaymentDetails } from '../lib/marketplace';
 import { 
   X, 
   CheckCircle2, 
@@ -18,6 +19,7 @@ interface SellerPlansModalProps {
   onClose: () => void;
   plans: SellerPlanConfig[];
   currentSubscription: SellerSubscription;
+  userId: string | null;
   onSelectPlan: (plan: SellerPlanConfig, interval: 'monthly' | 'annual') => void;
 }
 
@@ -26,27 +28,54 @@ export const SellerPlansModal: React.FC<SellerPlansModalProps> = ({
   onClose,
   plans,
   currentSubscription,
+  userId,
   onSelectPlan,
 }) => {
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'annual'>('monthly');
   const [selectedPlanId, setSelectedPlanId] = useState<string>(currentSubscription.planId || 'plan-starter');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [senderName, setSenderName] = useState('');
+  const [transferDate, setTransferDate] = useState('');
+  const [transferReference, setTransferReference] = useState('');
+  const [paymentDetails, setPaymentDetails] = useState<PublicPaymentDetails | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    getPublicPaymentDetails().then(setPaymentDetails).catch(() => setPaymentDetails(null));
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const handleUpgrade = (plan: SellerPlanConfig) => {
-    setIsProcessing(true);
+  const selectedPlan = plans.find((plan) => plan.id === selectedPlanId) || null;
 
-    setTimeout(() => {
+  const handleUpgrade = async (plan: SellerPlanConfig) => {
+    const price = billingInterval === 'monthly' ? plan.priceMonthly : plan.priceAnnual;
+    if (price === 0) {
       onSelectPlan(plan, billingInterval);
-      setSuccessMessage(`Successfully updated your subscription to ${plan.name}!`);
+      setSuccessMessage('Your Free plan selection has been updated.');
+      return;
+    }
+    setSelectedPlanId(plan.id);
+    setSuccessMessage(null);
+  };
+
+  const submitTransferForPlan = async () => {
+    if (!userId) { window.alert('Please sign in before submitting a subscription payment.'); return; }
+    if (!selectedPlan) return;
+    if (!paymentDetails?.accountNumber || !paymentDetails.accountName || !paymentDetails.bankName) { window.alert('Dias bank-transfer details have not been configured yet. Please contact support.'); return; }
+    if (!senderName.trim() || !transferDate || !transferReference.trim()) { window.alert('Enter the sender name, transfer date and bank transfer reference.'); return; }
+    const price = billingInterval === 'monthly' ? selectedPlan.priceMonthly : selectedPlan.priceAnnual;
+    setIsProcessing(true);
+    try {
+      await submitManualPaymentRequest({ userId, purpose: 'seller_subscription', amount: price, currency: 'NGN', reference: transferReference.trim(), packageId: selectedPlan.id, packageName: selectedPlan.name + ' (' + billingInterval + ')', senderName: senderName.trim(), transferDate });
+      setSuccessMessage('Transfer details submitted. Your plan will activate only after Dias admin confirms the payment.');
+      setSenderName(''); setTransferDate(''); setTransferReference('');
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Your payment request could not be submitted.');
+    } finally {
       setIsProcessing(false);
-      setTimeout(() => {
-        setSuccessMessage(null);
-        onClose();
-      }, 1800);
-    }, 1000);
+    }
   };
 
   return (
@@ -204,6 +233,17 @@ export const SellerPlansModal: React.FC<SellerPlansModalProps> = ({
               );
             })}
           </div>
+
+          {selectedPlan && (billingInterval === 'monthly' ? selectedPlan.priceMonthly : selectedPlan.priceAnnual) > 0 && (
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="flex items-center justify-between gap-2"><h4 className="font-bold text-slate-900">Manual bank transfer</h4><span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-extrabold text-amber-800">Admin confirmation required</span></div>
+              <p className="text-xs text-slate-600">Pay for {selectedPlan.name}. Your subscription will remain unchanged until Dias verifies the transfer.</p>
+              <div className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-xs text-slate-700">{paymentDetails ? <><p><strong>Bank:</strong> {paymentDetails.bankName}</p><p><strong>Account name:</strong> {paymentDetails.accountName}</p><p><strong>Account number:</strong> {paymentDetails.accountNumber}</p>{paymentDetails.instructions && <p>{paymentDetails.instructions}</p>}</> : <p className="text-amber-800">Dias bank account details have not been configured in Firebase yet.</p>}</div>
+              <div><label className="mb-1 block text-xs font-bold text-slate-700">Account name used for transfer</label><input value={senderName} onChange={(e) => setSenderName(e.target.value)} placeholder="Name shown on transfer" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900" /></div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2"><div><label className="mb-1 block text-xs font-bold text-slate-700">Transfer date</label><input type="date" value={transferDate} onChange={(e) => setTransferDate(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900" /></div><div><label className="mb-1 block text-xs font-bold text-slate-700">Transfer reference</label><input value={transferReference} onChange={(e) => setTransferReference(e.target.value)} placeholder="Bank transaction reference" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900" /></div></div>
+              <div className="flex flex-wrap items-center justify-between gap-3"><span className="text-xs font-bold text-slate-800">Paystack <span className="rounded-full bg-slate-200 px-2 py-1 text-[10px] text-slate-600">Coming Soon</span></span><button onClick={submitTransferForPlan} disabled={isProcessing || !paymentDetails?.accountNumber} className="rounded-xl bg-[#FF6600] px-4 py-2.5 text-xs font-bold text-white disabled:bg-slate-300">{isProcessing ? 'Submitting...' : 'Submit transfer for review'}</button></div>
+            </div>
+          )}
 
           {/* Retention & Expiry Policy Note per Prompt 4 */}
           <div className="p-3 bg-slate-100 rounded-xl border border-slate-200 text-[11px] text-slate-600 space-y-1">

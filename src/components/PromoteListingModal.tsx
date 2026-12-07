@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { getPublicPaymentDetails, submitManualPaymentRequest, type PublicPaymentDetails } from '../lib/marketplace';
 import { 
   X, 
   Rocket, 
@@ -22,11 +23,12 @@ interface PromoteListingModalProps {
   product: Product | null;
   packages: PromotionPackage[];
   subscription: SellerSubscription;
+  userId: string | null;
   onActivatePromotion: (
     product: Product, 
     pkg: PromotionPackage, 
-    paymentMethod: 'subscription_credit' | 'card' | 'bank_transfer'
-  ) => void;
+    paymentMethod: 'subscription_credit' | 'bank_transfer'
+  ) => void | Promise<void>;
 }
 
 export const PromoteListingModal: React.FC<PromoteListingModalProps> = ({
@@ -35,50 +37,65 @@ export const PromoteListingModal: React.FC<PromoteListingModalProps> = ({
   product,
   packages,
   subscription,
+  userId,
   onActivatePromotion,
 }) => {
   const [selectedPkgId, setSelectedPkgId] = useState<string>(packages[1]?.id || packages[0]?.id || 'promo-top-7d');
-  const [paymentMethod, setPaymentMethod] = useState<'subscription_credit' | 'card' | 'bank_transfer'>(
-    subscription.boostsRemaining > 0 ? 'subscription_credit' : 'card'
-  );
+  const [paymentMethod, setPaymentMethod] = useState<'subscription_credit' | 'bank_transfer'>(subscription.boostsRemaining > 0 ? 'subscription_credit' : 'bank_transfer');
+  const [senderName, setSenderName] = useState('');
+  const [transferDate, setTransferDate] = useState('');
+  const [transferReference, setTransferReference] = useState('');
+  const [receiptUrl, setReceiptUrl] = useState('');
+  const [paymentDetails, setPaymentDetails] = useState<PublicPaymentDetails | null>(null);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [successReceipt, setSuccessReceipt] = useState<{
     invoiceNumber: string;
     pkgTitle: string;
     expiresAt: string;
     amountPaid: number;
+    pending: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    getPublicPaymentDetails().then(setPaymentDetails).catch((error) => {
+      console.error('Unable to load Dias bank details:', error);
+      setPaymentDetails(null);
+    });
+  }, [isOpen]);
 
   if (!isOpen || !product) return null;
 
   const selectedPkg = packages.find(p => p.id === selectedPkgId) || packages[0];
   const canUseCredit = subscription.boostsRemaining > 0;
 
-  const handleCheckout = () => {
+  const handleCheckout = async () => {
+    if (paymentMethod === 'subscription_credit') {
+      setIsProcessing(true);
+      try {
+        await onActivatePromotion(product, selectedPkg, 'subscription_credit');
+        setSuccessReceipt({ invoiceNumber: 'CREDIT-' + Date.now().toString().slice(-8), pkgTitle: selectedPkg.title, expiresAt: new Date(Date.now() + selectedPkg.durationDays * 86400000).toLocaleDateString(), amountPaid: 0, pending: false });
+      } catch (error) {
+        window.alert(error instanceof Error ? error.message : 'The boost credit could not be used.');
+      } finally {
+        setIsProcessing(false);
+      }
+      return;
+    }
+    if (!userId) { window.alert('Please sign in before submitting a bank-transfer payment.'); return; }
+    if (!paymentDetails?.accountNumber || !paymentDetails.accountName || !paymentDetails.bankName) { window.alert('Dias bank-transfer details have not been configured yet. Please contact support.'); return; }
+    if (!senderName.trim() || !transferDate || !transferReference.trim()) { window.alert('Enter the sender name, transfer date and bank transfer reference.'); return; }
     setIsProcessing(true);
-    
-    // Simulate server-side verification and idempotent invoice creation
-    setTimeout(() => {
-      const invoiceNumber = `INV-${Date.now().toString().slice(-6)}`;
-      const expiryDate = new Date(Date.now() + selectedPkg.durationDays * 86400000).toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric'
-      });
-
-      onActivatePromotion(product, selectedPkg, paymentMethod);
-
-      setSuccessReceipt({
-        invoiceNumber,
-        pkgTitle: selectedPkg.title,
-        expiresAt: expiryDate,
-        amountPaid: paymentMethod === 'subscription_credit' ? 0 : selectedPkg.price,
-      });
-
+    try {
+      const invoiceNumber = 'DIAS-' + Date.now().toString().slice(-8);
+      await submitManualPaymentRequest({ userId, purpose: 'listing_promotion', amount: selectedPkg.price, currency: 'NGN', reference: transferReference.trim(), packageId: selectedPkg.id, packageName: selectedPkg.title, listingId: product.id, senderName: senderName.trim(), transferDate, receiptUrl: receiptUrl.trim() || undefined });
+      setSuccessReceipt({ invoiceNumber, pkgTitle: selectedPkg.title, expiresAt: 'after administrator confirmation', amountPaid: selectedPkg.price, pending: true });
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Your payment confirmation request could not be submitted.');
+    } finally {
       setIsProcessing(false);
-    }, 1200);
+    }
   };
-
   const handleDone = () => {
     setSuccessReceipt(null);
     onClose();
@@ -118,9 +135,9 @@ export const PromoteListingModal: React.FC<PromoteListingModalProps> = ({
                 <CheckCircle2 className="w-10 h-10" />
               </div>
               <div>
-                <h4 className="text-base font-extrabold text-slate-900">Promotion Activated!</h4>
+                <h4 className="text-base font-extrabold text-slate-900">{successReceipt.pending ? "Payment Submitted — Awaiting Review" : "Promotion Activated!"}</h4>
                 <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                  Your ad has been upgraded to <strong className="text-slate-800">{successReceipt.pkgTitle}</strong> and will be prioritized across search & feeds until {successReceipt.expiresAt}.
+                  {successReceipt.pending ? <>Your transfer details for <strong className="text-slate-800">{successReceipt.pkgTitle}</strong> have been sent to Dias. The promotion will only activate after an administrator verifies the payment.</> : <>Your ad has been upgraded to <strong className="text-slate-800">{successReceipt.pkgTitle}</strong> and will be prioritized across search & feeds until {successReceipt.expiresAt}.</>}
                 </p>
               </div>
 
@@ -262,38 +279,11 @@ export const PromoteListingModal: React.FC<PromoteListingModalProps> = ({
                         <p className="text-[10px] text-slate-500">
                           {canUseCredit 
                             ? `You have ${subscription.boostsRemaining} free boosts remaining in your ${subscription.name}` 
-                            : '0 boost credits left in current plan. Upgrade plan or pay via card.'}
+                            : '0 boost credits left in current plan. Use manual bank transfer.'}
                         </p>
                       </div>
                     </div>
                     <span className="text-xs font-bold text-emerald-700">FREE</span>
-                  </label>
-
-                  {/* Card Gateway */}
-                  <label
-                    className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
-                      paymentMethod === 'card'
-                        ? 'border-[#FF6600] bg-orange-50/60 ring-1 ring-[#FF6600]'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="payment"
-                        checked={paymentMethod === 'card'}
-                        onChange={() => setPaymentMethod('card')}
-                        className="text-[#FF6600] focus:ring-[#FF6600]"
-                      />
-                      <div>
-                        <p className="font-bold text-slate-900 flex items-center gap-1.5">
-                          <CreditCard className="w-3.5 h-3.5 text-blue-600" />
-                          <span>Debit / Credit Card (Instant Verification)</span>
-                        </p>
-                        <p className="text-[10px] text-slate-500">Visa, Mastercard, Verve · 256-bit encrypted checkout</p>
-                      </div>
-                    </div>
-                    <span className="text-xs font-bold text-slate-800">₦ {selectedPkg.price.toLocaleString()}</span>
                   </label>
 
                   {/* Bank Transfer / USSD */}
@@ -315,14 +305,27 @@ export const PromoteListingModal: React.FC<PromoteListingModalProps> = ({
                       <div>
                         <p className="font-bold text-slate-900 flex items-center gap-1.5">
                           <Building2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Bank Transfer / Virtual Account</span>
+                          <span>Manual Bank Transfer</span>
                         </p>
-                        <p className="text-[10px] text-slate-500">Instant dedicated dynamic account confirmation</p>
+                        <p className="text-[10px] text-slate-500">Your payment is checked by a Dias administrator before activation.</p>
                       </div>
                     </div>
                     <span className="text-xs font-bold text-slate-800">₦ {selectedPkg.price.toLocaleString()}</span>
                   </label>
                 </div>
+                {paymentMethod === 'bank_transfer' && (
+                  <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div className="rounded-lg border border-orange-200 bg-orange-50 p-3">
+                      <p className="text-[11px] font-extrabold text-slate-900">Dias bank account</p>
+                      {paymentDetails ? <div className="mt-1 space-y-1 text-xs text-slate-700"><p><strong>Bank:</strong> {paymentDetails.bankName}</p><p><strong>Account name:</strong> {paymentDetails.accountName}</p><p><strong>Account number:</strong> <span className="font-mono font-bold">{paymentDetails.accountNumber}</span></p>{paymentDetails.instructions && <p className="pt-1 text-[10px]">{paymentDetails.instructions}</p>}</div> : <p className="mt-1 text-[10px] text-amber-800">Bank details are not configured yet. Dias admin must add the business account in Firebase before payments can be submitted.</p>}
+                    </div>
+                    <div><label className="mb-1 block text-[11px] font-bold text-slate-700">Account name used for transfer</label><input value={senderName} onChange={(e) => setSenderName(e.target.value)} placeholder="Name shown on the bank transfer" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900" /></div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2"><div><label className="mb-1 block text-[11px] font-bold text-slate-700">Transfer date</label><input type="date" value={transferDate} onChange={(e) => setTransferDate(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900" /></div><div><label className="mb-1 block text-[11px] font-bold text-slate-700">Bank transfer reference</label><input value={transferReference} onChange={(e) => setTransferReference(e.target.value)} placeholder="Transaction reference" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900" /></div></div>
+                    <div><label className="mb-1 block text-[11px] font-bold text-slate-700">Receipt image URL (optional)</label><input value={receiptUrl} onChange={(e) => setReceiptUrl(e.target.value)} placeholder="Paste a receipt link if available" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900" /></div>
+                    <p className="text-[10px] text-slate-500">Submitting these details does not activate the promotion. Dias will verify the transfer first.</p>
+                  </div>
+                )}
+                <p className="text-[10px] text-slate-500">Paystack payments: <strong className="text-slate-700">Coming Soon</strong></p>
               </div>
 
               {/* Transparent Disclaimer per Marketplace Fairness */}
@@ -336,13 +339,13 @@ export const PromoteListingModal: React.FC<PromoteListingModalProps> = ({
               {/* Submit CTA */}
               <button
                 onClick={handleCheckout}
-                disabled={isProcessing}
+                disabled={isProcessing || (paymentMethod === 'bank_transfer' && !paymentDetails?.accountNumber)}
                 className="w-full py-3 bg-[#FF6600] hover:bg-[#E05A00] disabled:bg-slate-300 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md active:scale-[0.99]"
               >
                 {isProcessing ? (
                   <>
                     <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span>Verifying & Activating Promotion...</span>
+                    <span>Submitting payment details...</span>
                   </>
                 ) : (
                   <>
@@ -350,7 +353,7 @@ export const PromoteListingModal: React.FC<PromoteListingModalProps> = ({
                     <span>
                       {paymentMethod === 'subscription_credit'
                         ? 'Activate Promotion (Use 1 Boost Credit)'
-                        : `Pay ₦ ${selectedPkg.price.toLocaleString()} & Activate Promotion`}
+                        : `Submit ₦ ${selectedPkg.price.toLocaleString()} Transfer for Review`}
                     </span>
                   </>
                 )}

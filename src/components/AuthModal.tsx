@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { loginWithEmail, loginWithGoogle, registerWithEmail, sendPasswordReset, resendDiasVerification } from '../lib/auth';
 import {
   X, ShieldCheck, Mail, Lock, UserRound, ArrowRight, CheckCircle2,
   Eye, EyeOff, ShoppingBag, Sparkles, Globe2,
@@ -23,28 +24,66 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [fullName, setFullName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [successMsg, setSuccessMsg] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
+  const [resendMessage, setResendMessage] = useState('');
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSuccessMsg(true);
-    setTimeout(() => {
-      setSuccessMsg(false);
-      onLoginSuccess(fullName || email.split('@')[0] || 'Diaspora Member', email || 'user@gmail.com');
-      onClose();
-    }, 1200);
+    try {
+      const result = isRegister
+        ? await registerWithEmail(fullName, email, password)
+        : await loginWithEmail(email, password);
+      setSuccessMessage(isRegister ? 'Your Dias account has been created. Check your inbox to verify your email before posting listings.' : 'You are signed in to Dias.');
+      setSuccessMsg(true);
+      onLoginSuccess(result.profile.displayName || result.user.email?.split('@')[0] || 'Dias Member', result.user.email || email);
+      if (!isRegister) {
+        window.setTimeout(() => {
+          setSuccessMsg(false);
+          onClose();
+        }, 700);
+      }
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Unable to authenticate. Please try again.');
+    }
   };
 
-  const handleGmailLogin = () => {
-    const gmailEmail = 'user.gmail@gmail.com';
-    onClose();
-    onStartCompleteRegistration(gmailEmail);
+  const handleResendVerification = async () => {
+    try {
+      const result = await resendDiasVerification();
+      setResendMessage(result.message);
+    } catch (error) {
+      setResendMessage(error instanceof Error ? error.message : 'Verification email could not be sent.');
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    const resetEmail = email.trim() || window.prompt('Enter the email address for your account:')?.trim() || '';
+    if (!resetEmail) return;
+    try {
+      await sendPasswordReset(resetEmail);
+      window.alert('Password reset email sent. Check your inbox and spam folder.');
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Could not send a password reset email.');
+    }
+  };
+
+  const handleGmailLogin = async () => {
+    try {
+      const result = await loginWithGoogle();
+      onLoginSuccess(result.profile.displayName || result.user.email?.split('@')[0] || 'Dias Member', result.user.email || '');
+      onClose();
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Google sign-in failed. Please try again.');
+    }
   };
 
   const switchMode = () => {
     setIsRegister((current) => !current);
     setSuccessMsg(false);
+    setSuccessMessage('');
+    setResendMessage('');
   };
 
   return (
@@ -99,8 +138,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 {isRegister ? 'Welcome to Diaspora Mall' : 'Welcome back'}
               </h4>
               <p className="max-w-xs text-sm leading-6 text-slate-500">
-                Your account details have been received. You can continue to Diaspora Mall.
+                {successMessage || 'Your account details have been received.'}
               </p>
+              {isRegister && (
+                <div className="space-y-2">
+                  <button type="button" onClick={handleResendVerification} className="text-sm font-bold text-[#E85A00] hover:underline">
+                    Resend verification email
+                  </button>
+                  {resendMessage && <p role="status" className="text-xs text-slate-500">{resendMessage}</p>}
+                  <button type="button" onClick={onClose} className="block w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white">
+                    Continue to Dias
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="space-y-5">
@@ -205,7 +255,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       autoComplete={isRegister ? 'new-password' : 'current-password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder={isRegister ? 'Create a password' : 'Enter your password'}
+                      minLength={isRegister ? 10 : 1}
+                      placeholder={isRegister ? 'At least 10 characters' : 'Enter your password'}
                       className="h-[54px] w-full rounded-2xl border border-slate-200 bg-slate-50/80 pl-11 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#FF790A] focus:bg-white focus:ring-4 focus:ring-orange-100/80"
                       required
                     />
@@ -228,6 +279,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </form>
+
+              {!isRegister && (
+                <div className="text-right">
+                  <button type="button" onClick={handlePasswordReset} className="text-xs font-bold text-[#E85A00] hover:underline">
+                    Forgot password?
+                  </button>
+                </div>
+              )}
 
               <div className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50/70 px-3 py-3 text-center text-[11px] font-semibold text-slate-600">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />

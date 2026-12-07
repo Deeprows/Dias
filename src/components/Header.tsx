@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Search, ChevronDown, Mic, History, X, Bell, User } from 'lucide-react';
+import { Search, ChevronDown, Mic, History, X, Bell, User, ShoppingBag } from 'lucide-react';
 import { CountryHub } from '../types';
 import { LanguageCode } from '../utils/i18n';
 
@@ -20,6 +20,8 @@ interface HeaderProps {
   unreadNotificationsCount: number;
   onOpenNotifications: () => void;
   onOpenAuth: () => void;
+  cartItemCount: number;
+  onOpenCart: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -38,17 +40,13 @@ export const Header: React.FC<HeaderProps> = ({
   unreadNotificationsCount,
   onOpenNotifications,
   onOpenAuth,
+  cartItemCount,
+  onOpenCart,
 }) => {
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
-  const [recentSearches, setRecentSearches] = useState<string[]>([
-    'Mercedes G-Class',
-    'Toyota Land Cruiser',
-    'Kente Fabric',
-    'Velvet Sofa',
-    'MacBook Pro',
-  ]);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
 
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
@@ -92,7 +90,6 @@ export const Header: React.FC<HeaderProps> = ({
 
         recognition.onerror = () => {
           setIsListening(false);
-          simulateVoiceSearch();
         };
 
         recognition.onend = () => {
@@ -101,22 +98,11 @@ export const Header: React.FC<HeaderProps> = ({
 
         recognition.start();
       } catch (err) {
-        simulateVoiceSearch();
+        setIsListening(false);
       }
     } else {
-      simulateVoiceSearch();
+      window.alert('Voice search is not supported by this browser.');
     }
-  };
-
-  const simulateVoiceSearch = () => {
-    setIsListening(true);
-    setTimeout(() => {
-      const demoQueries = ['Toyota Corolla', 'Mercedes G-Class', 'Kente Cloth', 'iPhone 15 Pro', 'Velvet Sofa'];
-      const randomQ = demoQueries[Math.floor(Math.random() * demoQueries.length)];
-      onSearchChange(randomQ);
-      addRecentSearch(randomQ);
-      setIsListening(false);
-    }, 1800);
   };
 
   const addRecentSearch = (q: string) => {
@@ -158,6 +144,15 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <User className="w-3.5 h-3.5" />
             <span>Sign In</span>
+          </button>
+
+          <button
+            onClick={onOpenCart}
+            className="relative p-2 bg-orange-900/60 hover:bg-orange-900 text-white rounded-lg border border-orange-600/40 transition-colors cursor-pointer"
+            title="Shopping basket"
+          >
+            <ShoppingBag className="w-4 h-4 text-orange-200" />
+            {cartItemCount > 0 && <span className="absolute -top-1 -right-1 min-w-4 h-4 rounded-full bg-emerald-600 px-1 text-[9px] font-extrabold text-white flex items-center justify-center">{cartItemCount}</span>}
           </button>
 
           {/* Notification Bell Icon */}

@@ -4,12 +4,15 @@ import 'dart:io' show File;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'auth_screens.dart';
 import 'home_widgets.dart';
 import 'i18n.dart';
 import 'image_upload.dart';
+import 'dias_api.dart';
 import 'profile_widgets.dart';
 
 const Color kBrandOrange = Color(0xFFFF6600);
@@ -20,6 +23,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Portrait-only keeps the layout stable (no re-flow / shifting on rotate).
+  await initializeDiasFirebase().catchError((_) {});
+  ImageUploader.authTokenProvider = DiasApi.sessionToken;
+
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
@@ -158,16 +164,18 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   String _selectedCategory = 'All';
   RangeValues _priceRange = const RangeValues(0, 70000000);
   bool _showPriceFilter = false;
-  final Set<String> _savedProductIds = {'1', '3'};
-  bool _isAdmin = true;
+  final Set<String> _savedProductIds = {};
+  bool _isAdmin = false;
 
   // Authentication State
   bool _isLoggedIn = false;
   Map<String, dynamic> _currentUser = {
-    'name': 'Guest User',
-    'email': 'guest@diasporamall.com',
-    'phone': '+234 803 456 7890',
+    'uid': '',
+    'name': '',
+    'email': '',
+    'phone': '',
     'isVerified': false,
+    'sellerVerificationStatus': 'not_submitted',
     'role': 'buyer',
   };
 
@@ -177,46 +185,30 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   int _skillsCurrentPage = 1;
 
   // Seller Subscription Plan state
-  String _currentPlanName = 'Starter Seller';
-  int _listingLimit = 20;
-  int _boostsRemaining = 2;
+  String _currentPlanName = 'Free Basic Seller';
+  int _listingLimit = 5;
+  int _boostsRemaining = 0;
 
   // Language, toasts, notifications & profile state
   String _lang = 'en';
-  bool _notifyInteractedSellers = true;
   bool _isListView = false;
   bool _freshAdded = false;
   String _sortBy = 'recommended';
   Map<String, dynamic>? _pushToast;
   Timer? _toastTimer;
-  Timer? _autoToastTimer;
+  Timer? _notificationTimer;
+  Timer? _conversationTimer;
+  bool _hasLoadedNotifications = false;
 
-  final List<AppNotification> _notifications = [
-    AppNotification(
-      id: 'notif-1',
-      title: 'Diaspora Hub Escrow Secured',
-      message: 'Your payment for Mercedes-Benz G-Class is held in escrow until physical hub inspection.',
-      time: '2 hours ago',
-      type: 'order',
-      productId: '1',
-    ),
-    AppNotification(
-      id: 'notif-2',
-      title: 'Seller ID Verified',
-      message: 'Ikeja Certified Wheels has successfully passed NIN and physical storefront verification.',
-      time: '1 day ago',
-      type: 'verification',
-      read: true,
-    ),
-  ];
+  final List<AppNotification> _notifications = [];
 
   Map<String, String> _profile = {
-    'name': 'Diaspora Trader',
-    'phone': '+234 803 456 7890',
-    'idType': 'National Identity Card (NIN)',
-    'idNumber': 'NIN-89482910248',
-    'address': '14 Admiralty Way, Lekki Phase 1, Lagos (Hidden to public)',
-    'gps': '6.4474° N, 3.4723° E (Hub Verified)',
+    'name': '',
+    'phone': '',
+    'idType': '',
+    'idNumber': '',
+    'address': '',
+    'gps': '',
   };
 
   String _tr(String key) => AppStrings.of(_lang, key);
@@ -227,41 +219,152 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   void initState() {
     super.initState();
     _loadPrefs();
-    // Live price-drop push toast shortly after launch (as in the web build)
-    _autoToastTimer = Timer(const Duration(seconds: 5), () {
-      if (!mounted) return;
-      _showToast(
-        title: '📉 Price Drop Alert!',
-        body: 'Mercedes-Benz G-Class price dropped by ₦2,000,000 in your Saved Ads!',
-        isPriceDrop: true,
-        productId: '1',
-      );
-      _addNotification(
-        title: 'Price Drop Alert',
-        message: 'Mercedes-Benz G-Class price dropped by ₦2,000,000 in your Saved Ads!',
-        type: 'price',
-        productId: '1',
-      );
-    });
+    _restoreDiasSession();
+    _notificationTimer = Timer.periodic(const Duration(seconds: 20), (_) => _loadNotifications());
+    _conversationTimer = Timer.periodic(const Duration(seconds: 6), (_) => _loadConversations());
   }
 
   @override
   void dispose() {
     _toastTimer?.cancel();
-    _autoToastTimer?.cancel();
+    _notificationTimer?.cancel();
+    _conversationTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _restoreDiasSession() async {
+    try {
+      final result = await DiasApi.me();
+      final user = Map<String, dynamic>.from(result['user'] as Map);
+      if (!mounted) return;
+      setState(() {
+        _isLoggedIn = true;
+        _isAdmin = user['role'] == 'admin';
+        _currentUser = {
+          'uid': user['uid'] ?? user['id'],
+          'name': user['displayName'] ?? '',
+          'email': user['email'] ?? '',
+          'phone': user['phone'] ?? '',
+          'isVerified': user['emailVerified'] == true,
+          'sellerVerificationStatus': user['sellerVerificationStatus'] ?? 'not_submitted',
+          'role': user['role'] ?? 'buyer',
+          'profileImage': user['photoURL'] ?? '',
+          'address': user['address'] ?? '',
+          'country': user['countryCode'] ?? 'NG',
+          'profession': user['profession'] ?? '',
+        };
+        _profile['name'] = _currentUser['name'] as String;
+        _profile['phone'] = _currentUser['phone'] as String;
+        _profile['address'] = _currentUser['address'] as String;
+      });
+      await _loadMarketplace();
+      await _loadSavedListings();
+      await _loadSellerSubscription();
+      await _loadNotifications();
+      await _loadConversations();
+    } on DiasApiException catch (error) {
+      if (error.statusCode != 401 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+      if (mounted) await _loadMarketplace();
+    } catch (_) {
+      if (mounted) await _loadMarketplace();
+    }
+  }
+
+  Future<void> _loadMarketplace() async {
+    try {
+      final publicResult = _isAdmin
+          ? await DiasApi.fetchAdminListings()
+          : await DiasApi.fetchListings();
+      final publicRows = List<Map<String, dynamic>>.from(publicResult['listings'] as List? ?? []);
+      var ownRows = <Map<String, dynamic>>[];
+      if (_isLoggedIn && !_isAdmin) {
+        final ownResult = await DiasApi.fetchListings(mine: true);
+        ownRows = List<Map<String, dynamic>>.from(ownResult['listings'] as List? ?? []);
+      }
+      final byId = <String, Map<String, dynamic>>{};
+      for (final row in [...publicRows, ...ownRows]) {
+        final id = row['id']?.toString() ?? '';
+        if (id.isEmpty) continue;
+        final seller = row['seller'] is Map ? Map<String, dynamic>.from(row['seller'] as Map) : <String, dynamic>{};
+        final images = List<String>.from((row['images'] as List? ?? []).map((value) => value.toString()));
+        final priceMinor = (row['price_minor'] as num?)?.toDouble() ?? 0;
+        final priceValue = priceMinor / 100;
+        final currency = (row['currency'] ?? 'NGN').toString();
+        final ownerId = (row['owner_id'] ?? '').toString();
+        final city = (row['city'] ?? '').toString();
+        final countryCode = (row['country_code'] ?? 'NG').toString();
+        byId[id] = {
+          'id': id,
+          'title': (row['title'] ?? '').toString(),
+          'description': (row['description'] ?? '').toString(),
+          'price': currency == 'NGN' ? '₦ ${priceValue.toStringAsFixed(0)}' : '${currency} ${priceValue.toStringAsFixed(2)}',
+          'priceValue': priceValue,
+          'negotiable': row['negotiable'] == 1 || row['negotiable'] == true,
+          'condition': (row['condition'] ?? 'Used').toString(),
+          'location': [city, countryCode].where((value) => value.isNotEmpty).join(', '),
+          'category': (row['category'] ?? 'other').toString(),
+          'seller': (seller['storeName'] ?? row['display_name'] ?? 'Dias Seller').toString(),
+          'sellerUid': ownerId,
+          'phone': (row['phone'] ?? '').toString(),
+          'whatsapp': '',
+          'sellerPhoto': (seller['logo'] ?? row['photo_url'] ?? '').toString(),
+          'sellerTenure': 'Dias seller',
+          'badge': row['is_promoted'] == 1 ? 'crown' : '',
+          'isPromoted': row['is_promoted'] == 1 || row['is_promoted'] == true,
+          'promoType': row['promotion_type'] ?? '',
+          'status': (row['status'] ?? 'pending').toString(),
+          'isInspected': false,
+          'imageUrl': images.isNotEmpty ? images.first : '',
+          'images': images,
+          'mine': ownerId == (_currentUser['uid'] ?? ''),
+          'sellerVerified': row['seller_verification_status'] == 'approved',
+          'createdAt': row['created_at'] ?? '',
+          'views': row['view_count'] ?? 0,
+        };
+      }
+      if (!mounted) return;
+      setState(() {
+        _products
+          ..clear()
+          ..addAll(byId.values.toList()..sort((a, b) => (b['createdAt'] ?? '').toString().compareTo((a['createdAt'] ?? '').toString())));
+      });
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Marketplace listings could not be loaded.')));
+    }
+  }
+
+  Future<void> _loadSellerSubscription() async {
+    if (!_isLoggedIn) return;
+    try {
+      final result = await DiasApi.fetchSubscription();
+      final row = Map<String, dynamic>.from(result['subscription'] as Map? ?? {});
+      if (!mounted) return;
+      setState(() {
+        _currentPlanName = (row['plan_name'] ?? 'Free Basic Seller').toString();
+        _listingLimit = (row['listing_limit'] as num?)?.toInt() ?? 5;
+        _boostsRemaining = (row['boosts_remaining'] as num?)?.toInt() ?? 0;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _loadSavedListings() async {
+    if (!_isLoggedIn) return;
+    try {
+      final ids = await DiasApi.fetchFavoriteIds();
+      if (mounted) setState(() { _savedProductIds..clear()..addAll(ids); });
+    } catch (_) {}
   }
 
   Future<void> _loadPrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getString('dm_lang');
-      final notify = prefs.getBool('dm_notify_sellers');
       final device = WidgetsBinding.instance.platformDispatcher.locale.languageCode;
       if (!mounted) return;
       setState(() {
         _lang = saved ?? detectDeviceLanguage(device);
-        _notifyInteractedSellers = notify ?? true;
       });
     } catch (_) {
       // Preferences are optional; keep defaults.
@@ -273,14 +376,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('dm_lang', code);
-    } catch (_) {}
-  }
-
-  Future<void> _setNotifySellers(bool v) async {
-    setState(() => _notifyInteractedSellers = v);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('dm_notify_sellers', v);
     } catch (_) {}
   }
 
@@ -309,25 +404,76 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     setState(() => _pushToast = null);
   }
 
-  void _addNotification({
-    required String title,
-    required String message,
-    required String type,
-    String? productId,
-  }) {
-    setState(() {
-      _notifications.insert(
-        0,
-        AppNotification(
-          id: 'n-${DateTime.now().microsecondsSinceEpoch}',
-          title: title,
-          message: message,
-          time: 'Just now',
-          type: type,
-          productId: productId,
-        ),
-      );
-    });
+  Future<void> _loadNotifications() async {
+    if (!_isLoggedIn) return;
+    try {
+      final result = await DiasApi.fetchNotifications();
+      final rows = List<Map<String, dynamic>>.from(result['notifications'] as List? ?? []);
+      final loaded = rows.map((row) {
+        final data = row['data'] is Map ? Map<String, dynamic>.from(row['data'] as Map) : <String, dynamic>{};
+        return AppNotification(
+          id: (row['id'] ?? '').toString(),
+          title: (row['title'] ?? '').toString(),
+          message: (row['message'] ?? '').toString(),
+          time: (row['timestamp'] ?? '').toString(),
+          type: (row['type'] ?? 'order').toString(),
+          productId: (data['listingId'] ?? data['productId'])?.toString(),
+          read: row['read'] == true,
+        );
+      }).toList();
+      final previousIds = _notifications.map((item) => item.id).toSet();
+      final newUnread = _hasLoadedNotifications
+          ? loaded.where((item) => !item.read && !previousIds.contains(item.id)).toList()
+          : <AppNotification>[];
+      if (mounted) setState(() {
+        _notifications..clear()..addAll(loaded);
+        _hasLoadedNotifications = true;
+      });
+      if (newUnread.isNotEmpty && mounted) {
+        final item = newUnread.first;
+        _showToast(
+          title: item.title,
+          body: item.message,
+          isPriceDrop: item.type == 'price_drop',
+          productId: item.productId,
+        );
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadConversations() async {
+    if (!_isLoggedIn) {
+      if (_chatThreads.isNotEmpty && mounted) setState(_chatThreads.clear);
+      return;
+    }
+    try {
+      final result = await DiasApi.fetchConversations();
+      final rows = List<Map<String, dynamic>>.from(result['conversations'] as List? ?? []);
+      final uid = (_currentUser['uid'] ?? '').toString();
+      final threads = rows.map((row) {
+        final isBuyer = (row['buyerUid'] ?? '').toString() == uid;
+        final unread = row['unreadCountByUid'] is Map
+            ? Map<String, dynamic>.from(row['unreadCountByUid'] as Map)
+            : <String, dynamic>{};
+        final stamp = DateTime.tryParse((row['updatedAt'] ?? '').toString())?.toLocal();
+        final time = stamp == null
+            ? ''
+            : '${stamp.hour.toString().padLeft(2, '0')}:${stamp.minute.toString().padLeft(2, '0')}';
+        return <String, dynamic>{
+          ...row,
+          'seller': (isBuyer ? row['sellerName'] : row['buyerName'])?.toString() ?? 'Dias member',
+          'itemTitle': (row['productTitle'] ?? '').toString(),
+          'lastMessage': (row['lastMessage'] ?? '').toString(),
+          'time': time,
+          'unreadCount': (unread[uid] as num?)?.toInt() ?? 0,
+        };
+      }).toList();
+      if (mounted) setState(() {
+        _chatThreads
+          ..clear()
+          ..addAll(threads);
+      });
+    } catch (_) {}
   }
 
   Map<String, dynamic>? _findProduct(String? id) {
@@ -347,100 +493,83 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           item: item,
           isSaved: _savedProductIds.contains(id),
           onToggleSave: () => _toggleBookmark(id),
+          onMessageSeller: () => _startConversation(item),
         ),
       ),
     );
   }
 
-  void _openNotifications() {
+  Future<void> _startConversation(Map<String, dynamic> item) async {
+    if (!_isLoggedIn) {
+      _showAuthModal();
+      return;
+    }
+    try {
+      final result = await DiasApi.openConversation((item['id'] ?? '').toString());
+      await _loadConversations();
+      final conversationId = (result['id'] ?? '').toString();
+      final thread = _chatThreads.cast<Map<String, dynamic>?>().firstWhere(
+        (row) => row?['id']?.toString() == conversationId,
+        orElse: () => null,
+      );
+      if (thread != null && mounted) _openChatDialog(thread);
+      setState(() => _currentIndex = 3);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error is DiasApiException ? error.message : 'Conversation could not be opened.')),
+      );
+    }
+  }
+
+  Future<void> _openNotifications() async {
+    await _loadNotifications();
+    if (!mounted) return;
     showNotificationsSheet(
       context,
       notifications: List<AppNotification>.from(_notifications),
-      onMarkAllRead: () => setState(() {
-        for (final n in _notifications) {
-          n.read = true;
-        }
-      }),
-      onOpen: (n) {
-        setState(() => n.read = true);
+      onMarkAllRead: () async {
+        try {
+          await DiasApi.markAllNotificationsRead();
+          await _loadNotifications();
+        } catch (_) {}
+      },
+      onOpen: (n) async {
+        try {
+          await DiasApi.markNotificationRead(n.id);
+          await _loadNotifications();
+        } catch (_) {}
         final product = _findProduct(n.productId);
         if (product != null) _openProduct(product);
       },
     );
   }
 
-  Future<void> _refreshListings() async {
-    await Future.delayed(const Duration(milliseconds: 1000));
-    if (!mounted) return;
-    setState(() {
-      if (!_freshAdded) {
-        _freshAdded = true;
-        _products.insert(0, {
-          'id': 'fresh-${DateTime.now().millisecondsSinceEpoch}',
-          'title': 'Toyota Corolla 2020 LE Silver (Just Added)',
-          'price': '₦ 11,500,000',
-          'priceValue': 11500000,
-          'negotiable': true,
-          'marketPrice': '₦ 12.0 M ~ 13.5 M',
-          'condition': 'Foreign Used',
-          'location': 'Lagos, Ikeja 🇳🇬',
-          'category': 'vehicles',
-          'sellerTenure': '4+ YEARS ON DIASPORA MALL',
-          'seller': 'Ikeja Certified Wheels',
-          'phone': '+234 802 918 3340',
-          'whatsapp': '2348029183340',
-          'badge': 'crown',
-          'isPromoted': true,
-          'promoType': 'Homepage Showcase',
-          'status': 'approved',
-          'isInspected': true,
-          'imageUrl': 'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=800&auto=format&fit=crop&q=80',
-          'images': [
-            'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=800&auto=format&fit=crop&q=80',
-            'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800&auto=format&fit=crop&q=80',
-          ],
-          'description': 'Direct Foreign Used 2020 Toyota Corolla LE. Keyless entry, reverse camera, chilling AC, sound engine and transmission. 100% customs duty certified in Ikeja.',
-          'specs': {
-            'Make': 'Toyota',
-            'Model': 'Corolla LE',
-            'Year': '2020',
-            'Transmission': 'Automatic',
-            'Color': 'Silver',
-          },
-        });
-      }
-    });
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('✓ Database refreshed: Fresh listings updated!'),
-          backgroundColor: Color(0xFFFF6600),
-          duration: Duration(seconds: 2),
-        ),
-      );
-    }
-  }
+  Future<void> _refreshListings() => _loadMarketplace();
 
-  void _boostListing(Map<String, dynamic> item) {
+  Future<void> _boostListing(Map<String, dynamic> item) async {
+    if (!_isLoggedIn) {
+      _showAuthModal();
+      return;
+    }
     if (_boostsRemaining <= 0) {
       _showInfo('No boost credits left', 'Upgrade your seller plan to get more free monthly boosts.');
       return;
     }
-    setState(() {
-      item['isPromoted'] = true;
-      item['promoType'] = 'Boosted Listing';
-      _boostsRemaining -= 1;
-    });
-    _addNotification(
-      title: '🚀 Listing Promotion Live!',
-      message: '"${item['title']}" is now boosted on the Front Page Showcase.',
-      type: 'promo',
-      productId: item['id'] as String?,
-    );
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('🚀 Listing boosted to the Front Page!')),
-    );
+    try {
+      await DiasApi.redeemPromotionCredit(item['id'].toString());
+      await _loadMarketplace();
+      await _loadSellerSubscription();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your listing promotion has been activated.')),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error is DiasApiException ? error.message : 'Your listing could not be promoted.')),
+      );
+    }
   }
+
 
   List<Map<String, dynamic>> _applySort(List<Map<String, dynamic>> list) {
     final result = List<Map<String, dynamic>>.from(list);
@@ -471,365 +600,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     {'id': 'agriculture', 'name': 'Food & Agriculture', 'icon': Icons.shopping_basket, 'color': Colors.lightGreen},
   ];
 
-  final List<Map<String, dynamic>> _products = [
-    {
-      'id': '1',
-      'title': 'Mercedes-Benz G-Class 2014 Gray (Inspection Verified)',
-      'price': '₦ 60,000,000',
-      'priceValue': 60000000,
-      'negotiable': true,
-      'marketPrice': '₦ 75.69 M ~ 85.6 M',
-      'condition': 'Foreign Used',
-      'location': 'Lagos Mainland Hub 🇳🇬',
-      'category': 'vehicles',
-      'sellerTenure': '5+ YEARS ON DIASPORA MALL',
-      'seller': 'Solam Energy & Auto',
-      'phone': '+234 802 334 5590',
-      'whatsapp': '2348023345590',
-      'badge': 'crown',
-      'isPromoted': true,
-      'promoType': 'Homepage Showcase',
-      'status': 'approved',
-      'isInspected': true,
-      'imageUrl': 'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-      'images': [
-        'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-        'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800',
-        'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=800',
-        'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?w=800',
-      ],
-      'description': 'Verified Mercedes-Benz G-Class 2014 in pristine condition. Custom cleared in Lagos Mainland Hub with complete paperwork.',
-      'specs': {
-        'Make': 'Mercedes-Benz',
-        'Model': 'G-Class',
-        'Year': '2014',
-        'Transmission': 'Automatic',
-        'Color': 'Matte Gray',
-      },
-    },
-    {
-      'id': '2',
-      'title': 'Peugeot 508 2016 Silver (Hub Tested)',
-      'price': '₦ 6,500,000',
-      'priceValue': 6500000,
-      'negotiable': true,
-      'marketPrice': '₦ 6.8 M ~ 7.4 M',
-      'condition': 'Local Used',
-      'location': 'Abuja Hub 🇳🇬',
-      'category': 'vehicles',
-      'sellerTenure': '3+ YEARS ON DIASPORA MALL',
-      'seller': 'Master G Autos',
-      'phone': '+234 813 892 4011',
-      'whatsapp': '2348138924011',
-      'badge': 'diamond',
-      'isPromoted': true,
-      'promoType': 'Top Placement',
-      'status': 'approved',
-      'isInspected': true,
-      'imageUrl': 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800',
-      'images': [
-        'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800',
-        'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-        'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=800',
-      ],
-      'description': 'Direct first-body Peugeot 508 2016 sedan. AC chilling, accident-free, tested engine and transmission.',
-      'specs': {
-        'Make': 'Peugeot',
-        'Model': '508',
-        'Year': '2016',
-        'Transmission': 'Automatic',
-        'Color': 'Silver',
-      },
-    },
-    {
-      'id': '3',
-      'title': 'iPhone 15 Pro Max 256GB Natural Titanium (Apple Warranty)',
-      'price': '₦ 1,850,000',
-      'priceValue': 1850000,
-      'negotiable': false,
-      'condition': 'Brand New',
-      'location': 'Lagos, Computer Village 🇳🇬',
-      'category': 'phones',
-      'sellerTenure': '4+ YEARS ON DIASPORA MALL',
-      'seller': 'Apex Gadgets Global',
-      'phone': '+234 809 111 2234',
-      'whatsapp': '2348091112234',
-      'badge': 'crown',
-      'isPromoted': true,
-      'promoType': 'Featured',
-      'status': 'approved',
-      'isInspected': true,
-      'imageUrl': 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800',
-      'images': [
-        'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800',
-        'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800',
-        'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?w=800',
-        'https://images.unsplash.com/photo-1580910051074-3eb694886505?w=800',
-      ],
-      'description': 'Factory unlocked Apple iPhone 15 Pro Max 256GB. Sealed box with 1-year official Apple warranty.',
-      'specs': {
-        'Storage': '256GB',
-        'RAM': '8GB',
-        'Battery Health': '100%',
-        'Color': 'Natural Titanium',
-      },
-    },
-    {
-      'id': '4',
-      'title': 'Hand-Woven Royal Kente Ceremonial Agbada & Stole',
-      'price': '₦ 280,000',
-      'priceValue': 280000,
-      'negotiable': true,
-      'condition': 'Brand New',
-      'location': 'Accra & Lagos Hubs 🇬🇭🇳🇬',
-      'category': 'fashion',
-      'sellerTenure': '6+ YEARS ON DIASPORA MALL',
-      'seller': 'Bonwire Master Weavers',
-      'phone': '+233 24 555 9182',
-      'whatsapp': '233245559182',
-      'badge': 'verified',
-      'isPromoted': false,
-      'status': 'approved',
-      'isInspected': true,
-      'imageUrl': 'https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=800',
-      'images': [
-        'https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=800',
-        'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800',
-        'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-      ],
-      'description': 'Authentic traditional West African handloom ceremonial attire. Ships worldwide with escrow protection.',
-      'specs': {
-        'Fabric': '100% Cotton & Silk Thread',
-        'Origin': 'Bonwire, Ashanti',
-        'Size': 'Custom tailored on order',
-      },
-    },
-    {
-      'id': '5',
-      'title': 'Toyota Land Cruiser Prado 2008 Black V6 4WD',
-      'price': '₦ 8,925,000',
-      'priceValue': 8925000,
-      'originalPrice': '₦ 12,000,000',
-      'discount': '-29%',
-      'negotiable': true,
-      'condition': 'Local Used',
-      'location': 'Lagos, Amuwo Odofin 🇳🇬',
-      'category': 'vehicles',
-      'sellerTenure': '5+ YEARS ON DIASPORA MALL',
-      'seller': 'Amuwo Direct Motors',
-      'phone': '+234 805 210 9942',
-      'whatsapp': '2348052109942',
-      'badge': 'crown',
-      'isPromoted': false,
-      'status': 'approved',
-      'isInspected': true,
-      'imageUrl': 'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=800',
-      'images': [
-        'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=800',
-        'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-        'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800',
-      ],
-      'description': 'Strong 4WD Toyota Prado 2008. Sound V6 engine, leather interior, inspected at physical hub.',
-      'specs': {
-        'Make': 'Toyota',
-        'Model': 'Land Cruiser Prado',
-        'Year': '2008',
-        'Color': 'Black',
-      },
-    },
-    {
-      'id': '6',
-      'title': 'Hyundai Sonata 2021 Black Leather Edition',
-      'price': '₦ 16,800,000',
-      'priceValue': 16800000,
-      'negotiable': true,
-      'condition': 'Foreign Used',
-      'location': 'Lagos, Lekki Hub 🇳🇬',
-      'category': 'vehicles',
-      'sellerTenure': '5+ YEARS ON DIASPORA MALL',
-      'seller': 'Lekki Auto Vault',
-      'phone': '+234 809 111 2234',
-      'whatsapp': '2348091112234',
-      'badge': 'verified',
-      'isPromoted': true,
-      'promoType': 'Trending Special',
-      'status': 'approved',
-      'isInspected': true,
-      'imageUrl': 'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?w=800',
-      'images': [
-        'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?w=800',
-        'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800',
-        'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800',
-      ],
-      'description': 'Clean Hyundai Sonata 2021 with panoramic sunroof, reverse camera, and certified engine diagnostics.',
-      'specs': {
-        'Make': 'Hyundai',
-        'Model': 'Sonata',
-        'Year': '2021',
-        'Color': 'Black',
-      },
-    },
-  ];
+  final List<Map<String, dynamic>> _products = [];
 
-  final List<Map<String, dynamic>> _skills = [
-    {
-      'id': 'skill-01',
-      'name': 'Master Tailor Ibrahim',
-      'profession': 'Traditional & Haute Couture Tailor',
-      'category': 'fashion',
-      'experience': '15 Years Experience',
-      'rating': 4.95,
-      'jobs': 184,
-      'skillBadge': 'Top Rated Tailor',
-      'skillLevel': 'Master Bespoke Artisan (Level 5)',
-      'location': 'Lagos Mainland 🇳🇬',
-      'bio': 'Specialist in Senegalese caftans, bespoke Agbada, Senator wears, and diaspora custom measurement fittings.',
-      'phone': '+234 803 555 1290',
-      'whatsapp': '2348035551290',
-      'linkedin': 'https://linkedin.com/in/master-tailor-ibrahim',
-      'avatar': 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
-      'portfolio': [
-        'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=600',
-        'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600',
-      ],
-      'isVerified': true,
-    },
-    {
-      'id': 'skill-02',
-      'name': 'Engr. Chidi Okafor',
-      'profession': 'Master Automobile & Diagnostics Specialist',
-      'category': 'vehicles',
-      'experience': '12 Years Experience',
-      'rating': 4.92,
-      'jobs': 240,
-      'skillBadge': 'Verified Auto Tech',
-      'skillLevel': 'Master Diagnostic Tech (Level 5)',
-      'location': 'Ikeja Hub, Lagos 🇳🇬',
-      'bio': 'Certified Mercedes-Benz, BMW, and Toyota computerized engine diagnostics & gearbox rebuilding.',
-      'phone': '+234 802 918 3340',
-      'whatsapp': '2348029183340',
-      'linkedin': 'https://linkedin.com/in/engr-chidi-okafor',
-      'avatar': 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150',
-      'portfolio': [
-        'https://images.unsplash.com/photo-1486006920555-c77dce18193b?w=600',
-        'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=600',
-      ],
-      'isVerified': true,
-    },
-    {
-      'id': 'skill-03',
-      'name': 'Amina & Sarah Interiors',
-      'profession': 'Interior Designer & Custom Furniture Maker',
-      'category': 'home',
-      'experience': '8 Years Experience',
-      'rating': 4.88,
-      'jobs': 95,
-      'skillBadge': 'Top Rated Interior Decorator',
-      'skillLevel': 'Master Interior Artisan (Level 5)',
-      'location': 'Nairobi & Mombasa 🇰🇪',
-      'bio': 'Transforming diaspora homes and apartments with custom velvet sofas, mahogany dining sets, and modern African aesthetics.',
-      'phone': '+254 712 345 678',
-      'whatsapp': '254712345678',
-      'linkedin': 'https://linkedin.com/in/amina-sarah-interiors',
-      'avatar': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-      'portfolio': [
-        'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600',
-        'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=600',
-      ],
-      'isVerified': true,
-    },
-    {
-      'id': 'skill-04',
-      'name': 'Kofi Mensah Software Pro',
-      'profession': 'Full-Stack Software Engineer & App Developer',
-      'category': 'electronics',
-      'experience': '9 Years Experience',
-      'rating': 4.96,
-      'jobs': 112,
-      'skillBadge': 'Top Rated Tech Pro',
-      'skillLevel': 'Lead Software Architect (Level 5)',
-      'location': 'Accra Hub 🇬🇭',
-      'bio': 'Building robust mobile apps, fintech platforms, and e-commerce stores for diaspora businesses expanding into Africa.',
-      'phone': '+233 24 111 2233',
-      'whatsapp': '233241112233',
-      'linkedin': 'https://linkedin.com/in/kofi-mensah-tech',
-      'avatar': 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=150',
-      'portfolio': [
-        'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=600',
-        'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600',
-      ],
-      'isVerified': true,
-    },
-    {
-      'id': 'skill-05',
-      'name': 'Dr. Folashade Adeleke',
-      'profession': 'Legal & Immigration Consultant',
-      'category': 'services',
-      'experience': '14 Years Experience',
-      'rating': 4.98,
-      'jobs': 160,
-      'skillBadge': 'Top Rated Consultant',
-      'skillLevel': 'Senior Legal & Trade Consultant (Level 5)',
-      'location': 'London Hub 🇬🇧',
-      'bio': 'Assisting diaspora families with UK visa applications, property acquisition back home, and business incorporation.',
-      'phone': '+44 20 7946 0912',
-      'whatsapp': '442079460912',
-      'linkedin': 'https://linkedin.com/in/folashade-adeleke-legal',
-      'avatar': 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
-      'portfolio': [
-        'https://images.unsplash.com/photo-1450133064473-71024230f91b?w=600',
-      ],
-      'isVerified': true,
-    },
-    {
-      'id': 'skill-06',
-      'name': 'Tunde Bakare Motors & Spares',
-      'profession': 'Heavy Duty Truck & Transmission Specialist',
-      'category': 'vehicles',
-      'experience': '11 Years Experience',
-      'rating': 4.9,
-      'jobs': 88,
-      'skillBadge': 'Verified Auto Tech',
-      'skillLevel': 'Master Diagnostic Tech (Level 5)',
-      'location': 'Apapa Port, Lagos 🇳🇬',
-      'bio': 'Direct importation and installation of Mack & Mercedes Actros transmission gearboxes and diesel engines.',
-      'phone': '+234 803 992 1100',
-      'whatsapp': '2348039921100',
-      'linkedin': 'https://linkedin.com/in/tunde-bakare-motors',
-      'avatar': 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
-      'portfolio': [
-        'https://images.unsplash.com/photo-1486006920555-c77dce18193b?w=600',
-      ],
-      'isVerified': true,
-    },
-  ];
+  final List<Map<String, dynamic>> _skills = [];
 
-  final List<Map<String, dynamic>> _chatThreads = [
-    {
-      'id': 'thread-1',
-      'seller': 'Solam Energy & Auto',
-      'itemTitle': 'Mercedes-Benz G-Class 2014',
-      'lastMessage': 'Yes, you can inspect it tomorrow at Lagos Mainland Hub at 10 AM.',
-      'time': '10:45 AM',
-      'unread': 1,
-      'messages': [
-        {'from': 'me', 'text': 'Hello, is this car still available for Hub inspection?'},
-        {'from': 'seller', 'text': 'Yes, you can inspect it tomorrow at Lagos Mainland Hub at 10 AM.'},
-      ],
-    },
-    {
-      'id': 'thread-2',
-      'seller': 'Apex Gadgets Global',
-      'itemTitle': 'iPhone 15 Pro Max 256GB',
-      'lastMessage': 'Payment is held safely in Hub Escrow until you inspect the box seal.',
-      'time': 'Yesterday',
-      'unread': 0,
-      'messages': [
-        {'from': 'me', 'text': 'Is this brand new sealed with official warranty?'},
-        {'from': 'seller', 'text': 'Payment is held safely in Hub Escrow until you inspect the box seal.'},
-      ],
-    },
-  ];
+  final List<Map<String, dynamic>> _chatThreads = [];
 
   List<Map<String, dynamic>> get _filteredProducts {
     final list = _products.where((item) {
@@ -861,21 +636,32 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     return _applySort(list);
   }
 
-  void _toggleBookmark(String productId) {
-    setState(() {
-      if (_savedProductIds.contains(productId)) {
-        _savedProductIds.remove(productId);
-      } else {
-        _savedProductIds.add(productId);
-      }
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(_savedProductIds.contains(productId) ? 'Ad saved to wishlist' : 'Ad removed from wishlist'),
-        duration: const Duration(seconds: 1),
-        backgroundColor: const Color(0xFFFF6600),
-      ),
-    );
+  Future<void> _toggleBookmark(String productId) async {
+    if (!_isLoggedIn) {
+      _showAuthModal();
+      return;
+    }
+    final saved = !_savedProductIds.contains(productId);
+    try {
+      await DiasApi.setFavorite(productId, saved);
+      if (!mounted) return;
+      setState(() {
+        if (saved) {
+          _savedProductIds.add(productId);
+        } else {
+          _savedProductIds.remove(productId);
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(saved ? 'Ad saved to your account' : 'Ad removed from saved listings'),
+          duration: const Duration(seconds: 1),
+          backgroundColor: const Color(0xFFFF6600),
+        ),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Saved listings could not be updated.')));
+    }
   }
 
   void _showInfo(String title, String message) {
@@ -1113,6 +899,23 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   ),
                 ),
               ),
+              if (!_isLoggedIn) ...[
+                const SizedBox(width: 5),
+                GestureDetector(
+                  onTap: () => _showAuthModal(initialRegister: true),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.white.withOpacity(0.85)),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Text(
+                      'Register',
+                      style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(width: 6),
               GestureDetector(
                 onTap: _openNotifications,
@@ -1236,11 +1039,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 const SizedBox(width: 6),
                 _buildQuickChip('💻 ${_tr('applyJob')}', () => setState(() { _selectedCategory = 'services'; _isFullSkillsPageOpen = false; _currentIndex = 0; })),
                 const SizedBox(width: 6),
-                _buildQuickChip('🛒 ${_tr('howToBuy')}', () => _showInfo('How to buy', 'Search items, chat on WhatsApp or call the seller directly, and inspect items at Hubs before paying!')),
+                _buildQuickChip('🛒 ${_tr('howToBuy')}', () => _showInfo('How to buy', 'Browse approved listings, message the seller on Dias or use the seller contact details, then agree on payment and delivery directly. Verify the item and seller before paying.')),
                 const SizedBox(width: 6),
                 _buildQuickChip('🌟 ${_tr('skills')}', () => setState(() { _isFullSkillsPageOpen = true; _currentIndex = 0; })),
                 const SizedBox(width: 6),
-                _buildQuickChip('🛡️ ${_tr('escrow')}', _showEscrowInfo),
+                _buildQuickChip('🛡️ Payment safety', _showEscrowInfo),
                 const SizedBox(width: 6),
                 _buildQuickChip('💼 ${_tr('plans')}', _showUpgradePlansModal),
               ],
@@ -2384,6 +2187,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               item: item,
               isSaved: isSaved,
               onToggleSave: () => _toggleBookmark(item['id'] as String),
+              onMessageSeller: () => _startConversation(item),
             ),
           ),
         );
@@ -2687,18 +2491,59 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   // TAB 3: MESSAGES
   Widget _buildMessagesTab() {
+    if (!_isLoggedIn) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.lock_outline, size: 48, color: Colors.grey),
+            const SizedBox(height: 10),
+            const Text('Sign in to view your Dias messages', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            ElevatedButton(onPressed: _showAuthModal, child: const Text('Sign in')),
+          ],
+        ),
+      );
+    }
+    if (_chatThreads.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.forum_outlined, size: 52, color: Colors.grey),
+            const SizedBox(height: 10),
+            const Text('No conversations yet', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 5),
+            const Text('Message a seller from any approved listing to start a conversation.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 12)),
+          ],
+        ),
+      );
+    }
     return ListView.builder(
       itemCount: _chatThreads.length,
       itemBuilder: (context, index) {
         final thread = _chatThreads[index];
+        final unread = (thread['unreadCount'] as num?)?.toInt() ?? 0;
         return ListTile(
           leading: CircleAvatar(
             backgroundColor: const Color(0xFFFF6600),
-            child: Text((thread['seller'] as String)[0], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text((thread['seller'] as String? ?? 'D').isNotEmpty ? (thread['seller'] as String)[0].toUpperCase() : 'D', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
-          title: Text(thread['seller'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          title: Text(thread['seller'] as String? ?? 'Dias member', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
           subtitle: Text('${thread['itemTitle']} · ${thread['lastMessage']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
-          trailing: Text(thread['time'] as String, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+          trailing: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(thread['time'] as String? ?? '', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+              if (unread > 0) Container(
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: const BoxDecoration(color: kBrandOrange, shape: BoxShape.circle),
+                child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
           onTap: () => _openChatDialog(thread),
         );
       },
@@ -2706,103 +2551,183 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   }
 
   void _openChatDialog(Map<String, dynamic> thread) {
+    final conversationId = (thread['id'] ?? '').toString();
+    if (conversationId.isEmpty) return;
     final textController = TextEditingController();
+    final messages = <Map<String, dynamic>>[];
+    bool loading = true;
+    bool sending = false;
+    bool active = true;
+    String? errorMessage;
+    Timer? refreshTimer;
 
-    showModalBottomSheet(
+    Future<void> loadMessages(StateSetter updateSheet) async {
+      try {
+        final result = await DiasApi.fetchConversationMessages(conversationId);
+        final rows = List<Map<String, dynamic>>.from(result['messages'] as List? ?? []);
+        final uid = (_currentUser['uid'] ?? '').toString();
+        final loaded = rows.map((row) => <String, dynamic>{
+          'from': (row['senderUid'] ?? '').toString() == uid ? 'me' : 'them',
+          'text': (row['text'] ?? '').toString(),
+          'createdAt': (row['createdAt'] ?? '').toString(),
+        }).toList();
+        if (!active) return;
+        updateSheet(() {
+          messages
+            ..clear()
+            ..addAll(loaded);
+          loading = false;
+          errorMessage = null;
+        });
+        await DiasApi.markConversationRead(conversationId);
+        await _loadConversations();
+      } catch (error) {
+        if (!active) return;
+        updateSheet(() {
+          loading = false;
+          errorMessage = error is DiasApiException ? error.message : 'Messages could not be loaded.';
+        });
+      }
+    }
+
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.white,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final messages = thread['messages'] as List;
-
+        builder: (ctx, updateSheet) {
+          refreshTimer ??= Timer.periodic(const Duration(seconds: 4), (_) {
+            if (active) loadMessages(updateSheet);
+          });
+          if (loading && messages.isEmpty && errorMessage == null) {
+            Future.microtask(() => loadMessages(updateSheet));
+          }
           return Padding(
             padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-            child: Container(
-              height: 450,
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(thread['seller'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                          Text(thread['itemTitle'] as String, style: const TextStyle(color: Colors.grey, fontSize: 11)),
-                        ],
-                      ),
-                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
-                    ],
-                  ),
-                  const Divider(),
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: messages.length,
-                      itemBuilder: (c, i) {
-                        final msg = messages[i];
-                        final isMe = msg['from'] == 'me';
-                        return Align(
-                          alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-                          child: Container(
-                            margin: const EdgeInsets.symmetric(vertical: 4),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: isMe ? const Color(0xFFFF6600) : Colors.grey.shade200,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              msg['text'] as String,
-                              style: TextStyle(color: isMe ? Colors.white : Colors.black87, fontSize: 12),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: textController,
-                          decoration: const InputDecoration(
-                            hintText: 'Type your message...',
-                            hintStyle: TextStyle(fontSize: 12),
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * 0.68,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(thread['seller'] as String? ?? 'Dias member', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                              Text(thread['itemTitle'] as String? ?? '', style: const TextStyle(color: Colors.grey, fontSize: 11), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ],
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: const Icon(Icons.send, color: Color(0xFFFF6600)),
-                        onPressed: () {
-                          if (textController.text.trim().isNotEmpty) {
-                            setSheetState(() {
-                              messages.add({'from': 'me', 'text': textController.text.trim()});
-                            });
-                            textController.clear();
-                          }
+                        IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                      ],
+                    ),
+                    const Divider(),
+                    if (loading && messages.isEmpty) const Padding(
+                      padding: EdgeInsets.all(18),
+                      child: CircularProgressIndicator(color: kBrandOrange),
+                    ),
+                    if (errorMessage != null) Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(errorMessage!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+                    ),
+                    Expanded(
+                      child: ListView.builder(
+                        itemCount: messages.length,
+                        itemBuilder: (context, index) {
+                          final message = messages[index];
+                          final isMe = message['from'] == 'me';
+                          return Align(
+                            alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                            child: Container(
+                              constraints: const BoxConstraints(maxWidth: 300),
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: isMe ? kBrandOrange : Colors.grey.shade200,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                message['text'] as String? ?? '',
+                                style: TextStyle(color: isMe ? Colors.white : Colors.black87, fontSize: 12),
+                              ),
+                            ),
+                          );
                         },
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: textController,
+                            maxLength: 4000,
+                            onChanged: (_) => updateSheet(() {}),
+                            decoration: const InputDecoration(
+                              hintText: 'Type your message...',
+                              hintStyle: TextStyle(fontSize: 12),
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              counterText: '',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: sending
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: kBrandOrange))
+                              : const Icon(Icons.send, color: kBrandOrange),
+                          onPressed: sending ? null : () async {
+                            final text = textController.text.trim();
+                            if (text.isEmpty) return;
+                            updateSheet(() { sending = true; errorMessage = null; });
+                            try {
+                              await DiasApi.sendConversationMessage(conversationId, text);
+                              textController.clear();
+                              await loadMessages(updateSheet);
+                            } catch (error) {
+                              if (active) updateSheet(() {
+                                errorMessage = error is DiasApiException ? error.message : 'Message could not be sent.';
+                              });
+                            } finally {
+                              if (active) updateSheet(() => sending = false);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      active = false;
+      refreshTimer?.cancel();
+      textController.dispose();
+    });
   }
 
   // TAB 4: PROFILE & SELLER MONETIZATION
   Widget _buildProfileTab() {
+    final verificationStatus = (_currentUser['sellerVerificationStatus'] ?? 'not_submitted').toString();
+    final accountBadge = _isAdmin
+        ? 'Dias admin'
+        : verificationStatus == 'approved'
+            ? 'Verified seller'
+            : verificationStatus == 'pending_review'
+                ? 'Seller verification pending'
+                : 'Buyer account';
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        // My Sales & Escrow Analytics dashboard
-        SalesAnalyticsCard(traderName: _profile['name'] ?? 'Diaspora Trader'),
+        // Live Cloudflare seller activity dashboard
+        SalesAnalyticsCard(traderName: _profile['name'] ?? 'Dias seller', isLoggedIn: _isLoggedIn),
         const SizedBox(height: 12),
 
         if (_isAdmin) ...[
@@ -2841,7 +2766,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             children: [
                               Text(_currentUser['name'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                               const SizedBox(width: 4),
-                              const Icon(Icons.verified, color: Color(0xFFFF6600), size: 16),
+                              if (_currentUser['isVerified'] == true) const Icon(Icons.mark_email_read, color: Colors.green, size: 15),
                             ],
                           ),
                           Text('${_currentUser['phone']} · ${_currentUser['email']}', style: const TextStyle(color: Colors.grey, fontSize: 11)),
@@ -2856,24 +2781,26 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                   border: Border.all(color: Colors.orange.shade200),
                                 ),
                                 child: Text(
-                                  _currentUser['role'] == 'seller' ? 'Verified Hub Seller · NIN Linked' : 'Verified Diaspora Buyer',
+                                  accountBadge,
                                   style: const TextStyle(color: Color(0xFFFF6600), fontSize: 9.5, fontWeight: FontWeight.bold),
                                 ),
                               ),
                               const Spacer(),
                               TextButton(
                                 style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(50, 24)),
-                                onPressed: () {
+                                onPressed: () async {
+                                  try {
+                                    await DiasApi.logout();
+                                  } catch (_) {}
+                                  if (!mounted) return;
                                   setState(() {
                                     _isLoggedIn = false;
-                                    _currentUser = {
-                                      'name': 'Guest User',
-                                      'email': 'guest@diasporamall.com',
-                                      'phone': '+234 803 456 7890',
-                                      'isVerified': false,
-                                      'role': 'buyer',
-                                    };
+                                    _isAdmin = false;
+                                    _notifications.clear();
+                                    _savedProductIds.clear();
+                                    _currentUser = {'uid': '', 'name': '', 'email': '', 'phone': '', 'isVerified': false, 'sellerVerificationStatus': 'not_submitted', 'role': 'buyer'};
                                   });
+                                  await _loadMarketplace();
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(content: Text('You have signed out.')),
                                   );
@@ -2904,7 +2831,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             children: [
                               Text('Welcome to Diaspora Mall', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                               SizedBox(height: 2),
-                              Text('Sign in or register to post ads with photos, negotiate with sellers, and use Hub Escrow.', style: TextStyle(color: Colors.black54, fontSize: 11)),
+                              Text('Sign in or register to post adverts with photos, message sellers, save listings and manage your account.', style: TextStyle(color: Colors.black54, fontSize: 11)),
                             ],
                           ),
                         ),
@@ -3067,10 +2994,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         LanguageSettingsCard(currentLang: _lang, onChanged: _setLanguage),
         const SizedBox(height: 12),
 
-        // Seller retention alerts
-        RetentionAlertsCard(enabled: _notifyInteractedSellers, onChanged: _setNotifySellers),
-        const SizedBox(height: 12),
-
         // CloudFlare secured account
         SecureAccountCard(
           isLoggedIn: _isLoggedIn,
@@ -3079,46 +3002,27 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         ),
         const SizedBox(height: 12),
 
-        // Simulated push notification system
-        PushSimulatorCard(
-          onPriceDrop: () {
-            _showToast(
-              title: '📉 Price Drop Alert!',
-              body: 'Mercedes-Benz G-Class price dropped by ₦2,000,000!',
-              isPriceDrop: true,
-              productId: '1',
-            );
-            _addNotification(
-              title: 'Price Drop Alert',
-              message: 'Mercedes-Benz G-Class price dropped by ₦2,000,000!',
-              type: 'price',
-              productId: '1',
-            );
-          },
-          onNewMessage: () {
-            _showToast(
-              title: '💬 New Message from Seller',
-              body: 'Master G Autos sent you a message about Peugeot 508 2016.',
-              isPriceDrop: false,
-              productId: '2',
-            );
-            _addNotification(
-              title: 'New Message from Seller',
-              message: 'Master G Autos sent you a message about Peugeot 508 2016.',
-              type: 'message',
-              productId: '2',
-            );
-          },
-        ),
-        const SizedBox(height: 12),
-
-        // Valid ID, secured address & GPS tracker
+        // Account details
         IdentityCard(
           profile: _profile,
-          onSave: (updated) {
-            setState(() => _profile = updated);
+          onSave: (updated) async {
+            await DiasApi.updateProfile({
+              'displayName': updated['name'] ?? '',
+              'phone': updated['phone'] ?? '',
+              'address': updated['address'] ?? '',
+            });
+            if (!mounted) return;
+            setState(() {
+              _profile = updated;
+              _currentUser = {
+                ..._currentUser,
+                'name': updated['name'] ?? '',
+                'phone': updated['phone'] ?? '',
+                'address': updated['address'] ?? '',
+              };
+            });
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Profile successfully updated and identity verified!')),
+              const SnackBar(content: Text('Your account details have been saved to Dias.')),
             );
           },
         ),
@@ -3154,7 +3058,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               ListTile(
                 title: Text(_tr('trustPolicy'), style: const TextStyle(fontSize: 13, color: Color(0xFFC2410C), fontWeight: FontWeight.bold)),
                 trailing: const Text('🛡️'),
-                onTap: () => _showInfo('Diaspora Mall Trust & Hub Verification', 'All items are physically inspected before payments are captured.'),
+                onTap: () => _showInfo('Seller verification', 'Seller verification applications and identity documents are reviewed by the Dias admin team. Dias does not currently provide physical hub inspections or escrow payments.'),
               ),
             ],
           ),
@@ -3177,29 +3081,46 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     showDiasporaAuthDialog(
       context,
       initialRegister: initialRegister,
+      onPickIdDocument: () async {
+        final picked = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+          allowMultiple: false,
+        );
+        return picked?.files.single.path;
+      },
       onAuthenticated: (result) {
         if (!mounted) return;
         setState(() {
           _isLoggedIn = true;
+          _isAdmin = result.role == 'admin';
           _currentUser = {
+            'uid': result.uid,
             'name': result.name,
             'email': result.email,
-            'phone': result.phone.isNotEmpty ? result.phone : '+234 803 456 7890',
+            'phone': result.phone,
             'isVerified': result.verified,
+            'sellerVerificationStatus': result.pendingReview ? 'pending_review' : 'not_submitted',
             'role': result.role,
             if (result.profileImage != null) 'profileImage': result.profileImage,
             if (result.address != null) 'address': result.address,
             if (result.country != null) 'country': result.country,
             if (result.profession != null) 'profession': result.profession,
           };
+          _profile['name'] = result.name;
+          _profile['phone'] = result.phone;
+          if (result.address != null) _profile['address'] = result.address!;
         });
-        if (result.pendingReview) return; // the dialog shows "Account Under Review"
+        unawaited(_restoreDiasSession());
+        if (result.pendingReview) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: const Color(0xFF0A3D2E),
-            content: Text(result.isNewAccount
-                ? '🎉 Account created! Welcome, ${result.name}.'
-                : '✓ Welcome back, ${result.name}!'),
+            content: Text(result.isNewAccount && !result.verified
+                ? 'Account created. Check your email to verify your address.'
+                : result.isNewAccount
+                    ? '🎉 Account created! Welcome, ${result.name}.'
+                    : '✓ Welcome back, ${result.name}!'),
           ),
         );
       },
@@ -3208,13 +3129,25 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   // Guided three-step seller listing flow based on the Diaspora Mall web prototype.
   void _showPostAdModal() {
+    if (!_isLoggedIn) {
+      _showAuthModal();
+      return;
+    }
+    if (_currentUser['isVerified'] != true) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Verify your email before posting a listing.')));
+      return;
+    }
+    if (_currentUser['role'] != 'seller' && _currentUser['role'] != 'admin') {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seller verification must be approved before you can post listings.')));
+      return;
+    }
     final titleCtrl = TextEditingController();
     final priceCtrl = TextEditingController();
     final descriptionCtrl = TextEditingController();
     final cityCtrl = TextEditingController(text: _selectedCity.replaceAll(RegExp(r'\s*🇳🇬|\s*🇬🇭|\s*🇰🇪'), '').trim());
     int step = 1;
     String category = 'vehicles', condition = 'Brand New', country = 'Nigeria';
-    String flag = '🇳🇬', verification = 'physical_hub', placement = 'free';
+    String flag = '🇳🇬', placement = 'free';
     bool submitting = false;
     final photos = <String>[];           // finished uploads (public URLs)
     final pending = <PendingUpload>[];   // uploading / failed photos
@@ -3247,36 +3180,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           int totalPhotos() => photos.length + pending.length;
           void notify(String message) =>
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-
-          Future<void> addPhotoUrl() async {
-            final controller = TextEditingController();
-            final url = await showDialog<String>(
-              context: dialogContext,
-              builder: (ctx) => AlertDialog(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                title: const Text('Add product photo', style: TextStyle(fontWeight: FontWeight.w800)),
-                content: TextField(controller: controller, keyboardType: TextInputType.url, autofocus: true,
-                  decoration: field('Paste image URL (https://...)', prefix: const Icon(Icons.link_rounded))),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-                  FilledButton(style: FilledButton.styleFrom(backgroundColor: orange),
-                    onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Add photo')),
-                ],
-              ),
-            );
-            controller.dispose();
-            if (url == null || url.isEmpty) return;
-            final parsed = Uri.tryParse(url);
-            if (parsed == null || !['http', 'https'].contains(parsed.scheme) || parsed.host.isEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid image URL.')));
-              return;
-            }
-            if (totalPhotos() >= 10) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You can add up to 10 photos.')));
-              return;
-            }
-            if (dialogContext.mounted) refresh(() => photos.add(url));
-          }
 
           Future<void> startUpload(PendingUpload item) async {
             item.error = null;
@@ -3339,15 +3242,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     title: const Text('Choose from gallery', style: TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: const Text('Select several photos at once'),
                     onTap: () => Navigator.pop(ctx, 'gallery')),
-                  ListTile(leading: const Icon(Icons.link_rounded, color: muted),
-                    title: const Text('Paste image link', style: TextStyle(fontWeight: FontWeight.w700)),
-                    onTap: () => Navigator.pop(ctx, 'url')),
                 ]),
               )),
             );
             if (choice == 'camera') { await pickPhotos(ImageSource.camera); }
             else if (choice == 'gallery') { await pickPhotos(ImageSource.gallery); }
-            else if (choice == 'url') { await addPhotoUrl(); }
           }
 
           void advance() {
@@ -3422,27 +3321,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             ]),
           ]);
 
-          Widget selectCard(String value, String title, String detail, IconData icon) {
-            final selected = verification == value;
-            return InkWell(
-              borderRadius: BorderRadius.circular(15), onTap: () => refresh(() => verification = value),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160), padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: selected ? const Color(0xFFFFF8F1) : const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: selected ? orange : line, width: selected ? 1.6 : 1)),
-                child: Row(children: [
-                  Icon(icon, color: orange, size: 22), const SizedBox(width: 12),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: ink)),
-                    const SizedBox(height: 3), Text(detail, style: const TextStyle(fontSize: 11, color: muted)),
-                  ])),
-                  Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
-                    color: selected ? orange : muted, size: 19),
-                ]),
-              ),
-            );
-          }
 
           Widget stepTwo() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -3470,26 +3348,20 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   decoration: field('e.g. Lagos, Ikeja')),
               ])),
             ]),
-            const SizedBox(height: 22), label('Trust & verification method *'),
-            selectCard('physical_hub', 'Physical Hub Check',
-              'Inspection at a regional Diaspora Mall hub', Icons.business_rounded),
-            const SizedBox(height: 10),
-            selectCard('remote_reviewed', 'Remote Review',
-              'Identity and listing documents reviewed remotely', Icons.verified_user_outlined),
-            const SizedBox(height: 12),
+            const SizedBox(height: 22), label('Seller verification'),
             Container(padding: const EdgeInsets.all(13),
               decoration: BoxDecoration(color: const Color(0xFFF5F8FC), borderRadius: BorderRadius.circular(13)),
               child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(Icons.info_outline_rounded, color: Color(0xFF64748B), size: 18), SizedBox(width: 9),
-                Expanded(child: Text('Your choice is a verification preference. Verification is not granted until moderation completes its checks.',
+                Icon(Icons.verified_user_outlined, color: Color(0xFF64748B), size: 18), SizedBox(width: 9),
+                Expanded(child: Text('Seller identity verification is a separate account process. Submit your identity document through the verification form; the Dias team reviews it before seller access is approved. Physical hub inspections are not currently offered.',
                   style: TextStyle(fontSize: 11, color: Color(0xFF64748B), height: 1.4))),
               ])),
           ]);
 
-          Widget promotionCard(String value, String title, String price, String details, {bool recommended = false}) {
+          Widget promotionCard(String value, String title, String price, String details, {bool recommended = false, bool enabled = true}) {
             final selected = placement == value;
             return InkWell(
-              borderRadius: BorderRadius.circular(15), onTap: () => refresh(() => placement = value),
+              borderRadius: BorderRadius.circular(15), onTap: enabled ? () => refresh(() => placement = value) : null,
               child: Container(padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(color: selected ? const Color(0xFFF8FAFC) : Colors.white,
                   borderRadius: BorderRadius.circular(15),
@@ -3583,16 +3455,13 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               style: OutlinedButton.styleFrom(foregroundColor: ink, side: const BorderSide(color: line),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)))),
-            if (ImageUploader.isPreviewMode) const Padding(padding: EdgeInsets.only(top: 8),
-              child: Text('Preview mode: IMAGE_UPLOAD_URL is not set, so photos stay on this phone only.',
-                style: TextStyle(color: Color(0xFFB7791F), fontSize: 11, fontWeight: FontWeight.w600))),
             const SizedBox(height: 22), label('Visibility & front page placement *'),
             promotionCard('free', 'Standard Free Ad', 'Free (₦0)',
               'Listed in its selected category. Standard free listings are not placed in the homepage promotion feed.'),
             const SizedBox(height: 10),
-            promotionCard('paid_homepage', 'Paid Front Page Promotion & VIP Spotlight', '₦3,500 / wk',
-              'Request premium homepage placement and a featured seller profile for increased diaspora visibility.',
-              recommended: true),
+            promotionCard('paid_homepage', 'Paid Front Page Promotion & VIP Spotlight', 'Coming Soon',
+              'Paid promotion will be enabled after the Cloudflare manual bank-transfer flow is connected on Android.',
+              enabled: false),
             const SizedBox(height: 14),
             Container(padding: const EdgeInsets.all(13),
               decoration: BoxDecoration(color: const Color(0xFFFFFBEB),
@@ -3604,16 +3473,14 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               ])),
           ]);
 
-          void submit() {
+          Future<void> submit() async {
             final amount = num.tryParse(priceCtrl.text.replaceAll(',', '').trim()) ?? 0;
             if (titleCtrl.text.trim().isEmpty || amount <= 0 || cityCtrl.text.trim().isEmpty || photos.isEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                content: Text('Complete the required details and add at least one product photo.')));
+              notify('Complete the required details and add at least one product photo.');
               return;
             }
             if (pending.isNotEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                content: Text('Wait for your photos to finish uploading, or remove any that failed.')));
+              notify('Wait for your photos to finish uploading, or remove any that failed.');
               return;
             }
             if (used >= _listingLimit) {
@@ -3622,51 +3489,47 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             if (submitting) return;
             refresh(() => submitting = true);
             final submittedTitle = titleCtrl.text.trim();
-            final seller = _isLoggedIn ? (_currentUser['name'] as String? ?? 'Diaspora Trader') : 'Diaspora Trader';
-            final phone = _isLoggedIn ? (_currentUser['phone'] as String? ?? '') : '';
-            final paid = placement == 'paid_homepage';
-            final formatted = amount.toStringAsFixed(0).replaceAllMapped(
-              RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
-            final listing = <String, dynamic>{
-              'id': 'user-' + DateTime.now().millisecondsSinceEpoch.toString(),
-              'title': submittedTitle, 'price': '₦ ' + formatted, 'priceValue': amount,
-              'negotiable': true, 'condition': condition,
-              'location': cityCtrl.text.trim() + ', ' + country + ' ' + flag,
-              'country': country, 'city': cityCtrl.text.trim(), 'category': category,
-              'sellerTenure': 'NEW SELLER', 'seller': seller, 'phone': phone,
-              'whatsapp': phone.replaceAll(RegExp(r'\D'), ''), 'badge': 'pending', 'mine': true,
-              'isPromoted': false, 'isPaidPromotion': paid, 'promotionTier': placement,
-              'promotionFee': paid ? 3500 : 0,
-              'promotionPaymentStatus': paid ? 'awaiting_payment' : 'not_required',
-              'promoType': paid ? 'Paid Front Page Promotion & VIP Spotlight' : null,
-              'status': 'pending', 'isInspected': false, 'inspectionType': verification,
-              'imageUrl': photos.first, 'images': List<String>.from(photos),
-              'description': descriptionCtrl.text.trim(), 'createdAt': DateTime.now().toIso8601String(),
+            const countryCodes = {
+              'Nigeria':'NG','Ghana':'GH','Kenya':'KE','United Kingdom':'GB',
+              'United States':'US','Canada':'CA',
             };
-            setState(() {
-              _products.insert(0, listing); _selectedCategory = category;
-              _currentIndex = 0; _isFullSkillsPageOpen = false;
-            });
-            Navigator.pop(dialogContext);
-            showDialog<void>(context: context, builder: (successContext) => AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-              contentPadding: const EdgeInsets.fromLTRB(24, 26, 24, 18),
-              content: Column(mainAxisSize: MainAxisSize.min, children: [
-                Container(width: 64, height: 64,
-                  decoration: const BoxDecoration(color: Color(0xFFFFF2E8), shape: BoxShape.circle),
-                  child: const Icon(Icons.hourglass_top_rounded, color: orange, size: 32)),
-                const SizedBox(height: 16),
-                const Text('Submitted for review', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
-                const SizedBox(height: 8),
-                Text('Your listing "' + submittedTitle + '" has been sent to the moderation team. It will appear in the marketplace only after approval.',
-                  textAlign: TextAlign.center, style: const TextStyle(color: muted, height: 1.45, fontSize: 13)),
-                const SizedBox(height: 16),
-                SizedBox(width: double.infinity, child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: orange, padding: const EdgeInsets.symmetric(vertical: 13)),
-                  onPressed: () => Navigator.pop(successContext),
-                  child: const Text('Done', style: TextStyle(fontWeight: FontWeight.w800)))),
-              ]),
-            ));
+            try {
+              await DiasApi.createListing(
+                title: submittedTitle,
+                description: descriptionCtrl.text.trim(),
+                category: category,
+                condition: condition,
+                priceNaira: amount,
+                countryCode: countryCodes[country] ?? 'NG',
+                city: cityCtrl.text.trim(),
+                imageUrls: List<String>.from(photos),
+              );
+              await _loadMarketplace();
+              if (!dialogContext.mounted) return;
+              Navigator.pop(dialogContext);
+              showDialog<void>(context: context, builder: (successContext) => AlertDialog(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                contentPadding: const EdgeInsets.fromLTRB(24, 26, 24, 18),
+                content: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Container(width: 64, height: 64,
+                    decoration: const BoxDecoration(color: Color(0xFFFFF2E8), shape: BoxShape.circle),
+                    child: const Icon(Icons.hourglass_top_rounded, color: orange, size: 32)),
+                  const SizedBox(height: 16),
+                  const Text('Submitted for review', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
+                  const SizedBox(height: 8),
+                  Text('Your listing "' + submittedTitle + '" has been sent to the moderation team. It will appear in the marketplace only after approval.',
+                    textAlign: TextAlign.center, style: const TextStyle(color: muted, height: 1.45, fontSize: 13)),
+                  const SizedBox(height: 16),
+                  SizedBox(width: double.infinity, child: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: orange, padding: const EdgeInsets.symmetric(vertical: 13)),
+                    onPressed: () => Navigator.pop(successContext),
+                    child: const Text('Done', style: TextStyle(fontWeight: FontWeight.w800)))),
+                ]),
+              ));
+            } catch (error) {
+              if (dialogContext.mounted) refresh(() => submitting = false);
+              notify(error is DiasApiException ? error.message : 'Your listing could not be submitted.');
+            }
           }
 
           final height = MediaQuery.of(dialogContext).size.height;
@@ -3729,7 +3592,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                         child: submitting
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                           : Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
-                              Flexible(child: Text(step == 1 ? 'Continue to Location & Hubs' :
+                              Flexible(child: Text(step == 1 ? 'Continue to Location & Details' :
                                 step == 2 ? 'Next: Product Images' : 'Submit for Admin Review',
                                 overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12))),
                               const SizedBox(width: 7),
@@ -3796,12 +3659,15 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                   children: [
                                     ElevatedButton.icon(
                                       style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6600)),
-                                      onPressed: () {
-                                        setState(() {
-                                          item['status'] = 'approved';
-                                        });
-                                        setSheetState(() {});
-                                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Ad approved and published live!')));
+                                      onPressed: () async {
+                                        try {
+                                          await DiasApi.reviewListing((item['id'] ?? '').toString(), status: 'approved');
+                                          await _loadMarketplace();
+                                          if (ctx.mounted) setSheetState(() {});
+                                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Listing approved and published.')));
+                                        } catch (error) {
+                                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Listing approval failed.')));
+                                        }
                                       },
                                       icon: const Icon(Icons.check, size: 16, color: Colors.white),
                                       label: const Text('Approve', style: TextStyle(color: Colors.white, fontSize: 11)),
@@ -3809,11 +3675,15 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                     const SizedBox(width: 8),
                                     OutlinedButton.icon(
                                       style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-                                      onPressed: () {
-                                        setState(() {
-                                          _products.removeWhere((p) => p['id'] == item['id']);
-                                        });
-                                        setSheetState(() {});
+                                      onPressed: () async {
+                                        try {
+                                          await DiasApi.reviewListing((item['id'] ?? '').toString(), status: 'rejected', reason: 'Rejected by admin after review.');
+                                          await _loadMarketplace();
+                                          if (ctx.mounted) setSheetState(() {});
+                                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Listing rejected.')));
+                                        } catch (error) {
+                                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Listing rejection failed.')));
+                                        }
                                       },
                                       icon: const Icon(Icons.close, size: 16),
                                       label: const Text('Reject', style: TextStyle(fontSize: 11)),
@@ -3835,13 +3705,30 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     );
   }
 
-  // SELLER PLANS MODAL
-  void _showUpgradePlansModal() {
-    showModalBottomSheet(
+  // SELLER PLANS MODAL — prices and approvals are controlled by Cloudflare.
+  Future<void> _showUpgradePlansModal() async {
+    List<Map<String, dynamic>> plans = [];
+    try {
+      final config = await DiasApi.fetchMarketplaceConfig();
+      plans = List<Map<String, dynamic>>.from(config['sellerPlans'] as List? ?? [])
+          .where((plan) => plan['tier'] != 'free' && (plan['priceMonthly'] as num? ?? 0) > 0)
+          .toList();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error is DiasApiException ? error.message : 'Seller plans could not be loaded.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    if (plans.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No paid seller plans are currently available.')));
+      return;
+    }
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => Container(
-        height: 520,
+        height: 540,
         padding: const EdgeInsets.all(16),
         child: ListView(
           children: [
@@ -3852,39 +3739,207 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
               ],
             ),
-            const Text('Upgrade your listing capacity and get free monthly boosts', style: TextStyle(color: Colors.grey, fontSize: 12)),
+            const Text('Choose a plan. Paid access starts only after Dias confirms your bank transfer.', style: TextStyle(color: Colors.grey, fontSize: 12)),
             const SizedBox(height: 12),
-            _buildPlanCard('Starter Seller', '₦4,900/mo', 20, 2, () {
-              setState(() {
-                _currentPlanName = 'Starter Seller';
-                _listingLimit = 20;
-                _boostsRemaining = 2;
-              });
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Plan upgraded to Starter Seller!')));
+            ...plans.map((plan) {
+              final price = (plan['priceMonthly'] as num?)?.toDouble() ?? 0;
+              final currency = (plan['currency'] ?? '₦').toString();
+              final formatted = '$currency${price.toStringAsFixed(0)}/mo';
+              final limit = (plan['listingLimit'] as num?)?.toInt() ?? 5;
+              final boosts = (plan['monthlyBoosts'] as num?)?.toInt() ?? 0;
+              return _buildPlanCard(
+                (plan['name'] ?? 'Seller plan').toString(),
+                formatted,
+                limit,
+                boosts,
+                () {
+                  Navigator.pop(ctx);
+                  _showPlanPaymentDialog(plan);
+                },
+              );
             }),
-            _buildPlanCard('Business Growth', '₦14,900/mo', 60, 6, () {
-              setState(() {
-                _currentPlanName = 'Business Growth';
-                _listingLimit = 60;
-                _boostsRemaining = 6;
-              });
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Plan upgraded to Business Growth!')));
-            }),
-            _buildPlanCard('VIP Enterprise', '₦34,900/mo', 999, 15, () {
-              setState(() {
-                _currentPlanName = 'VIP Enterprise';
-                _listingLimit = 999;
-                _boostsRemaining = 15;
-              });
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Plan upgraded to VIP Enterprise!')));
-            }),
+            const SizedBox(height: 10),
+            const Center(child: Text('Paystack · Coming Soon', style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.bold))),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _showPlanPaymentDialog(Map<String, dynamic> plan) async {
+    Map<String, dynamic>? bankDetails;
+    try {
+      final result = await DiasApi.fetchPaymentDetails();
+      if (result['details'] is Map) bankDetails = Map<String, dynamic>.from(result['details'] as Map);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error is DiasApiException ? error.message : 'Bank details could not be loaded.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final sender = TextEditingController();
+    final reference = TextEditingController();
+    String transferDate = DateTime.now().toIso8601String().substring(0, 10);
+    String receiptKey = '';
+    String receiptName = '';
+    bool uploading = false;
+    bool submitting = false;
+    String? formError;
+    final price = (plan['priceMonthly'] as num?)?.toDouble() ?? 0;
+    final amountMinor = (price * 100).round();
+    final bankName = (bankDetails?['bankName'] ?? '').toString();
+    final accountName = (bankDetails?['accountName'] ?? '').toString();
+    final accountNumber = (bankDetails?['accountNumber'] ?? '').toString();
+    final hasBankDetails = bankName.isNotEmpty && accountName.isNotEmpty && accountNumber.isNotEmpty;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, updateSheet) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .86,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(child: Text('Pay for ${plan['name']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(sheetContext)),
+                    ],
+                  ),
+                  Text('Monthly plan · ₦${price.toStringAsFixed(0)}', style: const TextStyle(color: kBrandOrange, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 12),
+                  if (hasBankDetails) Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.orange.shade200)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Transfer to this account', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      const SizedBox(height: 8),
+                      Text(bankName, style: const TextStyle(fontSize: 12)),
+                      Text(accountName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      Row(children: [
+                        Expanded(child: Text(accountNumber, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 1))),
+                        IconButton(
+                          tooltip: 'Copy account number',
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: accountNumber));
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Account number copied.')));
+                          },
+                          icon: const Icon(Icons.copy, color: kBrandOrange),
+                        ),
+                      ]),
+                      if ((bankDetails?['instructions'] ?? '').toString().isNotEmpty)
+                        Text((bankDetails?['instructions'] ?? '').toString(), style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                    ]),
+                  ) else Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(10)),
+                    child: const Text('Dias has not configured bank transfer details yet. Please contact support before making any payment.', style: TextStyle(color: Colors.red, fontSize: 12)),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(controller: sender, decoration: const InputDecoration(labelText: 'Account name used for transfer *', border: OutlineInputBorder())),
+                  const SizedBox(height: 10),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Transfer date *', style: TextStyle(fontSize: 12)),
+                    subtitle: Text(transferDate),
+                    trailing: const Icon(Icons.calendar_month, color: kBrandOrange),
+                    onTap: () async {
+                      final selected = await showDatePicker(
+                        context: sheetContext,
+                        initialDate: DateTime.tryParse(transferDate) ?? DateTime.now(),
+                        firstDate: DateTime.now().subtract(const Duration(days: 90)),
+                        lastDate: DateTime.now(),
+                      );
+                      if (selected != null) updateSheet(() => transferDate = selected.toIso8601String().substring(0, 10));
+                    },
+                  ),
+                  TextField(controller: reference, decoration: const InputDecoration(labelText: 'Bank transfer reference *', border: OutlineInputBorder())),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: uploading ? null : () async {
+                      final picked = await FilePicker.platform.pickFiles(
+                        type: FileType.custom,
+                        allowedExtensions: ['jpg','jpeg','png','webp','pdf'],
+                        allowMultiple: false,
+                      );
+                      final file = picked?.files.single;
+                      if (file?.path == null) return;
+                      updateSheet(() { uploading = true; formError = null; });
+                      try {
+                        final uploaded = await DiasApi.uploadPrivateFile(filePath: file!.path!, fileName: file.name, purpose: 'receipt');
+                        updateSheet(() {
+                          receiptKey = (uploaded['key'] ?? '').toString();
+                          receiptName = file.name;
+                        });
+                      } catch (error) {
+                        updateSheet(() => formError = error is DiasApiException ? error.message : 'Receipt upload failed.');
+                      } finally {
+                        updateSheet(() => uploading = false);
+                      }
+                    },
+                    icon: uploading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.attach_file),
+                    label: Text(uploading ? 'Uploading receipt…' : receiptName.isEmpty ? 'Attach transfer receipt (optional)' : 'Receipt attached: $receiptName'),
+                  ),
+                  if (formError != null) Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(formError!, style: const TextStyle(color: Colors.red, fontSize: 11)),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: kBrandOrange, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
+                      onPressed: !hasBankDetails || submitting || uploading ? null : () async {
+                        if (sender.text.trim().isEmpty || reference.text.trim().isEmpty) {
+                          updateSheet(() => formError = 'Enter the sender name and bank reference.');
+                          return;
+                        }
+                        updateSheet(() { submitting = true; formError = null; });
+                        try {
+                          await DiasApi.createPaymentRequest({
+                            'purpose': 'seller_subscription',
+                            'amountMinor': amountMinor,
+                            'packageId': (plan['id'] ?? '').toString(),
+                            'packageName': (plan['name'] ?? 'Seller plan').toString(),
+                            'senderName': sender.text.trim(),
+                            'transferDate': transferDate,
+                            'bankReference': reference.text.trim(),
+                            if (receiptKey.isNotEmpty) 'receiptKey': receiptKey,
+                          });
+                          if (sheetContext.mounted) Navigator.pop(sheetContext);
+                          if (mounted) {
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Payment request submitted. Your plan activates only after admin confirmation.')));
+                          }
+                        } catch (error) {
+                          updateSheet(() => formError = error is DiasApiException ? error.message : 'Payment request could not be submitted.');
+                        } finally {
+                          if (sheetContext.mounted) updateSheet(() => submitting = false);
+                        }
+                      },
+                      child: submitting ? const CircularProgressIndicator(color: Colors.white) : const Text('Submit transfer for confirmation', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Center(child: Text('Paystack · Coming Soon', style: TextStyle(color: Colors.grey, fontSize: 10))),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ).whenComplete(() {
+      sender.dispose();
+      reference.dispose();
+    });
   }
 
   Widget _buildPlanCard(String name, String price, int limit, int boosts, VoidCallback onSelect) {
@@ -3922,10 +3977,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           children: const [
             Icon(Icons.shield, color: Color(0xFFFF6600)),
             SizedBox(width: 8),
-            Text('Hub Escrow Protection'),
+            Text('Payment Safety'),
           ],
         ),
-        content: const Text('All transactions on Diaspora Mall can be inspected at our physical inspection hubs in Lagos, Accra, Nairobi, London, and Atlanta before funds are released to sellers.'),
+        content: const Text('Dias currently does not collect buyer-to-seller payments or hold funds in escrow. Buyers and sellers arrange payment and delivery directly. Verify the item and seller before making payment.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Understood')),
         ],
@@ -3944,11 +3999,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             SizedBox(height: 12),
             Text('1. Freemium Marketplace: Basic listings are free for all verified sellers.'),
             SizedBox(height: 6),
-            Text('2. Escrow Protection: Buyers can opt for Physical Hub inspection before funds release.'),
+            Text('2. Payment Safety: Dias does not currently process buyer-to-seller payments or hold funds in escrow. Verify items and sellers before paying.'),
             SizedBox(height: 6),
             Text('3. Transparent Promotions: Promoted placements increase exposure across feeds without false guarantees.'),
             SizedBox(height: 6),
-            Text('4. Data Privacy: Sellers contact and NIN information are encrypted and protected.'),
+            Text('4. Data Privacy: Identity documents are stored in private Cloudflare storage and accessed through protected account permissions.'),
           ],
         ),
       ),
@@ -3962,14 +4017,14 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         children: [
           const Padding(
             padding: EdgeInsets.all(16),
-            child: Text('Select Marketplace Hub Country', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            child: Text('Select marketplace region', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ),
-          ListTile(title: const Text('Lagos, Nigeria 🇳🇬 (Ikeja Hub)'), onTap: () { setState(() => _selectedCity = 'Lagos 🇳🇬'); Navigator.pop(ctx); }),
-          ListTile(title: const Text('Abuja, Nigeria 🇳🇬 (Garki Hub)'), onTap: () { setState(() => _selectedCity = 'Abuja 🇳🇬'); Navigator.pop(ctx); }),
-          ListTile(title: const Text('Accra, Ghana 🇬🇭 (Airport City Hub)'), onTap: () { setState(() => _selectedCity = 'Accra 🇬🇭'); Navigator.pop(ctx); }),
-          ListTile(title: const Text('Nairobi, Kenya 🇰🇪 (Westlands Hub)'), onTap: () { setState(() => _selectedCity = 'Nairobi 🇰🇪'); Navigator.pop(ctx); }),
-          ListTile(title: const Text('London, UK 🇬🇧 (Diaspora Logistics Hub)'), onTap: () { setState(() => _selectedCity = 'London 🇬🇧'); Navigator.pop(ctx); }),
-          ListTile(title: const Text('Atlanta, US 🇺🇸 (Global Trade Center)'), onTap: () { setState(() => _selectedCity = 'Atlanta 🇺🇸'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('Lagos, Nigeria 🇳🇬'), onTap: () { setState(() => _selectedCity = 'Lagos 🇳🇬'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('Abuja, Nigeria 🇳🇬'), onTap: () { setState(() => _selectedCity = 'Abuja 🇳🇬'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('Accra, Ghana 🇬🇭'), onTap: () { setState(() => _selectedCity = 'Accra 🇬🇭'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('Nairobi, Kenya 🇰🇪'), onTap: () { setState(() => _selectedCity = 'Nairobi 🇰🇪'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('London, UK 🇬🇧'), onTap: () { setState(() => _selectedCity = 'London 🇬🇧'); Navigator.pop(ctx); }),
+          ListTile(title: const Text('Atlanta, US 🇺🇸'), onTap: () { setState(() => _selectedCity = 'Atlanta 🇺🇸'); Navigator.pop(ctx); }),
         ],
       ),
     );
@@ -3980,12 +4035,14 @@ class ProductDetailView extends StatefulWidget {
   final Map<String, dynamic> item;
   final bool isSaved;
   final VoidCallback onToggleSave;
+  final VoidCallback onMessageSeller;
 
   const ProductDetailView({
     super.key,
     required this.item,
     required this.isSaved,
     required this.onToggleSave,
+    required this.onMessageSeller,
   });
 
   @override
@@ -3996,31 +4053,60 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   bool _showPhone = false;
   late bool _saved;
   bool _isPriceAlertActive = false;
-  String _escrowStatus = 'ready'; // 'ready', 'held', 'released'
-  int _countdownSeconds = 48 * 3600;
 
-  // Verified Buyer Reviews
-  final List<Map<String, dynamic>> _reviews = [
-    {
-      'author': 'Chinedu E.',
-      'rating': 5,
-      'date': '2 days ago',
-      'comment': 'Inspected at Ikeja Hub. Condition was exactly as described. Very trustworthy seller!',
-      'verifiedHub': true,
-    },
-    {
-      'author': 'Amina K.',
-      'rating': 5,
-      'date': '1 week ago',
-      'comment': 'Smooth escrow transaction. Funds were released after successful delivery and hub check.',
-      'verifiedHub': true,
-    },
-  ];
+  final List<Map<String, dynamic>> _reviews = [];
+  bool _reviewsLoading = true;
+  bool _reviewSubmitting = false;
 
   @override
   void initState() {
     super.initState();
     _saved = widget.isSaved;
+    _loadPriceAlert();
+    _loadReviews();
+  }
+
+  Future<void> _loadReviews() async {
+    try {
+      final rows = await DiasApi.fetchListingReviews((widget.item['id'] ?? '').toString());
+      if (!mounted) return;
+      setState(() {
+        _reviews
+          ..clear()
+          ..addAll(rows.map((row) => <String, dynamic>{
+            'author': (row['reviewer_name'] ?? 'Dias buyer').toString(),
+            'rating': (row['rating'] as num?)?.toInt() ?? 0,
+            'comment': (row['comment'] ?? '').toString(),
+            'date': (row['created_at'] ?? '').toString(),
+          }));
+        _reviewsLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _reviewsLoading = false);
+    }
+  }
+
+  Future<void> _loadPriceAlert() async {
+    try {
+      final ids = await DiasApi.fetchPriceAlertIds();
+      if (mounted) setState(() => _isPriceAlertActive = ids.contains((widget.item['id'] ?? '').toString()));
+    } catch (_) {}
+  }
+
+  Future<void> _togglePriceAlert() async {
+    final listingId = (widget.item['id'] ?? '').toString();
+    final enabled = !_isPriceAlertActive;
+    try {
+      await DiasApi.setPriceAlert(listingId, enabled);
+      if (mounted) setState(() => _isPriceAlertActive = enabled);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(enabled ? 'Price alert saved to your Dias account.' : 'Price alert removed.')),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error is DiasApiException ? error.message : 'Price alert could not be updated.')),
+      );
+    }
   }
 
   List<String> get _images {
@@ -4029,16 +4115,20 @@ class _ProductDetailViewState extends State<ProductDetailView> {
       return List<String>.from(raw);
     }
     final single = widget.item['imageUrl'] as String?;
-    return [single ?? 'https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=800'];
+    return single == null || single.isEmpty ? <String>[] : [single];
   }
 
   void _chatOnWhatsApp() {
     final sellerName = widget.item['seller'] as String? ?? 'Seller';
     final title = widget.item['title'] as String;
     final price = widget.item['price'] as String;
-    final phone = (widget.item['phone'] as String? ?? '+2348023345590').replaceAll(RegExp(r'\D'), '');
+    final phone = (widget.item['phone'] as String? ?? '').replaceAll(RegExp(r'\D'), '');
+    if (phone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This seller has not provided a WhatsApp number. Use Message seller on Dias instead.')));
+      return;
+    }
 
-    final prefilledMessage = 'Hello $sellerName, I am interested in buying "$title" ($price) listed on Diaspora Mall.\n\nProduct Link: https://diasporamall.com/?product=${widget.item['id']}\n\nIs this available for Hub inspection?';
+    final prefilledMessage = 'Hello $sellerName, I am interested in buying "$title" ($price) listed on Diaspora Mall. Is it still available?';
 
     Clipboard.setData(ClipboardData(text: prefilledMessage));
 
@@ -4071,13 +4161,15 @@ class _ProductDetailViewState extends State<ProductDetailView> {
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(c);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Launching WhatsApp with $sellerName...')),
-              );
+              final uri = Uri.parse('https://wa.me/$phone?text=${Uri.encodeComponent(prefilledMessage)}');
+              final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+              if (!launched && mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('WhatsApp could not be opened on this device.')));
+              }
             },
-            child: const Text('Launch WhatsApp', style: TextStyle(color: Colors.white)),
+            child: const Text('Open WhatsApp', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -4257,6 +4349,9 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   Widget _buildMasonryPhotoGrid() {
     final images = _images;
 
+    if (images.isEmpty) {
+      return Container(height: 220, color: Colors.grey.shade100, child: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.image_not_supported_outlined, size: 42, color: Colors.grey), SizedBox(height: 8), Text('No listing photos available', style: TextStyle(color: Colors.grey, fontSize: 12))])));
+    }
     if (images.length == 1) {
       return GestureDetector(
         onTap: () => _openTapToZoom(0),
@@ -4406,95 +4501,88 @@ class _ProductDetailViewState extends State<ProductDetailView> {
 
   void _showWriteReviewModal() {
     final commentCtrl = TextEditingController();
-    final nameCtrl = TextEditingController();
     int rating = 5;
-
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setRevState) {
-          return Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 16, right: 16, top: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Write a Verified Review', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
-                  ],
-                ),
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Your Name *', border: OutlineInputBorder())),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    const Text('Rating: ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                    ...List.generate(5, (index) {
-                      return IconButton(
-                        icon: Icon(
-                          index < rating ? Icons.star : Icons.star_border,
-                          color: Colors.amber,
-                          size: 24,
-                        ),
-                        onPressed: () => setRevState(() => rating = index + 1),
+        builder: (ctx, setRevState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 16, right: 16, top: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Review a completed purchase', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                ],
+              ),
+              const Text('Only buyers with a completed order can submit a verified review.', style: TextStyle(color: Colors.grey, fontSize: 11)),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const Text('Rating: ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  ...List.generate(5, (index) => IconButton(
+                    icon: Icon(index < rating ? Icons.star : Icons.star_border, color: Colors.amber, size: 24),
+                    onPressed: () => setRevState(() => rating = index + 1),
+                  )),
+                ],
+              ),
+              TextField(
+                controller: commentCtrl,
+                maxLines: 3,
+                maxLength: 2000,
+                decoration: const InputDecoration(labelText: 'Your review *', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: kBrandOrange),
+                  onPressed: _reviewSubmitting ? null : () async {
+                    final comment = commentCtrl.text.trim();
+                    if (comment.isEmpty) return;
+                    setRevState(() => _reviewSubmitting = true);
+                    try {
+                      await DiasApi.submitListingReview((widget.item['id'] ?? '').toString(), rating, comment);
+                      await _loadReviews();
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your verified purchase review has been submitted.')));
+                    } catch (error) {
+                      if (ctx.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(error is DiasApiException ? error.message : 'Review could not be submitted.')),
                       );
-                    }),
-                  ],
+                    } finally {
+                      if (mounted) setRevState(() => _reviewSubmitting = false);
+                    }
+                  },
+                  child: _reviewSubmitting
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Text('Submit Review', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                 ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: commentCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Review & Hub Experience *', border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6600)),
-                    onPressed: () {
-                      if (commentCtrl.text.trim().isNotEmpty) {
-                        setState(() {
-                          _reviews.insert(0, {
-                            'author': nameCtrl.text.trim().isNotEmpty ? nameCtrl.text.trim() : 'Verified Buyer',
-                            'rating': rating,
-                            'date': 'Just now',
-                            'comment': commentCtrl.text.trim(),
-                            'verifiedHub': true,
-                          });
-                        });
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✓ Verified review submitted!')));
-                      }
-                    },
-                    child: const Text('Submit Review', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-            ),
-          );
-        },
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
       ),
-    );
+    ).whenComplete(commentCtrl.dispose);
   }
 
   void _showReportSellerDialog() {
     int selectedReason = 0;
     final reasons = [
-      'Counterfeit / Misleading item condition',
-      'Seller requested advance payment outside escrow',
-      'Refused Hub physical inspection',
-      'Incorrect pricing or phone contact',
+      'Counterfeit or misleading listing',
+      'Prohibited or illegal item',
+      'Incorrect price or contact information',
+      'Suspicious or fraudulent seller behaviour',
     ];
-
-    showDialog(
+    showDialog<void>(
       context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, setRepState) => AlertDialog(
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setReportState) => AlertDialog(
           title: Row(
             children: const [
               Icon(Icons.flag, color: Colors.red),
@@ -4504,25 +4592,28 @@ class _ProductDetailViewState extends State<ProductDetailView> {
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
-            children: reasons.asMap().entries.map((e) {
-              return RadioListTile<int>(
-                dense: true,
-                title: Text(e.value, style: const TextStyle(fontSize: 12)),
-                value: e.key,
-                groupValue: selectedReason,
-                onChanged: (v) => setRepState(() => selectedReason = v!),
-              );
-            }).toList(),
+            children: reasons.asMap().entries.map((entry) => RadioListTile<int>(
+              dense: true,
+              title: Text(entry.value, style: const TextStyle(fontSize: 12)),
+              value: entry.key,
+              groupValue: selectedReason,
+              onChanged: (value) => setReportState(() => selectedReason = value!),
+            )).toList(),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-              onPressed: () {
-                Navigator.pop(c);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('✓ Report submitted to Diaspora Mall Trust & Safety.')),
-                );
+              onPressed: () async {
+                try {
+                  await DiasApi.reportListing((widget.item['id'] ?? '').toString(), reasons[selectedReason]);
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your report has been sent to Dias Trust & Safety.')));
+                } catch (error) {
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(error is DiasApiException ? error.message : 'Your report could not be submitted.')),
+                  );
+                }
               },
               child: const Text('Submit Report', style: TextStyle(color: Colors.white)),
             ),
@@ -4592,12 +4683,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                         side: BorderSide(color: _isPriceAlertActive ? Colors.amber : Colors.grey.shade400),
                         backgroundColor: _isPriceAlertActive ? Colors.amber.shade50 : Colors.transparent,
                       ),
-                      onPressed: () {
-                        setState(() => _isPriceAlertActive = !_isPriceAlertActive);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(_isPriceAlertActive ? '🔔 Price alert set for ${item['title']}!' : 'Price alert removed.')),
-                        );
-                      },
+                      onPressed: _togglePriceAlert,
                       icon: Icon(Icons.notifications_active, size: 14, color: _isPriceAlertActive ? Colors.amber.shade800 : Colors.grey),
                       label: Text(
                         _isPriceAlertActive ? 'Alert Active' : 'Set Price Alert',
@@ -4633,53 +4719,55 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
-                        onPressed: () {
+                        onPressed: (item['phone'] as String? ?? '').isEmpty ? null : () {
                           setState(() => _showPhone = !_showPhone);
                         },
                         icon: const Icon(Icons.phone, size: 18),
-                        label: Text(_showPhone ? (item['phone'] as String? ?? '+234 802 334 5590') : 'Show Contact', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        label: Text(_showPhone ? ((item['phone'] as String? ?? '').isEmpty ? 'Contact unavailable' : item['phone'] as String) : 'Show Contact', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                       ),
                     ),
                   ],
                 ),
 
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: widget.onMessageSeller,
+                    icon: const Icon(Icons.forum_outlined, size: 17),
+                    label: const Text('Message seller on Dias', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: kBrandOrange,
+                      side: const BorderSide(color: kBrandOrange),
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 16),
                 const Divider(),
 
-                // Escrow Hub Inspection Notice & Countdown
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.orange.shade50,
+                    color: Colors.blueGrey.shade50,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.orange.shade200),
+                    border: Border.all(color: Colors.blueGrey.shade100),
                   ),
-                  child: Column(
+                  child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        children: const [
-                          Icon(Icons.shield_outlined, color: Color(0xFFFF6600), size: 20),
-                          SizedBox(width: 8),
-                          Text('Diaspora Hub Escrow Protection', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFFFF6600))),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Funds are held securely until you physically inspect and approve the item at your local Diaspora Hub.',
-                        style: TextStyle(fontSize: 11, color: Colors.black87),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Inspection Window:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(6)),
-                            child: const Text('47h 58m remaining', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                          ),
+                          Icon(Icons.info_outline, color: Colors.blueGrey, size: 18),
+                          SizedBox(width: 8),
+                          Text('Payment & delivery safety', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.blueGrey)),
                         ],
+                      ),
+                      SizedBox(height: 5),
+                      Text(
+                        'Dias does not collect buyer-to-seller payments or hold funds in escrow. Confirm the item, seller and delivery arrangements before making payment.',
+                        style: TextStyle(fontSize: 11, color: Colors.black87),
                       ),
                     ],
                   ),
@@ -4688,7 +4776,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                 const SizedBox(height: 16),
                 const Text('Description', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
-                Text(item['description'] as String? ?? 'Authentic item on Diaspora Mall.', style: const TextStyle(fontSize: 12, color: Colors.black87, height: 1.4)),
+                Text(item['description'] as String? ?? '', style: const TextStyle(fontSize: 12, color: Colors.black87, height: 1.4)),
 
                 if (item['specs'] != null) ...[
                   const SizedBox(height: 16),
@@ -4713,7 +4801,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                   contentPadding: EdgeInsets.zero,
                   leading: const CircleAvatar(backgroundColor: Color(0xFFFF6600), child: Icon(Icons.store, color: Colors.white)),
                   title: Text(item['seller'] as String? ?? 'Verified Seller', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  subtitle: Text('${item['sellerTenure']} · 99% positive feedback', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                  subtitle: Text(item['sellerVerified'] == true ? 'Dias verified seller' : 'Dias marketplace seller', style: const TextStyle(fontSize: 11, color: Colors.grey)),
                 ),
 
                 const SizedBox(height: 16),
@@ -4726,6 +4814,14 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                       child: const Text('+ Write a Review', style: TextStyle(color: Color(0xFFFF6600), fontSize: 11, fontWeight: FontWeight.bold)),
                     ),
                   ],
+                ),
+                if (_reviewsLoading) const Padding(
+                  padding: EdgeInsets.all(10),
+                  child: Center(child: CircularProgressIndicator(color: kBrandOrange)),
+                ),
+                if (!_reviewsLoading && _reviews.isEmpty) const Padding(
+                  padding: EdgeInsets.all(10),
+                  child: Text('No verified purchase reviews yet. Reviews appear after a buyer completes an order.', style: TextStyle(color: Colors.grey, fontSize: 11)),
                 ),
                 ..._reviews.map((r) => Container(
                   margin: const EdgeInsets.only(bottom: 8),
@@ -4769,11 +4865,13 @@ class _ProductDetailViewState extends State<ProductDetailView> {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () {
-                  setState(() => _showPhone = !_showPhone);
+                onPressed: (item['phone'] as String? ?? '').isEmpty ? null : () async {
+                  final phone = (item['phone'] as String).replaceAll(RegExp(r'[^0-9+]'), '');
+                  final uri = Uri.parse('tel:$phone');
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
                 },
                 icon: const Icon(Icons.call, size: 16),
-                label: Text(_showPhone ? (item['phone'] as String? ?? 'Call') : 'Call Seller', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                label: Text(_showPhone ? ((item['phone'] as String? ?? '').isEmpty ? 'Contact unavailable' : item['phone'] as String) : 'Call Seller', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
               ),
             ),
             const SizedBox(width: 8),

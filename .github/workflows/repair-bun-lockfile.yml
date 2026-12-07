@@ -10,7 +10,7 @@ jobs:
   update-lockfile:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout marketplace working branch
+      - name: Checkout working branch
         uses: actions/checkout@v4
         with:
           ref: marketplace-firebase-foundation

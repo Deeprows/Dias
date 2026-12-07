@@ -19,9 +19,10 @@ import {
   CURRENT_USER_ID,
 } from './components/UserProfileScreen';
 import { PriceRangeFilter } from './components/PriceRangeFilter';
-import { PushPermissionModal } from './components/PushPermissionModal';
 import { MySalesAnalytics } from './components/MySalesAnalytics';
 import { NotificationsModal } from './components/NotificationsModal';
+import { CartDrawer } from './components/CartDrawer';
+import { OrdersScreen } from './components/OrdersScreen';
 import { SkillsPortfolioSection } from './components/SkillsPortfolioSection';
 import { LegalModal } from './components/LegalModal';
 import { Footer } from './components/Footer';
@@ -29,20 +30,22 @@ import { AndroidAppModal } from './components/AndroidAppModal';
 import { PromoteListingModal } from './components/PromoteListingModal';
 import { SellerPlansModal } from './components/SellerPlansModal';
 import { SellerListingsManager } from './components/SellerListingsManager';
+import { ResetPasswordModal } from './components/ResetPasswordModal';
 import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
+import { subscribeToDiasAccount, updateDiasAccountProfile, verifyDiasEmail, type DiasporaAccountProfile } from './lib/auth';
+import { uploadDiasFile } from './lib/api';
+import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, subscribeSellerAnalytics, subscribeDiasOrders, subscribeMyTransactions, updateDiasOrder, updateMarketplaceListing, deleteMarketplaceListing, selectFreeSellerPlan, subscribeMarketplaceConfig, saveMarketplaceConfig, saveMarketplaceAdCampaigns, recordMarketplaceAdEvent, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
   CATEGORIES, 
-  MOCK_PRODUCTS,
   DEFAULT_SELLER_PLANS,
   DEFAULT_PROMOTION_PACKAGES,
-  INITIAL_AD_CAMPAIGNS,
-  INITIAL_TRANSACTIONS
 } from './data/mockData';
 import { 
   Product, 
+  CartItem,
   CountryHub, 
   AppNotification,
   SellerSubscription,
@@ -75,17 +78,19 @@ import {
   Sparkles,
   ChevronRight,
   Info,
-  User
+  User,
+  UploadCloud
 } from 'lucide-react';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'home' | 'saved' | 'sell' | 'messages' | 'profile'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'saved' | 'sell' | 'messages' | 'profile' | 'orders'>('home');
   const [activeCountry, setActiveCountry] = useState<CountryHub>(SUPPORTED_COUNTRIES[0]);
   const [activeCity, setActiveCity] = useState<string>('All Nigeria');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const [isListView, setIsListView] = useState<boolean>(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [initialConversationId, setInitialConversationId] = useState<string | null>(null);
 
   // Public profile page (any buyer/seller, or 'me' for the signed-in user)
   const [viewedUserId, setViewedUserId] = useState<string | null>(null);
@@ -97,6 +102,19 @@ export default function App() {
   useEffect(() => {
     const detected = detectBrowserLanguage();
     setCurrentLanguage(detected);
+  }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const token = url.searchParams.get('token');
+    if (url.pathname.endsWith('/verify-email') && token) {
+      verifyDiasEmail(token)
+        .then((result) => alert(result.message || 'Your email has been verified.'))
+        .catch((error) => alert(error instanceof Error ? error.message : 'Email verification failed.'))
+        .finally(() => window.history.replaceState({}, '', '/'));
+    } else if (url.pathname.endsWith('/reset-password') && token) {
+      setResetPasswordToken(token);
+    }
   }, []);
 
   const t = useMemo(() => getTranslations(currentLanguage), [currentLanguage]);
@@ -114,122 +132,229 @@ export default function App() {
   const [startY, setStartY] = useState(0);
 
   // User saved ads & products list
-  const [products, setProducts] = useState<Product[]>(MOCK_PRODUCTS);
-  const [savedProductIds, setSavedProductIds] = useState<string[]>(['jiji-car-01']);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [savedProductIds, setSavedProductIds] = useState<string[]>([]);
+  const [priceAlertListingIds, setPriceAlertListingIds] = useState<string[]>([]);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [isCartOpen, setIsCartOpen] = useState(false);
 
   // Admin role & panel state
-  const [isAdmin, setIsAdmin] = useState<boolean>(true);
+  const [accountProfile, setAccountProfile] = useState<DiasporaAccountProfile | null>(null);
+  const [paymentRequests, setPaymentRequests] = useState<ManualPaymentRequest[]>([]);
+  const [sellerVerifications, setSellerVerifications] = useState<SellerVerificationSubmission[]>([]);
+  const isAdmin = accountProfile?.role === 'admin';
+
+  useEffect(() => {
+    try {
+      return subscribeToDiasAccount((_user, profile) => setAccountProfile(profile), (error) => {
+        console.error('Dias Cloudflare account session error:', error);
+      });
+    } catch (error) {
+      console.error('Dias Cloudflare session could not start:', error);
+    }
+  }, []);
+
+  // Selling privileges follow the live, admin-controlled Dias account profile.
+  useEffect(() => {
+    setAccountStatus(
+      accountProfile?.role === 'admin' || accountProfile?.sellerVerificationStatus === 'approved'
+        ? 'approved'
+        : 'pending_review',
+    );
+  }, [accountProfile?.role, accountProfile?.sellerVerificationStatus]);
+
+  useEffect(() => {
+    try {
+      return subscribeMarketplaceListings(accountProfile?.uid || null, (items) => {
+        setProducts(items);
+      }, (error) => {
+        console.error('Marketplace listings could not be loaded:', error);
+      }, isAdmin);
+    } catch (error) {
+      console.error('Marketplace listing feed could not start:', error);
+    }
+  }, [accountProfile?.uid, isAdmin]);
+  
+  useEffect(() => {
+    if (!accountProfile?.uid) {
+      setSavedProductIds([]);
+      return;
+    }
+    return subscribeSavedListingIds(accountProfile.uid, setSavedProductIds, (error) => {
+      console.error('Saved listings could not be loaded:', error);
+    });
+  }, [accountProfile?.uid]);
+
+  useEffect(() => {
+    if (!accountProfile?.uid) {
+      setNotifications([]);
+      return;
+    }
+    return subscribeDiasNotifications(setNotifications, (error) => {
+      console.error('Dias notifications could not be loaded:', error);
+    });
+  }, [accountProfile?.uid]);
+
+  useEffect(() => {
+    if (!accountProfile?.uid) {
+      setOrders([]);
+      setOrdersLoading(false);
+      return;
+    }
+    setOrdersLoading(true);
+    return subscribeDiasOrders(accountProfile.uid, (items) => {
+      setOrders(items);
+      setOrdersLoading(false);
+    }, (error) => {
+      console.error('Dias orders could not be loaded:', error);
+      setOrdersLoading(false);
+    });
+  }, [accountProfile?.uid]);
+
+  useEffect(() => {
+    if (!accountProfile?.uid) {
+      setSellerAnalytics(null);
+      setIsAnalyticsLoading(false);
+      return;
+    }
+    setIsAnalyticsLoading(true);
+    return subscribeSellerAnalytics(accountProfile.uid, (data) => {
+      setSellerAnalytics(data);
+      setIsAnalyticsLoading(false);
+    }, (error) => {
+      console.error('Seller analytics could not be loaded:', error);
+      setIsAnalyticsLoading(false);
+    });
+  }, [accountProfile?.uid]);
+
+  useEffect(() => {
+    if (!accountProfile?.uid) {
+      setPriceAlertListingIds([]);
+      return;
+    }
+    return subscribePriceAlertIds(accountProfile.uid, setPriceAlertListingIds, (error) => {
+      console.error('Price alerts could not be loaded:', error);
+    });
+  }, [accountProfile?.uid]);
+
+  useEffect(() => {
+    if (!accountProfile?.uid) {
+      setCartItems([]);
+      return;
+    }
+    return subscribeCart(accountProfile.uid, setCartItems, (error) => {
+      console.error('Dias cart could not be loaded:', error);
+    });
+  }, [accountProfile?.uid]);
+
+
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setTransactions([]);
+      return;
+    }
+    try {
+      return subscribePlatformTransactions(setTransactions, (error) => {
+        console.error('Platform revenue ledger could not be loaded:', error);
+      });
+    } catch (error) {
+      console.error('Platform revenue ledger could not start:', error);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!accountProfile?.uid) {
+      setSellerTransactions([]);
+      return;
+    }
+    return subscribeMyTransactions(accountProfile.uid, setSellerTransactions, (error) => {
+      console.error('Seller billing history could not be loaded:', error);
+    });
+  }, [accountProfile?.uid]);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setPaymentRequests([]);
+      return;
+    }
+    try {
+      return subscribePendingPaymentRequests(setPaymentRequests, (error) => {
+        console.error('Manual payment queue could not be loaded:', error);
+      });
+    } catch (error) {
+      console.error('Manual payment queue could not start:', error);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setSellerVerifications([]);
+      return;
+    }
+    try {
+      return subscribePendingSellerVerifications(setSellerVerifications, (error) => {
+        console.error('Seller verification queue could not be loaded:', error);
+      });
+    } catch (error) {
+      console.error('Seller verification queue could not start:', error);
+    }
+  }, [isAdmin]);
+
+
   const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
 
   // Account Review & Verification State
-  const [accountStatus, setAccountStatus] = useState<'approved' | 'pending_review'>('approved');
-
-  // Simulated Push Notification System state
-  const [pushNotification, setPushNotification] = useState<{
-    id: string;
-    title: string;
-    body: string;
-    type: 'price_drop' | 'message';
-    productId: string;
-  } | null>(null);
-
-  // Push Notification Permission Prompt State
-  const [isPushModalOpen, setIsPushModalOpen] = useState(false);
+  const [accountStatus, setAccountStatus] = useState<'approved' | 'pending_review'>('pending_review');
 
   // Notifications & Interacted Sellers Retention State
-  const [notifications, setNotifications] = useState<AppNotification[]>([
-    {
-      id: 'notif-1',
-      title: 'Diaspora Hub Escrow Secured',
-      message: 'Your payment for Mercedes-Benz G-Class is held in escrow until physical hub inspection.',
-      timestamp: '2 hours ago',
-      read: false,
-      type: 'order',
-    },
-    {
-      id: 'notif-2',
-      title: 'Seller ID Verified',
-      message: 'Ikeja Certified Wheels has successfully passed NIN and physical storefront verification.',
-      timestamp: '1 day ago',
-      read: true,
-      type: 'verification',
-    },
-  ]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [notifyInteractedSellers, setNotifyInteractedSellers] = useState(true);
-  const [interactedSellerIds, setInteractedSellerIds] = useState<string[]>(['seller-ikeja-01', 'seller-lekki-02']);
+  const [interactedSellerIds, setInteractedSellerIds] = useState<string[]>([]);
   const [shareProfileToast, setShareProfileToast] = useState<string | null>(null);
   const [legalModalType, setLegalModalType] = useState<'terms' | 'privacy' | null>(null);
   const [isAndroidModalOpen, setIsAndroidModalOpen] = useState(false);
   const unreadNotificationsCount = notifications.filter(n => !n.read).length;
 
-  useEffect(() => {
-    const prompted = localStorage.getItem('diaspora_push_prompted');
-    if (!prompted) {
-      const timer = setTimeout(() => {
-        setIsPushModalOpen(true);
-      }, 1500);
-      return () => clearTimeout(timer);
-    }
-  }, []);
-
-  const handleAllowPush = async () => {
-    localStorage.setItem('diaspora_push_prompted', 'true');
-    setIsPushModalOpen(false);
-    if ('Notification' in window) {
-      try {
-        await Notification.requestPermission();
-      } catch (e) {
-        // ignore
-      }
-    }
-    setPushNotification({
-      id: 'welcome-push-' + Date.now(),
-      title: '🔔 Push Notifications Enabled!',
-      body: 'You will now receive live push alerts for price drops, Escrow releases, and messages.',
-      type: 'message',
-      productId: 'jiji-car-01',
-    });
-  };
-
-  const handleDismissPush = () => {
-    localStorage.setItem('diaspora_push_prompted', 'true');
-    setIsPushModalOpen(false);
-  };
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setPushNotification({
-        id: 'notif-' + Date.now(),
-        title: '📉 Price Drop Alert!',
-        body: 'Mercedes-Benz G-Class price dropped by ₦2,000,000 in your Saved Ads!',
-        type: 'price_drop',
-        productId: 'jiji-car-01',
-      });
-    }, 5000);
-    return () => clearTimeout(timer);
-  }, []);
-
   // Profile Upgrade state
   const [profileData, setProfileData] = useState({
-    name: 'Diaspora Trader',
-    phone: '+234 803 456 7890',
-    isPhoneVerified: true,
-    idType: 'National Identity Card (NIN)',
-    idNumber: 'NIN-89482910248',
-    isIdVerified: true,
-    address: '14 Admiralty Way, Lekki Phase 1, Lagos (Hidden to public)',
-    profileImage: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-    gpsCoords: '6.4474° N, 3.4723° E (Hub Verified)',
+    name: '',
+    phone: '',
+    isPhoneVerified: false,
+    idType: '',
+    idNumber: '',
+    isIdVerified: false,
+    address: '',
+    profileImage: '',
+    gpsCoords: '',
   });
+
+  useEffect(() => {
+    if (!accountProfile) {
+      setProfileData({ name: '', phone: '', isPhoneVerified: false, idType: '', idNumber: '', isIdVerified: false, address: '', profileImage: '', gpsCoords: '' });
+      return;
+    }
+    setProfileData(previous => ({
+      ...previous,
+      name: accountProfile.displayName || '',
+      phone: accountProfile.phone || '',
+      address: accountProfile.address || '',
+      profileImage: accountProfile.photoURL || '',
+      isPhoneVerified: false,
+      isIdVerified: accountProfile.sellerVerificationStatus === 'approved',
+    }));
+  }, [accountProfile]);
   const viewedUser: PublicUser | null = useMemo(() => {
     if (!viewedUserId) return null;
     if (viewedUserId === CURRENT_USER_ID) {
-      return userFromAccount(profileData, products.filter(isCurrentUserProduct));
+      return userFromAccount(profileData, products.filter(p => p.seller.id === accountProfile?.uid), undefined, undefined, accountProfile?.uid || '');
     }
     const match = products.find((p) => p.seller.id === viewedUserId);
     return match ? userFromSeller(match.seller) : null;
-  }, [viewedUserId, products, profileData]);
+  }, [viewedUserId, products, profileData, accountProfile?.uid]);
 
   const openProfile = (userId: string, fromProduct: Product | null = null) => {
     setProfileReturnProduct(fromProduct);
@@ -256,96 +381,109 @@ export default function App() {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isCompleteRegOpen, setIsCompleteRegOpen] = useState(false);
   const [completeRegEmail, setCompleteRegEmail] = useState('');
+  const [resetPasswordToken, setResetPasswordToken] = useState<string | null>(null);
 
   // Monetization & Freemium Marketplace state
   const [sellerPlans, setSellerPlans] = useState<SellerPlanConfig[]>(DEFAULT_SELLER_PLANS);
   const [promotionPackages, setPromotionPackages] = useState<PromotionPackage[]>(DEFAULT_PROMOTION_PACKAGES);
-  const [adCampaigns, setAdCampaigns] = useState<AdBannerCampaign[]>(INITIAL_AD_CAMPAIGNS);
-  const [transactions, setTransactions] = useState<MonetizationTransaction[]>(INITIAL_TRANSACTIONS);
+  const [adCampaigns, setAdCampaigns] = useState<AdBannerCampaign[]>([]);
+  const [transactions, setTransactions] = useState<MonetizationTransaction[]>([]);
+  const [sellerTransactions, setSellerTransactions] = useState<MonetizationTransaction[]>([]);
+  const [sellerAnalytics, setSellerAnalytics] = useState<any | null>(null);
+  const [isAnalyticsLoading, setIsAnalyticsLoading] = useState(false);
   const [sellerSubscription, setSellerSubscription] = useState<SellerSubscription>({
-    planId: 'plan-starter',
-    tier: 'starter',
-    name: 'Starter Seller',
+    planId: 'plan-free',
+    tier: 'free',
+    name: 'Free Basic Seller',
     billingInterval: 'monthly',
-    pricePaid: 4900,
+    pricePaid: 0,
     currency: '₦',
-    listingLimit: 20,
-    boostsRemaining: 2,
-    renewalDate: 'Dec 28, 2026',
+    listingLimit: 5,
+    boostsRemaining: 0,
+    renewalDate: '',
     status: 'active',
   });
+  useEffect(() => {
+    if (!accountProfile?.uid) {
+      setSellerSubscription({
+        planId: 'plan-free',
+        tier: 'free',
+        name: 'Free Basic Seller',
+        billingInterval: 'monthly',
+        pricePaid: 0,
+        currency: '₦',
+        listingLimit: 5,
+        boostsRemaining: 0,
+        renewalDate: '',
+        status: 'active',
+      });
+      return;
+    }
+    return subscribeSellerSubscription(accountProfile.uid, (saved) => {
+      if (!saved) {
+        setSellerSubscription({
+          planId: 'plan-free',
+          tier: 'free',
+          name: 'Free Basic Seller',
+          billingInterval: 'monthly',
+          pricePaid: 0,
+          currency: '₦',
+          listingLimit: 5,
+          boostsRemaining: 0,
+          renewalDate: '',
+          status: 'active',
+        });
+        return;
+      }
+      setSellerSubscription(saved as SellerSubscription);
+    }, (error) => console.error('Seller subscription could not be loaded:', error));
+  }, [accountProfile?.uid]);
+
   const [isPromoteModalOpen, setIsPromoteModalOpen] = useState(false);
   const [selectedProductToPromote, setSelectedProductToPromote] = useState<Product | null>(null);
   const [isPlansModalOpen, setIsPlansModalOpen] = useState(false);
 
-  // Android Clock Simulation
-  const [currentTime, setCurrentTime] = useState('3:29');
+  useEffect(() => {
+    return subscribeMarketplaceConfig((config) => {
+      if (Array.isArray(config.sellerPlans) && config.sellerPlans.length) setSellerPlans(config.sellerPlans);
+      if (Array.isArray(config.promotionPackages) && config.promotionPackages.length) setPromotionPackages(config.promotionPackages);
+      setAdCampaigns(Array.isArray(config.adCampaigns) ? config.adCampaigns : []);
+    }, (error) => {
+      console.error('Marketplace configuration could not be loaded:', error);
+    });
+  }, [isAdmin]);
 
-  const triggerRefresh = () => {
+  const activeAdCampaignId = adCampaigns.find(campaign => campaign.status === 'active')?.id || '';
+  useEffect(() => {
+    if (activeAdCampaignId) {
+      void recordMarketplaceAdEvent(activeAdCampaignId, 'impression').catch((error) => {
+        console.error('Ad impression could not be recorded:', error);
+      });
+    }
+  }, [activeAdCampaignId]);
+
+  const [currentTime, setCurrentTime] = useState(() => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setCurrentTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const triggerRefresh = async () => {
     if (isRefreshing) return;
     setIsRefreshing(true);
     setPullDistance(56);
-
-    setTimeout(() => {
-      const freshItem: Product = {
-        id: 'fresh-car-' + Date.now(),
-        title: 'Toyota Corolla 2020 LE Silver (Just Added)',
-        slug: 'toyota-corolla-2020-le-silver',
-        description: 'Direct Foreign Used 2020 Toyota Corolla LE. Keyless entry, reverse camera, chilling AC, sound engine and transmission. 100% customs duty certified in Ikeja.',
-        price: 11500000,
-        priceFormatted: '₦ 11,500,000',
-        isNegotiable: true,
-        marketPriceRange: '₦ 12.0 M ~ 13.5 M',
-        sellerTenure: '4+ YEARS ON JIJI',
-        conditionBadge: 'Foreign Used',
-        badgeType: 'crown',
-        postedTime: 'Just now',
-        categoryId: 'vehicles',
-        categoryName: 'Vehicles',
-        subcategory: 'Cars',
-        condition: 'Like New',
-        stock: 1,
-        images: [
-          'https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?w=800&auto=format&fit=crop&q=80',
-          'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800&auto=format&fit=crop&q=80',
-        ],
-        seller: {
-          id: 'seller-ikeja-fresh',
-          storeName: 'Ikeja Certified Wheels',
-          logo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120',
-          description: 'Tested and verified vehicles in Ikeja Lagos.',
-          rating: 4.95,
-          reviewCount: 112,
-          completedOrders: 78,
-          location: { country: 'Nigeria', countryCode: 'NG', city: 'Lagos', flag: '🇳🇬' },
-          memberSince: 'April 2020',
-          isIdentityVerified: true,
-          isSellerVerified: true,
-          responseTime: '< 5 mins',
-          phoneContact: '0802 918 3340',
-        },
-        location: { country: 'Nigeria', countryCode: 'NG', city: 'Lagos, Ikeja', flag: '🇳🇬' },
-        isInspected: true,
-        inspectionType: 'physical_hub',
-        deliveryOptions: { hubPickupAvailable: true, localDelivery: true, internationalShipping: false, estimatedDays: 'Same day', shippingFeeUSD: 0 },
-        isTrending: true,
-        isFeatured: true,
-        viewsCount: 12,
-        likesCount: 1,
-        status: 'approved',
-        createdAt: new Date().toISOString(),
-      };
-
-      setProducts((prev) => {
-        const exists = prev.some(p => p.id === freshItem.id);
-        return exists ? prev : [freshItem, ...prev];
-      });
-
+    try {
+      const refreshed = await refreshMarketplaceListings(accountProfile?.uid || null, isAdmin);
+      setProducts(refreshed);
+      setRefreshToast('Listings refreshed from Dias marketplace.');
+      window.setTimeout(() => setRefreshToast(null), 2500);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Listings could not be refreshed.');
+    } finally {
       setIsRefreshing(false);
       setPullDistance(0);
-      setRefreshToast('✓ Database refreshed: Fresh listings updated!');
-      setTimeout(() => setRefreshToast(null), 3000);
-    }, 1200);
+    }
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -456,48 +594,173 @@ export default function App() {
     });
   }, [products, searchQuery, selectedCategoryId, minPrice, maxPrice]);
 
-  const toggleBookmark = (id: string) => {
-    setSavedProductIds((prev) => 
-      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
-    );
+  const handleTogglePriceAlert = async (listingId: string) => {
+    if (!accountProfile?.uid) {
+      setIsAuthOpen(true);
+      return;
+    }
+    const enabled = !priceAlertListingIds.includes(listingId);
+    try {
+      await setListingPriceAlert(listingId, enabled);
+      setPriceAlertListingIds(previous => enabled ? [...previous, listingId] : previous.filter(id => id !== listingId));
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Price alert could not be updated.');
+    }
   };
 
-  const handleAddProduct = (newProd: Partial<Product>) => {
+  const handleReportListing = async (listingId: string, reason: string, details: string) => {
+    if (!accountProfile?.uid) {
+      setIsAuthOpen(true);
+      throw new Error('Sign in to report a listing.');
+    }
+    await reportMarketplaceListing(listingId, reason, details);
+  };
+
+  const handleAddToCart = async (listingId: string) => {
+    if (!accountProfile?.uid) {
+      setIsAuthOpen(true);
+      return;
+    }
+    try {
+      await addListingToCart(listingId);
+      setIsCartOpen(true);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'This listing could not be added to your basket.');
+    }
+  };
+
+  const handleRemoveCartItem = async (listingId: string) => {
+    try {
+      await removeCartListing(listingId);
+      setCartItems(previous => previous.filter(item => item.product.id !== listingId));
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'This basket item could not be removed.');
+    }
+  };
+
+  const handleClearCart = async () => {
+    try {
+      await clearDiasCart();
+      setCartItems([]);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Your basket could not be cleared.');
+    }
+  };
+
+  const handleUpdateOrder = async (orderId: string, status: 'accepted' | 'rejected' | 'cancelled' | 'completed') => {
+    try {
+      await updateDiasOrder(orderId, status);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Order status could not be updated.');
+    }
+  };
+
+  const handleCreateOrder = async () => {
+    const result = await createDiasOrder();
+    setCartItems([]);
+    return result.orderIds.join(', ');
+  };
+
+  const toggleBookmark = async (id: string) => {
+    if (!accountProfile?.uid) {
+      setIsAuthOpen(true);
+      return;
+    }
+    const alreadySaved = savedProductIds.includes(id);
+    try {
+      await setSavedListing(id, !alreadySaved);
+      setSavedProductIds((previous) => alreadySaved ? previous.filter(x => x !== id) : [...previous, id]);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Your saved listings could not be updated.');
+    }
+  };
+
+  const handleAddProduct = async (newProd: Partial<Product>) => {
+    if (!accountProfile) {
+      alert('Please sign in before posting an advert.');
+      setIsAuthOpen(true);
+      return;
+    }
     if (accountStatus !== 'approved') {
       alert('Your account is currently under review by admin moderation. Once approved, you can post products.');
       return;
     }
-    const createdProduct = newProd as Product;
-    setProducts((prev) => [createdProduct, ...prev]);
 
-    setPushNotification({
-      id: 'admin-notif-' + Date.now(),
-      title: '📋 New Ad Pending Review',
-      body: `"${newProd.title}" was submitted by ${newProd.seller?.storeName} and is awaiting admin approval.`,
-      type: 'message',
-      productId: newProd.id || '1',
-    });
+    try {
+      const createdProduct = {
+        ...newProd,
+        seller: {
+          ...newProd.seller!,
+          id: accountProfile.uid,
+          storeName: accountProfile.displayName || newProd.seller?.storeName || 'Dias Seller',
+        },
+        status: 'pending',
+        isPromoted: false,
+        isPaidPromotion: false,
+      } as Product;
+      const { id: _temporaryId, ...listingData } = createdProduct;
+      const listingId = await createMarketplaceListing(listingData, accountProfile.uid);
 
-    if (notifyInteractedSellers) {
-      const newNotif: AppNotification = {
-        id: 'notif-seller-' + Date.now(),
-        title: `🔔 Seller Alert: ${createdProduct.seller?.storeName || 'Favorite Seller'}`,
-        message: `A seller you previously interacted with just posted a new product: "${createdProduct.title}".`,
-        timestamp: 'Just now',
-        read: false,
-        type: 'promo',
-        actionUrl: createdProduct.id,
-      };
-      setNotifications(prev => [newNotif, ...prev]);
+      void listingId;
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Your advert could not be submitted. Please try again.');
     }
   };
 
-  const handleApproveProduct = (productId: string) => {
-    setProducts(prev => prev.map(p => p.id === productId ? { ...p, status: 'approved' } : p));
+  const handleApproveProduct = async (productId: string) => {
+    if (!isAdmin) return;
+    try {
+      await moderateMarketplaceListing(productId, 'approved');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'The listing could not be approved.');
+    }
   };
 
-  const handleRejectProduct = (productId: string) => {
-    setProducts(prev => prev.filter(p => p.id !== productId));
+  const handleRejectProduct = async (productId: string) => {
+    if (!isAdmin) return;
+    try {
+      await moderateMarketplaceListing(productId, 'rejected');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'The listing could not be rejected.');
+    }
+  };
+
+  const handleReviewSellerVerification = async (submission: SellerVerificationSubmission, decision: 'approved' | 'rejected') => {
+    if (!isAdmin) return;
+    try {
+      await reviewSellerVerification(submission, decision);
+      alert(decision === 'approved' ? 'Seller verified. Selling privileges are now active.' : 'Seller verification rejected.');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Seller verification could not be reviewed.');
+    }
+  };
+
+  const handleReviewPaymentRequest = async (request: ManualPaymentRequest, status: 'approved' | 'rejected') => {
+    if (!isAdmin) return;
+    try {
+      if (status === 'approved') {
+        if (request.purpose === 'listing_promotion') {
+          const pkg = promotionPackages.find((item) => item.id === request.packageId);
+          if (!pkg) throw new Error('The promotion package no longer exists. Update the package before approving this payment.');
+          await approveManualPaymentRequest(request, { kind: 'promotion', pkg });
+        } else {
+          const plan = sellerPlans.find((item) => item.id === request.packageId);
+          if (!plan) throw new Error('The seller plan no longer exists. Update the plan before approving this payment.');
+          const interval = request.packageName.toLowerCase().includes('(annual)') ? 'annual' : 'monthly';
+          await approveManualPaymentRequest(request, { kind: 'subscription', plan, interval });
+        }
+      } else {
+        await reviewManualPaymentRequest(request.id, status);
+      }
+      setPaymentRequests((prev) => prev.filter((item) => item.id !== request.id));
+      if (status === 'approved') {
+        alert('Payment confirmed. The paid service has been activated.');
+      } else {
+        alert('Payment request rejected. The seller can see the request status in their account.');
+      }
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'The payment request could not be reviewed.');
+    }
   };
 
   // Monetization Handlers
@@ -506,143 +769,81 @@ export default function App() {
     setIsPromoteModalOpen(true);
   };
 
-  const handleActivatePromotion = (
-    product: Product, 
-    pkg: PromotionPackage, 
-    paymentMethod: 'subscription_credit' | 'card' | 'bank_transfer'
+  const handleActivatePromotion = async (
+    product: Product,
+    pkg: PromotionPackage,
+    paymentMethod: 'subscription_credit' | 'bank_transfer'
   ) => {
-    if (paymentMethod === 'subscription_credit') {
-      setSellerSubscription(prev => ({
-        ...prev,
-        boostsRemaining: Math.max(0, prev.boostsRemaining - 1),
-      }));
-    }
+    if (paymentMethod !== 'subscription_credit') return;
+    if (!accountProfile?.uid) throw new Error('Please sign in before using a promotion credit.');
 
-    const expiryTime = new Date(Date.now() + pkg.durationDays * 86400000).toISOString();
+    await activatePromotionWithSellerCredit(product.id, accountProfile.uid, pkg);
+    await refreshMarketplaceListings(accountProfile.uid, isAdmin).then(setProducts);
 
-    setProducts(prev => prev.map(p => {
-      if (p.id === product.id) {
-        return {
-          ...p,
-          isPromoted: true,
-          promotion: {
-            type: pkg.type,
-            packageTitle: pkg.title,
-            activatedAt: new Date().toISOString(),
-            expiresAt: expiryTime,
-            isExpired: false,
-          }
-        };
-      }
-      return p;
-    }));
-
-    const newTx: MonetizationTransaction = {
-      id: `tx-${Date.now()}`,
-      sellerId: 'seller-current-user',
-      amount: paymentMethod === 'subscription_credit' ? 0 : pkg.price,
-      currency: '₦',
-      type: 'promotion',
-      description: `${pkg.title} for "${product.title}"`,
-      status: 'successful',
-      timestamp: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
-      invoiceNumber: `INV-${Date.now().toString().slice(-6)}`,
-    };
-    setTransactions(prev => [newTx, ...prev]);
-
-    setNotifications(prev => [
-      {
-        id: `notif-promo-${Date.now()}`,
-        title: '🚀 Listing Promotion Live!',
-        message: `"${product.title}" is now boosted as ${pkg.title} until ${new Date(expiryTime).toLocaleDateString()}.`,
-        timestamp: 'Just now',
-        read: false,
-        type: 'promo',
-      },
-      ...prev,
-    ]);
   };
 
-  const handleUpgradeSubscription = (plan: SellerPlanConfig, interval: 'monthly' | 'annual') => {
+  const handleUpgradeSubscription = async (plan: SellerPlanConfig, interval: 'monthly' | 'annual') => {
     const price = interval === 'monthly' ? plan.priceMonthly : plan.priceAnnual;
-    const days = interval === 'monthly' ? 30 : 365;
-    const renewalStr = new Date(Date.now() + days * 86400000).toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    });
-
-    setSellerSubscription({
-      planId: plan.id,
-      tier: plan.tier,
-      name: plan.name,
-      billingInterval: interval,
-      pricePaid: price,
-      currency: plan.currency,
-      listingLimit: plan.listingLimit,
-      boostsRemaining: plan.monthlyBoosts,
-      renewalDate: renewalStr,
-      status: 'active',
-    });
-
     if (price > 0) {
-      const newTx: MonetizationTransaction = {
-        id: `tx-${Date.now()}`,
-        sellerId: 'seller-current-user',
-        amount: price,
-        currency: plan.currency,
-        type: 'subscription',
-        description: `${plan.name} (${interval === 'monthly' ? 'Monthly' : 'Annual'} Plan)`,
-        status: 'successful',
-        timestamp: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
-        invoiceNumber: `INV-${Date.now().toString().slice(-6)}`,
-      };
-      setTransactions(prev => [newTx, ...prev]);
+      throw new Error('Paid plans are activated only after an administrator confirms your bank transfer.');
     }
-
-    setNotifications(prev => [
-      {
-        id: `notif-sub-${Date.now()}`,
-        title: '👑 Plan Activated: ' + plan.name,
-        message: `Your account now has ${plan.listingLimit >= 999 ? 'unlimited' : plan.listingLimit} listing capacity and ${plan.monthlyBoosts} monthly boosts.`,
-        timestamp: 'Just now',
-        read: false,
-        type: 'verification',
-      },
-      ...prev,
-    ]);
+    await selectFreeSellerPlan();
   };
 
-  const handleTogglePauseProduct = (productId: string) => {
-    setProducts(prev => prev.map(p => {
-      if (p.id === productId) {
-        const newStatus = p.status === 'paused' ? 'approved' : 'paused';
-        return { ...p, status: newStatus };
-      }
-      return p;
-    }));
+  const handleTogglePauseProduct = async (productId: string) => {
+    const product = products.find(item => item.id === productId);
+    if (!product) return;
+    const status = product.status === 'paused' ? 'approved' : 'paused';
+    try {
+      await updateMarketplaceListing(productId, { status });
+      if (accountProfile?.uid) setProducts(await refreshMarketplaceListings(accountProfile.uid, isAdmin));
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Listing status could not be updated.');
+    }
   };
 
-  const handleMarkProductAsSold = (productId: string) => {
-    setProducts(prev => prev.map(p => {
-      if (p.id === productId) {
-        return { ...p, status: 'sold' };
-      }
-      return p;
-    }));
+  const handleMarkProductAsSold = async (productId: string) => {
+    try {
+      await updateMarketplaceListing(productId, { status: 'sold' });
+      if (accountProfile?.uid) setProducts(await refreshMarketplaceListings(accountProfile.uid, isAdmin));
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Listing could not be marked as sold.');
+    }
   };
 
-  const handleDeleteProduct = (productId: string) => {
-    setProducts(prev => prev.filter(p => p.id !== productId));
+  const handleDeleteProduct = async (productId: string) => {
+    try {
+      await deleteMarketplaceListing(productId);
+      if (accountProfile?.uid) setProducts(await refreshMarketplaceListings(accountProfile.uid, isAdmin));
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Listing could not be deleted.');
+    }
   };
 
   const handleAdClick = (campaignId: string) => {
-    setAdCampaigns(prev => prev.map(c => {
-      if (c.id === campaignId) {
-        return { ...c, clicks: c.clicks + 1 };
-      }
-      return c;
-    }));
+    void recordMarketplaceAdEvent(campaignId, 'click').then(() => {
+      setAdCampaigns(prev => prev.map(c => c.id === campaignId ? { ...c, clicks: c.clicks + 1 } : c));
+    }).catch((error) => {
+      console.error('Ad click could not be recorded:', error);
+    });
+  };
+
+  const handleUpdateSellerPlans = (plans: SellerPlanConfig[]) => {
+    void saveMarketplaceConfig({ sellerPlans: plans }).then(() => setSellerPlans(plans)).catch((error) => {
+      alert(error instanceof Error ? error.message : 'Seller plans could not be saved.');
+    });
+  };
+
+  const handleUpdatePromotionPackages = (packages: PromotionPackage[]) => {
+    void saveMarketplaceConfig({ promotionPackages: packages }).then(() => setPromotionPackages(packages)).catch((error) => {
+      alert(error instanceof Error ? error.message : 'Promotion packages could not be saved.');
+    });
+  };
+
+  const handleUpdateAdCampaigns = (campaigns: AdBannerCampaign[]) => {
+    void saveMarketplaceAdCampaigns(campaigns).then(() => setAdCampaigns(campaigns)).catch((error) => {
+      alert(error instanceof Error ? error.message : 'Ad campaigns could not be saved.');
+    });
   };
 
   const savedProducts = useMemo(() => {
@@ -656,6 +857,25 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     return params.get('native_apk') === '1' || Boolean((window as unknown as { DiasporaNative?: unknown }).DiasporaNative);
   }, []);
+
+  const handleStartConversation = async (product: Product, firstMessage: string) => {
+    if (!accountProfile?.uid) {
+      setIsAuthOpen(true);
+      throw new Error('Please sign in to message this seller.');
+    }
+    const conversationId = await openMarketplaceConversation(
+      product,
+      accountProfile.uid,
+      accountProfile.displayName || 'Dias member',
+    );
+    if (firstMessage.trim()) {
+      await sendMarketplaceMessage(conversationId, accountProfile.uid, firstMessage);
+    }
+    setInitialConversationId(conversationId);
+    setSelectedProduct(null);
+    setActiveTab('messages');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
     <div className={isNativeApk ? 'min-h-screen bg-[#FAF8F5] selection:bg-[#FF6600] selection:text-white' : 'min-h-screen bg-slate-900 flex justify-center selection:bg-[#FF6600] selection:text-white'}>
@@ -692,56 +912,11 @@ export default function App() {
               <Clock className="w-4 h-4 animate-spin shrink-0" />
               <span>Account Under Review (Selling restricted until approved)</span>
             </div>
-            <button 
-              onClick={() => setAccountStatus('approved')} 
-              className="text-[10px] bg-slate-950 text-white px-2 py-0.5 rounded hover:bg-slate-800 cursor-pointer"
-              title="Simulate Admin Approval"
-            >
-              Simulate Approval
-            </button>
+
           </div>
         )}
 
-        {pushNotification && (
-          <div className="absolute top-12 left-3 right-3 z-50 animate-in fade-in slide-in-from-top-4 duration-300">
-            <div className="bg-slate-900 text-white p-3.5 rounded-2xl shadow-2xl border border-orange-500/40 flex items-start gap-3 backdrop-blur-md">
-              <div className="w-9 h-9 rounded-full bg-[#FF6600]/20 text-[#FF6600] flex items-center justify-center shrink-0 border border-[#FF6600]/30">
-                {pushNotification.type === 'price_drop' ? <TrendingDown className="w-5 h-5" /> : <MessageCircle className="w-5 h-5" />}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-white tracking-tight">{pushNotification.title}</h4>
-                  <span className="text-[9px] text-orange-400 font-semibold bg-orange-950/80 px-1.5 py-0.5 rounded-xs">PUSH NOTIFICATION</span>
-                </div>
-                <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">{pushNotification.body}</p>
-                <div className="mt-2 flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      const target = products.find(p => p.id === pushNotification.productId) || products[0];
-                      setSelectedProduct(target);
-                      setPushNotification(null);
-                    }}
-                    className="px-3 py-1 bg-[#FF6600] hover:bg-[#E05A00] text-white text-[11px] font-bold rounded-lg cursor-pointer transition-colors"
-                  >
-                    View Ad
-                  </button>
-                  <button
-                    onClick={() => setPushNotification(null)}
-                    className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold rounded-lg cursor-pointer"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              </div>
-              <button
-                onClick={() => setPushNotification(null)}
-                className="text-slate-400 hover:text-white p-1 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
+
 
         {selectedProduct ? (
           <ProductDetailScreen
@@ -752,8 +927,13 @@ export default function App() {
             allProducts={products}
             onSelectProduct={(p) => setSelectedProduct(p)}
             onViewSeller={(seller) =>
-              openProfile(isCurrentUserProduct(selectedProduct) ? CURRENT_USER_ID : seller.id, selectedProduct)
+              openProfile(isCurrentUserProduct(selectedProduct, accountProfile?.uid) ? CURRENT_USER_ID : seller.id, selectedProduct)
             }
+            onStartConversation={handleStartConversation}
+            onAddToCart={handleAddToCart}
+            isPriceAlertActive={priceAlertListingIds.includes(selectedProduct.id)}
+            onTogglePriceAlert={handleTogglePriceAlert}
+            onReportListing={handleReportListing}
             t={t}
             currentLanguage={currentLanguage}
           />
@@ -761,7 +941,7 @@ export default function App() {
           <UserProfileScreen
             user={viewedUser}
             products={products}
-            isOwnProfile={viewedUser.id === CURRENT_USER_ID}
+            isOwnProfile={viewedUserId === CURRENT_USER_ID}
             onBack={closeProfile}
             onSelectProduct={(p) => setSelectedProduct(p)}
             onMessage={() => {
@@ -825,6 +1005,11 @@ export default function App() {
               onLanguageChange={setCurrentLanguage}
               searchPlaceholder={t.searchPlaceholder}
               unreadNotificationsCount={unreadNotificationsCount}
+              cartItemCount={cartItems.reduce((sum, item) => sum + item.quantity, 0)}
+              onOpenCart={() => {
+                if (!accountProfile?.uid) { setIsAuthOpen(true); return; }
+                setIsCartOpen(true);
+              }}
               onOpenNotifications={() => setIsNotificationsOpen(true)}
               onOpenAuth={() => setIsAuthOpen(true)}
             />
@@ -1149,9 +1334,22 @@ export default function App() {
               </div>
             )}
 
-            {activeTab === 'messages' && (
+            {activeTab === 'orders' && (
+          <OrdersScreen
+            orders={orders}
+            userId={accountProfile?.uid || ''}
+            loading={ordersLoading}
+            onUpdateStatus={handleUpdateOrder}
+          />
+        )}
+
+        {activeTab === 'messages' && (
               <MessagesScreen
+                userId={accountProfile?.uid || null}
+                userName={accountProfile?.displayName || 'Dias member'}
                 products={products}
+                initialConversationId={initialConversationId}
+                onInitialConversationHandled={() => setInitialConversationId(null)}
                 onSelectProduct={(p) => setSelectedProduct(p)}
                 onViewProfile={(sellerId) => openProfile(sellerId)}
               />
@@ -1166,7 +1364,7 @@ export default function App() {
                   </div>
                 )}
 
-                <MySalesAnalytics />
+                <MySalesAnalytics data={sellerAnalytics} loading={isAnalyticsLoading} />
 
                 {isAdmin && (
                   <div 
@@ -1280,9 +1478,10 @@ export default function App() {
                 {/* SELLER MONETIZATION & LISTING MANAGEMENT (PROMPTS 2, 3, 4, 7) */}
                 <div className="pt-1">
                   <SellerListingsManager
+                    userId={accountProfile?.uid || ''}
                     products={products}
                     subscription={sellerSubscription}
-                    transactions={transactions}
+                    transactions={sellerTransactions}
                     onOpenPromoteModal={handleOpenPromoteModal}
                     onOpenPlansModal={() => setIsPlansModalOpen(true)}
                     onOpenPostAd={() => {
@@ -1359,7 +1558,7 @@ export default function App() {
                 <div className="p-4 bg-white rounded-2xl border border-slate-200 flex items-center justify-between">
                   <div>
                     <h4 className="text-xs font-bold text-slate-900">CloudFlare Secured Account</h4>
-                    <p className="text-[11px] text-slate-500">Register or login with Gmail & ID documents</p>
+                    <p className="text-[11px] text-slate-500">Email and password or Google sign-in. Seller ID checks are securely reviewed.</p>
                   </div>
                   <button
                     onClick={() => setIsAuthOpen(true)}
@@ -1369,40 +1568,6 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="p-4 bg-slate-900 text-white rounded-2xl shadow-md space-y-2.5">
-                  <div className="flex items-center gap-2">
-                    <Bell className="w-4 h-4 text-[#FF6600] fill-[#FDE047]" />
-                    <h4 className="text-xs font-bold">Simulated Push Notification System</h4>
-                  </div>
-                  <p className="text-[11px] text-slate-300">Test live push notification toast overlays for price drops and messages:</p>
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <button
-                      onClick={() => setPushNotification({
-                        id: 'demo-price-' + Date.now(),
-                        title: '📉 Price Drop Alert!',
-                        body: 'Mercedes-Benz G-Class price dropped by ₦2,000,000!',
-                        type: 'price_drop',
-                        productId: 'jiji-car-01',
-                      })}
-                      className="px-3 py-2 bg-[#FF6600] hover:bg-[#E05A00] text-white text-xs font-bold rounded-xl cursor-pointer transition-colors"
-                    >
-                      Test Price Drop
-                    </button>
-                    <button
-                      onClick={() => setPushNotification({
-                        id: 'demo-msg-' + Date.now(),
-                        title: '💬 New Message from Seller',
-                        body: 'Ikeja Certified Wheels sent you a message about Toyota Land Cruiser.',
-                        type: 'message',
-                        productId: 'jiji-car-02',
-                      })}
-                      className="px-3 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold rounded-xl cursor-pointer transition-colors"
-                    >
-                      Test New Message
-                    </button>
-                  </div>
-                </div>
-
                 {isEditingProfile ? (
                   <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3 text-xs">
                     <h4 className="font-bold text-slate-900 pb-2 border-b border-slate-100">
@@ -1410,13 +1575,23 @@ export default function App() {
                     </h4>
 
                     <div>
-                      <label className="block font-semibold text-slate-700 mb-1">{t.profileImage} (URL)</label>
-                      <input
-                        type="text"
-                        value={profileData.profileImage}
-                        onChange={(e) => setProfileData({ ...profileData, profileImage: e.target.value })}
-                        className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
-                      />
+                      <label className="block font-semibold text-slate-700 mb-1">{t.profileImage}</label>
+                      <label className="flex items-center gap-2 rounded-xl border border-dashed border-orange-300 bg-orange-50 p-3 text-xs font-semibold text-[#D94F00] cursor-pointer">
+                        <UploadCloud className="w-4 h-4" />
+                        <span>Choose a new profile photo</span>
+                        <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.currentTarget.value = '';
+                          if (!file) return;
+                          try {
+                            const uploaded = await uploadDiasFile(file, 'profile');
+                            if (uploaded.url) setProfileData(previous => ({ ...previous, profileImage: uploaded.url! }));
+                          } catch (error) {
+                            alert(error instanceof Error ? error.message : 'Profile photo upload failed.');
+                          }
+                        }} />
+                      </label>
+                      {profileData.profileImage && <img src={profileData.profileImage} alt="Profile preview" className="mt-2 h-14 w-14 rounded-full object-cover border border-slate-200" />}
                     </div>
 
                     <div>
@@ -1431,37 +1606,20 @@ export default function App() {
 
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">{t.verifiedPhone}</label>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={profileData.phone}
-                          onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
-                          className="flex-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
-                        />
-                        <span className="px-3 py-2 bg-orange-100 text-[#FF6600] font-bold rounded-lg flex items-center gap-1 text-[11px]">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Verified
-                        </span>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-slate-700 mb-1">{t.validIdSubmission}</label>
-                      <select
-                        value={profileData.idType}
-                        onChange={(e) => setProfileData({ ...profileData, idType: e.target.value })}
-                        className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 mb-1"
-                      >
-                        <option>National Identity Card (NIN)</option>
-                        <option>International Passport</option>
-                        <option>Driver's License</option>
-                      </select>
                       <input
-                        type="text"
-                        value={profileData.idNumber}
-                        onChange={(e) => setProfileData({ ...profileData, idNumber: e.target.value })}
-                        placeholder="Enter ID Number / Upload Photo"
+                        type="tel"
+                        value={profileData.phone}
+                        onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
+                        placeholder="+234..."
                         className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
                       />
+                      <p className="mt-1 text-[10px] text-slate-500">Phone number is saved but is not marked verified until a verification process is completed.</p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <p className="font-semibold text-slate-700">{t.validIdSubmission}</p>
+                      <p className="mt-1 text-[11px] text-slate-600">Seller verification status: <strong>{accountProfile?.sellerVerificationStatus?.replace('_', ' ') || 'Not submitted'}</strong></p>
+                      <p className="mt-1 text-[10px] text-slate-500">Identity documents are uploaded privately and reviewed by Dias administrators. They cannot be edited here.</p>
                     </div>
 
                     <div>
@@ -1476,20 +1634,29 @@ export default function App() {
 
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">{t.mapTrackerAuth}</label>
-                      <div className="p-2.5 bg-orange-50 rounded-lg border border-orange-200 text-orange-900 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <MapPin className="w-4 h-4 text-[#FF6600]" />
-                          <span className="font-mono text-[11px]">{profileData.gpsCoords}</span>
-                        </div>
-                        <span className="text-[10px] bg-[#FF6600] text-white px-2 py-0.5 rounded-full font-bold">GPS Locked</span>
+                      <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-slate-600 flex items-center gap-2">
+                        <MapPin className="w-4 h-4 text-slate-400" />
+                        <span className="text-[11px]">No GPS location has been shared.</span>
                       </div>
                     </div>
 
                     <button
-                      onClick={() => {
-                        setIsEditingProfile(false);
-                        setProfileSuccessMessage(t.profileUpdated);
-                        setTimeout(() => setProfileSuccessMessage(null), 4000);
+                      onClick={async () => {
+                        if (!accountProfile?.uid) { setIsAuthOpen(true); return; }
+                        try {
+                          const updated = await updateDiasAccountProfile({
+                            displayName: profileData.name,
+                            phone: profileData.phone,
+                            address: profileData.address,
+                            photoURL: profileData.profileImage,
+                          });
+                          setAccountProfile(updated);
+                          setIsEditingProfile(false);
+                          setProfileSuccessMessage('Your profile has been saved securely.');
+                          setTimeout(() => setProfileSuccessMessage(null), 4000);
+                        } catch (error) {
+                          alert(error instanceof Error ? error.message : 'Your profile could not be saved.');
+                        }
                       }}
                       className="w-full py-2.5 bg-[#FF6600] hover:bg-[#E05A00] text-white font-bold rounded-xl shadow-md cursor-pointer"
                     >
@@ -1499,8 +1666,8 @@ export default function App() {
                 ) : (
                   <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 text-xs">
                     <div className="p-3.5 flex justify-between items-center">
-                      <span className="text-slate-500 font-medium">Valid ID Type</span>
-                      <span className="font-bold text-slate-900">{profileData.idType} ({profileData.idNumber})</span>
+                      <span className="text-slate-500 font-medium">Seller verification</span>
+                      <span className="font-bold text-slate-900 capitalize">{accountProfile?.sellerVerificationStatus?.replace('_', ' ') || 'Not submitted'}</span>
                     </div>
                     <div className="p-3.5 flex justify-between items-center">
                       <span className="text-slate-500 font-medium">Secured Address</span>
@@ -1508,13 +1675,13 @@ export default function App() {
                     </div>
                     <div className="p-3.5 flex justify-between items-center">
                       <span className="text-slate-500 font-medium">GPS Location Tracker</span>
-                      <span className="font-bold text-orange-700">{profileData.gpsCoords}</span>
+                      <span className="font-bold text-slate-500">Not shared</span>
                     </div>
                     <button 
                       onClick={() => setIsEditingProfile(true)}
                       className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 font-bold text-[#FF6600] cursor-pointer"
                     >
-                      <span>Update Identification & Address</span>
+                      <span>Update Profile & Address</span>
                       <span>→</span>
                     </button>
                   </div>
@@ -1541,6 +1708,13 @@ export default function App() {
                     <span>{t.postNewAd}</span>
                     <span className="text-[#FF6600] font-bold">+ SELL</span>
                   </button>
+                  <button
+                    onClick={() => setActiveTab('orders')}
+                    className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 cursor-pointer"
+                  >
+                    <span>My order requests</span>
+                    <span className="text-slate-400">{orders.length}</span>
+                  </button>
                   <button 
                     onClick={() => setActiveTab('saved')}
                     className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 cursor-pointer"
@@ -1549,7 +1723,7 @@ export default function App() {
                     <span className="text-slate-400">{savedProducts.length}</span>
                   </button>
                   <button 
-                    onClick={() => alert('Diaspora Mall Trust & Hub Verification: All items are physically inspected before payments are captured.')}
+                    onClick={() => alert('Marketplace safety: verify the seller and item independently, agree delivery and inspection details before payment, and never send money under pressure. Dias does not currently provide escrow or guaranteed physical inspection.')}
                     className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 text-orange-700 font-bold cursor-pointer"
                   >
                     <span>{t.trustInspectionPolicy}</span>
@@ -1602,9 +1776,24 @@ export default function App() {
           activeCity={activeCity}
           onAddProduct={handleAddProduct}
           sellerSubscription={sellerSubscription}
-          currentActiveCount={products.filter(p => (p.seller.id === 'seller-current-user' || p.seller.storeName === 'Diaspora Trader' || p.seller.storeName === 'My Verified Store') && (p.status === 'approved' || !p.status)).length}
+          currentActiveCount={products.filter(p => p.seller.id === accountProfile?.uid && (p.status === 'approved' || !p.status)).length}
           onOpenPlansModal={() => setIsPlansModalOpen(true)}
+          sellerName={accountProfile?.displayName || ''}
+          sellerVerified={accountProfile?.sellerVerificationStatus === 'approved'}
         />
+
+        {resetPasswordToken && (
+          <ResetPasswordModal
+            token={resetPasswordToken}
+            onClose={() => {
+              setResetPasswordToken(null);
+              window.history.replaceState({}, '', '/');
+            }}
+            onComplete={() => {
+              window.history.replaceState({}, '', '/');
+            }}
+          />
+        )}
 
         <AuthModal
           isOpen={isAuthOpen}
@@ -1620,17 +1809,28 @@ export default function App() {
           isOpen={isCompleteRegOpen}
           onClose={() => setIsCompleteRegOpen(false)}
           userEmail={completeRegEmail}
-          onCompleteSubmission={(data) => {
-            setProfileData(prev => ({
-              ...prev,
-              name: data.fullName,
-              phone: data.phone,
-              address: data.address,
-              profileImage: data.profileImage,
-              idType: data.idType,
-              idNumber: data.idNumber,
-            }));
-            setAccountStatus('pending_review');
+          onCompleteSubmission={async (data) => {
+            if (!accountProfile?.uid) {
+              alert('Please sign in before submitting seller verification.');
+              setIsAuthOpen(true);
+              return;
+            }
+            try {
+              await submitSellerVerification(accountProfile.uid, data);
+              setProfileData(prev => ({
+                ...prev,
+                name: data.fullName,
+                phone: data.phone,
+                address: data.address,
+                profileImage: data.profileImage,
+                idType: data.idType,
+                idNumber: data.idNumber,
+              }));
+              setAccountStatus('pending_review');
+              alert('Your seller verification details have been submitted for admin review.');
+            } catch (error) {
+              alert(error instanceof Error ? error.message : 'Your verification details could not be submitted.');
+            }
           }}
         />
 
@@ -1641,14 +1841,17 @@ export default function App() {
           onApproveProduct={handleApproveProduct}
           onRejectProduct={handleRejectProduct}
           isAdmin={isAdmin}
-          onToggleAdmin={() => setIsAdmin(!isAdmin)}
           sellerPlans={sellerPlans}
-          onUpdateSellerPlans={setSellerPlans}
+          onUpdateSellerPlans={handleUpdateSellerPlans}
           promotionPackages={promotionPackages}
-          onUpdatePromotionPackages={setPromotionPackages}
+          onUpdatePromotionPackages={handleUpdatePromotionPackages}
           adCampaigns={adCampaigns}
-          onUpdateAdCampaigns={setAdCampaigns}
+          onUpdateAdCampaigns={handleUpdateAdCampaigns}
           transactions={transactions}
+          paymentRequests={paymentRequests}
+          sellerVerifications={sellerVerifications}
+          onReviewSellerVerification={handleReviewSellerVerification}
+          onReviewPaymentRequest={handleReviewPaymentRequest}
         />
 
         <PromoteListingModal
@@ -1657,6 +1860,7 @@ export default function App() {
           product={selectedProductToPromote}
           packages={promotionPackages}
           subscription={sellerSubscription}
+          userId={accountProfile?.uid || null}
           onActivatePromotion={handleActivatePromotion}
         />
 
@@ -1665,21 +1869,33 @@ export default function App() {
           onClose={() => setIsPlansModalOpen(false)}
           plans={sellerPlans}
           currentSubscription={sellerSubscription}
+          userId={accountProfile?.uid || null}
           onSelectPlan={handleUpgradeSubscription}
         />
 
-        <PushPermissionModal
-          isOpen={isPushModalOpen}
-          onAllow={handleAllowPush}
-          onDismiss={handleDismissPush}
+        <CartDrawer
+          isOpen={isCartOpen}
+          onClose={() => setIsCartOpen(false)}
+          cartItems={cartItems}
+          onRemoveItem={handleRemoveCartItem}
+          onClearCart={handleClearCart}
+          onCreateOrder={handleCreateOrder}
+          selectedCurrency="NGN"
+          currencyRate={1}
+          currencySymbol="₦"
         />
 
         <NotificationsModal
           isOpen={isNotificationsOpen}
           onClose={() => setIsNotificationsOpen(false)}
           notifications={notifications}
-          onMarkAllAsRead={() => {
-            setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+          onMarkAllAsRead={async () => {
+            try {
+              await markAllDiasNotificationsRead();
+              setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+            } catch (error) {
+              alert(error instanceof Error ? error.message : 'Notifications could not be marked as read.');
+            }
           }}
         />
 

@@ -1,11 +1,32 @@
-name = "diaspora-image-upload"
-main = "upload-worker.js"
-compatibility_date = "2024-11-01"
+name = "diaspora-mall-api"
+main = "api-worker.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "diaspora-mall"
+database_id = "0cf6868f-b621-42d4-a79b-0192ee21cf7b"
+migrations_dir = "migrations"
 
 [[r2_buckets]]
-binding = "IMAGES"
-bucket_name = "diaspora-listing-images"
+binding = "PUBLIC_MEDIA"
+bucket_name = "dias-public-media"
+
+[[r2_buckets]]
+binding = "PRIVATE_FILES"
+bucket_name = "dias-private-files"
+
+[[send_email]]
+name = "EMAIL"
 
 [vars]
-# Public address of the R2 bucket (custom domain recommended)
-PUBLIC_BASE_URL = "https://images.example.com"
+# Set these in Cloudflare Worker settings after creating the Pages project/domain.
+APP_ORIGIN = ""
+ALLOWED_ORIGINS = ""
+PUBLIC_MEDIA_BASE_URL = ""
+FIREBASE_PROJECT_ID = ""
+MAIL_FROM = ""
+
+[triggers]
+crons = ["0 3 * * *"]

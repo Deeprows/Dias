@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'i18n.dart';
 import 'image_upload.dart';
+import 'dias_api.dart';
 
 const Color kBrandOrange = Color(0xFFFF6600);
 const Color kNavy = Color(0xFF0F172A);
@@ -16,433 +17,172 @@ String formatNaira(num v) {
 // ---------------------------------------------------------------------------
 class SalesAnalyticsCard extends StatefulWidget {
   final String traderName;
-  const SalesAnalyticsCard({super.key, this.traderName = 'Diaspora Trader'});
+  final bool isLoggedIn;
+  const SalesAnalyticsCard({super.key, this.traderName = 'Dias seller', this.isLoggedIn = false});
 
   @override
   State<SalesAnalyticsCard> createState() => _SalesAnalyticsCardState();
 }
 
-class _RangeData {
-  final String total;
-  final String growth;
-  final String escrow;
-  final List<String> labels;
-  final List<double> values;
-  const _RangeData(this.total, this.growth, this.escrow, this.labels, this.values);
-}
-
 class _SalesAnalyticsCardState extends State<SalesAnalyticsCard> {
-  String _range = '6M';
+  Map<String, dynamic>? _data;
+  bool _loading = false;
+  String? _error;
 
-  static const Map<String, _RangeData> _ranges = {
-    '6M': _RangeData(
-      '₦84,500,000',
-      '+24%',
-      '₦18,200,000',
-      ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'],
-      [12500000, 18400000, 24000000, 31200000, 45000000, 58500000],
-    ),
-    '30D': _RangeData(
-      '₦58,500,000',
-      '+18%',
-      '₦18,200,000',
-      ['W1', 'W2', 'W3', 'W4'],
-      [9800000, 14200000, 16500000, 18000000],
-    ),
-    '7D': _RangeData(
-      '₦14,200,000',
-      '+9%',
-      '₦6,400,000',
-      ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-      [1400000, 2100000, 1800000, 2600000, 2200000, 2500000, 1600000],
-    ),
-  };
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isLoggedIn) _load();
+  }
 
-  static const List<Map<String, dynamic>> _topCategories = [
-    {'name': 'Toyotas / SUVs', 'sales': 34},
-    {'name': 'MacBooks / Tech', 'sales': 28},
-    {'name': 'Designer Fashion', 'sales': 19},
-    {'name': 'Real Estate / Land', 'sales': 8},
-  ];
+  @override
+  void didUpdateWidget(covariant SalesAnalyticsCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isLoggedIn && !oldWidget.isLoggedIn) _load();
+    if (!widget.isLoggedIn && oldWidget.isLoggedIn) {
+      setState(() { _data = null; _loading = false; _error = null; });
+    }
+  }
+
+  Future<void> _load() async {
+    if (!widget.isLoggedIn) return;
+    setState(() { _loading = true; _error = null; });
+    try {
+      final result = await DiasApi.fetchSellerAnalytics();
+      if (mounted) setState(() => _data = result);
+    } catch (error) {
+      if (mounted) setState(() => _error = error is DiasApiException ? error.message : 'Seller activity could not be loaded.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _money(dynamic minor) {
+    final value = ((minor as num?) ?? 0).round() ~/ 100;
+    final raw = value.toString();
+    final formatted = raw.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => ',');
+    return '₦$formatted';
+  }
+
+  Widget _metric(String label, String value, IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 17),
+          const SizedBox(width: 8),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(value, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+            Text(label, style: const TextStyle(color: Colors.grey, fontSize: 10)),
+          ])),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final data = _ranges[_range]!;
-
+    final listings = _data?['listings'] is Map ? Map<String, dynamic>.from(_data!['listings'] as Map) : <String, dynamic>{};
+    final orders = _data?['orders'] is Map ? Map<String, dynamic>.from(_data!['orders'] as Map) : <String, dynamic>{};
+    final top = List<Map<String, dynamic>>.from(_data?['topListings'] as List? ?? []);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Header banner
         Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(18),
+            gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(color: kBrandOrange, borderRadius: BorderRadius.circular(12)),
-                    child: const Icon(Icons.trending_up, color: Colors.white, size: 18),
-                  ),
+                  const Icon(Icons.insights, color: kBrandOrange, size: 20),
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('My Sales & Escrow Analytics',
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
-                        Text('${widget.traderName} Performance Dashboard',
-                            style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10),
-                            overflow: TextOverflow.ellipsis),
-                      ],
-                    ),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Seller Activity', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                    Text(widget.traderName, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
+                  ])),
+                  IconButton(
+                    tooltip: 'Refresh activity',
+                    onPressed: _loading || !widget.isLoggedIn ? null : _load,
+                    icon: const Icon(Icons.refresh, color: Colors.white, size: 19),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E293B),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF334155)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: _ranges.keys.map((r) {
-                    final selected = r == _range;
-                    return GestureDetector(
-                      onTap: () => setState(() => _range = r),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: selected ? kBrandOrange : Colors.transparent,
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        child: Text(r,
-                            style: TextStyle(
-                                color: selected ? Colors.white : const Color(0xFF94A3B8),
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold)),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _kpiBox('Total Revenue', data.total, kBrandOrange, trailing: data.growth, trailingColor: const Color(0xFF34D399), trailingIcon: Icons.north_east),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _kpiBox('Pending Escrow Payouts', data.escrow, const Color(0xFFFBBF24), trailing: 'Held', trailingColor: const Color(0xFFFCD34D), trailingIcon: Icons.lock_outline),
-                  ),
-                ],
-              ),
+              if (!widget.isLoggedIn)
+                const Text('Sign in to view your real listing and order activity.', style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11))
+              else if (_loading && _data == null)
+                const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(color: kBrandOrange)))
+              else if (_error != null)
+                Text(_error!, style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 11))
+              else ...[
+                Row(children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Confirmed payments to Dias', style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 10)),
+                    Text(_money(_data?['revenueMinor']), style: const TextStyle(color: kBrandOrange, fontSize: 19, fontWeight: FontWeight.w900)),
+                    const Text('Plans and promotions only', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 9)),
+                  ])),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Listing views', style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 10)),
+                    Text('${listings['views'] ?? 0}', style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
+                    const Text('Unique visitor/day counts', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 9)),
+                  ])),
+                ]),
+              ],
             ],
           ),
         ),
-        const SizedBox(height: 10),
-
-        // Metrics row
-        Row(
-          children: [
-            Expanded(child: _metric(Icons.shopping_bag_outlined, kBrandOrange, '78', 'Completed Orders')),
+        const SizedBox(height: 9),
+        if (widget.isLoggedIn && _data != null) ...[
+          Row(children: [
+            Expanded(child: _metric('Order requests', '${orders['total'] ?? 0}', Icons.shopping_bag_outlined, kBrandOrange)),
             const SizedBox(width: 8),
-            Expanded(child: _metric(Icons.verified_user_outlined, const Color(0xFF059669), '100%', 'Escrow Success')),
+            Expanded(child: _metric('Completed', '${orders['completed'] ?? 0}', Icons.check_circle_outline, Colors.green)),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: _metric('Live listings', '${listings['active'] ?? 0}', Icons.storefront_outlined, Colors.blue)),
             const SizedBox(width: 8),
-            Expanded(child: _metric(Icons.timer_outlined, const Color(0xFFF59E0B), '< 5 mins', 'Avg Response')),
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        // Revenue chart
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey.shade200),
+            Expanded(child: _metric('Pending review', '${listings['pending'] ?? 0}', Icons.hourglass_empty, Colors.amber)),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: _metric('Marked sold', '${listings['sold'] ?? 0}', Icons.sell_outlined, Colors.teal)),
+            const SizedBox(width: 8),
+            Expanded(child: _metric('Total listings', '${listings['total'] ?? 0}', Icons.inventory_2_outlined, Colors.blueGrey)),
+          ]),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.grey.shade200)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Most viewed listings', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+              const SizedBox(height: 8),
+              if (top.isEmpty) const Text('Your listing views will appear here as buyers visit your adverts.', style: TextStyle(color: Colors.grey, fontSize: 10))
+              else ...top.map((item) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(children: [
+                  Expanded(child: Text((item['title'] ?? 'Listing').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11))),
+                  Text('${item['view_count'] ?? 0} views', style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold)),
+                ]),
+              )),
+            ]),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.bar_chart, color: kBrandOrange, size: 18),
-                  const SizedBox(width: 6),
-                  const Expanded(
-                    child: Text('Revenue & Escrow Growth (NGN)',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.shade50,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.orange.shade200),
-                    ),
-                    child: const Text('Hub Verified',
-                        style: TextStyle(color: kBrandOrange, fontSize: 9.5, fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 170,
-                width: double.infinity,
-                child: CustomPaint(
-                  painter: _AreaChartPainter(values: data.values, labels: data.labels),
-                ),
-              ),
-            ],
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('Order requests are not proof of payment. Dias does not hold escrow funds or collect purchase payments through this dashboard.', style: TextStyle(color: Colors.grey, fontSize: 10)),
           ),
-        ),
-        const SizedBox(height: 10),
-
-        // Top categories
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: const [
-                  Row(
-                    children: [
-                      Icon(Icons.shopping_bag_outlined, color: Color(0xFF059669), size: 18),
-                      SizedBox(width: 6),
-                      Text('Top Categories by Sales Volume',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              ..._topCategories.map((c) {
-                final sales = c['sales'] as int;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 104,
-                        child: Text(c['name'] as String,
-                            style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
-                            overflow: TextOverflow.ellipsis),
-                      ),
-                      Expanded(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final w = constraints.maxWidth * (sales / 40.0);
-                            return Stack(
-                              children: [
-                                Container(
-                                  height: 14,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF1F5F9),
-                                    borderRadius: BorderRadius.circular(7),
-                                  ),
-                                ),
-                                Container(
-                                  height: 14,
-                                  width: w,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF0A3D2E),
-                                    borderRadius: BorderRadius.circular(7),
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text('$sales', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                );
-              }),
-              const Align(
-                alignment: Alignment.centerRight,
-                child: Text('Units Sold', style: TextStyle(fontSize: 9.5, color: Colors.grey)),
-              ),
-            ],
-          ),
-        ),
+        ],
       ],
     );
   }
-
-  Widget _kpiBox(String label, String value, Color valueColor,
-      {required String trailing, required Color trailingColor, required IconData trailingIcon}) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.06),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.12)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(value, style: TextStyle(color: valueColor, fontSize: 17, fontWeight: FontWeight.w900)),
-          ),
-          const SizedBox(height: 2),
-          Row(
-            children: [
-              Icon(trailingIcon, size: 11, color: trailingColor),
-              const SizedBox(width: 2),
-              Text(trailing, style: TextStyle(color: trailingColor, fontSize: 10, fontWeight: FontWeight.bold)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _metric(IconData icon, Color color, String value, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(height: 4),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
-          const SizedBox(height: 2),
-          Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 9.5, color: Colors.grey)),
-        ],
-      ),
-    );
-  }
 }
 
-class _AreaChartPainter extends CustomPainter {
-  final List<double> values;
-  final List<String> labels;
-  _AreaChartPainter({required this.values, required this.labels});
-
-  void _drawText(Canvas canvas, String text, Offset offset, {bool rightAlign = false, bool center = false}) {
-    final tp = TextPainter(
-      text: TextSpan(text: text, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 9)),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    double dx = offset.dx;
-    if (rightAlign) dx = offset.dx - tp.width;
-    if (center) dx = offset.dx - tp.width / 2;
-    tp.paint(canvas, Offset(dx, offset.dy - tp.height / 2));
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (values.isEmpty) return;
-    const left = 38.0;
-    const right = 8.0;
-    const top = 8.0;
-    const bottom = 20.0;
-    final chartW = size.width - left - right;
-    final chartH = size.height - top - bottom;
-
-    double maxV = values.reduce((a, b) => a > b ? a : b) * 1.1;
-    if (maxV <= 0) maxV = 1;
-
-    final gridPaint = Paint()
-      ..color = const Color(0xFFE2E8F0)
-      ..strokeWidth = 1;
-
-    for (int i = 0; i <= 4; i++) {
-      final y = top + chartH * (i / 4);
-      canvas.drawLine(Offset(left, y), Offset(size.width - right, y), gridPaint);
-      final v = maxV * (1 - i / 4);
-      final label = v >= 10000000 ? '₦${(v / 1000000).toStringAsFixed(0)}M' : '₦${(v / 1000000).toStringAsFixed(1)}M';
-      _drawText(canvas, label, Offset(left - 4, y), rightAlign: true);
-    }
-
-    final points = <Offset>[];
-    for (int i = 0; i < values.length; i++) {
-      final x = values.length == 1 ? left + chartW / 2 : left + chartW * (i / (values.length - 1));
-      final y = top + chartH * (1 - values[i] / maxV);
-      points.add(Offset(x, y));
-      _drawText(canvas, labels[i], Offset(x, size.height - 6), center: true);
-    }
-
-    // Smooth line path
-    final line = Path()..moveTo(points.first.dx, points.first.dy);
-    for (int i = 1; i < points.length; i++) {
-      final p0 = points[i - 1];
-      final p1 = points[i];
-      final cx = (p0.dx + p1.dx) / 2;
-      line.cubicTo(cx, p0.dy, cx, p1.dy, p1.dx, p1.dy);
-    }
-
-    final fill = Path.from(line)
-      ..lineTo(points.last.dx, top + chartH)
-      ..lineTo(points.first.dx, top + chartH)
-      ..close();
-
-    final fillPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [kBrandOrange.withOpacity(0.4), kBrandOrange.withOpacity(0.0)],
-      ).createShader(Rect.fromLTWH(left, top, chartW, chartH));
-    canvas.drawPath(fill, fillPaint);
-
-    final linePaint = Paint()
-      ..color = kBrandOrange
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round;
-    canvas.drawPath(line, linePaint);
-
-    final dotFill = Paint()..color = Colors.white;
-    final dotStroke = Paint()
-      ..color = kBrandOrange
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    for (final p in points) {
-      canvas.drawCircle(p, 3.5, dotFill);
-      canvas.drawCircle(p, 3.5, dotStroke);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _AreaChartPainter old) => old.values != values || old.labels != labels;
-}
-
-// ---------------------------------------------------------------------------
-// ADMIN MODERATION ENTRY CARD
-// ---------------------------------------------------------------------------
 class AdminEntryCard extends StatelessWidget {
   final int pendingCount;
   final VoidCallback onTap;
@@ -942,7 +682,7 @@ class PushSimulatorCard extends StatelessWidget {
 // ---------------------------------------------------------------------------
 class IdentityCard extends StatelessWidget {
   final Map<String, String> profile;
-  final ValueChanged<Map<String, String>> onSave;
+  final Future<void> Function(Map<String, String>) onSave;
   const IdentityCard({super.key, required this.profile, required this.onSave});
 
   @override
@@ -955,11 +695,11 @@ class IdentityCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _row('Valid ID Type', '${profile['idType']} (${profile['idNumber']})'),
+          _row('Account name', profile['name'] ?? ''),
           const Divider(height: 1),
-          _row('Secured Address', profile['address'] ?? ''),
+          _row('Phone / WhatsApp', profile['phone'] ?? ''),
           const Divider(height: 1),
-          _row('GPS Location Tracker', profile['gps'] ?? '', valueColor: const Color(0xFFC2410C)),
+          _row('Address', profile['address'] ?? ''),
           const Divider(height: 1),
           InkWell(
             onTap: () => _openEditor(context),
@@ -969,7 +709,7 @@ class IdentityCard extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: const [
-                  Text('Update Identification & Address',
+                  Text('Edit account details',
                       style: TextStyle(color: kBrandOrange, fontWeight: FontWeight.bold, fontSize: 12)),
                   Text('→', style: TextStyle(color: kBrandOrange, fontWeight: FontWeight.bold)),
                 ],
@@ -981,24 +721,24 @@ class IdentityCard extends StatelessWidget {
     );
   }
 
-  Widget _row(String label, String value, {Color? valueColor}) {
+  Widget _row(String label, String value) {
     return Padding(
       padding: const EdgeInsets.all(14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 100,
+            width: 110,
             child: Text(label, style: const TextStyle(color: Colors.black54, fontSize: 12, fontWeight: FontWeight.w500)),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              value,
+              value.isEmpty ? 'Not provided' : value,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.right,
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: valueColor ?? Colors.black87),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.black87),
             ),
           ),
         ],
@@ -1018,7 +758,7 @@ class IdentityCard extends StatelessWidget {
 
 class _IdentityEditor extends StatefulWidget {
   final Map<String, String> profile;
-  final ValueChanged<Map<String, String>> onSave;
+  final Future<void> Function(Map<String, String>) onSave;
   const _IdentityEditor({required this.profile, required this.onSave});
 
   @override
@@ -1026,45 +766,34 @@ class _IdentityEditor extends StatefulWidget {
 }
 
 class _IdentityEditorState extends State<_IdentityEditor> {
-  late TextEditingController _name;
-  late TextEditingController _phone;
-  late TextEditingController _idNumber;
-  late TextEditingController _address;
-  late String _idType;
-
-  static const List<String> _idTypes = [
-    'National Identity Card (NIN)',
-    'International Passport',
-    "Driver's License",
-  ];
+  late final TextEditingController _name;
+  late final TextEditingController _phone;
+  late final TextEditingController _address;
+  bool _saving = false;
 
   @override
   void initState() {
     super.initState();
     _name = TextEditingController(text: widget.profile['name']);
     _phone = TextEditingController(text: widget.profile['phone']);
-    _idNumber = TextEditingController(text: widget.profile['idNumber']);
     _address = TextEditingController(text: widget.profile['address']);
-    final current = widget.profile['idType'] ?? _idTypes.first;
-    _idType = _idTypes.contains(current) ? current : _idTypes.first;
   }
 
   @override
   void dispose() {
     _name.dispose();
     _phone.dispose();
-    _idNumber.dispose();
     _address.dispose();
     super.dispose();
   }
 
   InputDecoration _dec(String label) => InputDecoration(
-        labelText: label,
-        isDense: true,
-        filled: true,
-        fillColor: const Color(0xFFF8FAFC),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-      );
+    labelText: label,
+    isDense: true,
+    filled: true,
+    fillColor: const Color(0xFFF8FAFC),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -1079,56 +808,17 @@ class _IdentityEditorState extends State<_IdentityEditor> {
             Row(
               children: [
                 const Expanded(
-                  child: Text('Upgrade Profile & Verify Identity',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: Text('Edit account details', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 ),
                 IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
               ],
             ),
             const SizedBox(height: 8),
-            TextField(controller: _name, decoration: _dec('Full Name / Store Name')),
+            TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: _dec('Full name')),
             const SizedBox(height: 10),
-            TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: _dec('Verified Phone Number')),
+            TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: _dec('Phone / WhatsApp')),
             const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: _idType,
-              isExpanded: true,
-              decoration: _dec('Valid Means of ID'),
-              items: _idTypes.map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontSize: 13)))).toList(),
-              onChanged: (v) => setState(() => _idType = v ?? _idType),
-            ),
-            const SizedBox(height: 10),
-            TextField(controller: _idNumber, decoration: _dec('ID Number')),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _address,
-              maxLines: 2,
-              decoration: _dec('Physical Address (hidden from the public, secured by Diaspora Mall)'),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.orange.shade50,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.orange.shade200),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.location_on, color: kBrandOrange, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(widget.profile['gps'] ?? '',
-                        style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(color: kBrandOrange, borderRadius: BorderRadius.circular(10)),
-                    child: const Text('GPS Locked', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              ),
-            ),
+            TextField(controller: _address, maxLines: 2, decoration: _dec('Address')),
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
@@ -1139,17 +829,26 @@ class _IdentityEditorState extends State<_IdentityEditor> {
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                onPressed: () {
-                  final updated = Map<String, String>.from(widget.profile);
-                  updated['name'] = _name.text.trim().isEmpty ? (widget.profile['name'] ?? '') : _name.text.trim();
-                  updated['phone'] = _phone.text.trim();
-                  updated['idType'] = _idType;
-                  updated['idNumber'] = _idNumber.text.trim();
-                  updated['address'] = _address.text.trim();
-                  widget.onSave(updated);
-                  Navigator.pop(context);
+                onPressed: _saving ? null : () async {
+                  setState(() => _saving = true);
+                  final updated = Map<String, String>.from(widget.profile)
+                    ..['name'] = _name.text.trim()
+                    ..['phone'] = _phone.text.trim()
+                    ..['address'] = _address.text.trim();
+                  try {
+                    await widget.onSave(updated);
+                    if (mounted) Navigator.pop(context);
+                  } catch (error) {
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(error is DiasApiException ? error.message : 'Profile could not be saved.')),
+                    );
+                  } finally {
+                    if (mounted) setState(() => _saving = false);
+                  }
                 },
-                child: const Text('Save & Verify Profile', style: TextStyle(fontWeight: FontWeight.bold)),
+                child: _saving
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('Save profile', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ),
           ],

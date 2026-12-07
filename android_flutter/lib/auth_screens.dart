@@ -1,6 +1,11 @@
 import 'dart:math' as math;
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import 'dias_api.dart';
+import 'image_upload.dart';
 
 // Diaspora Mall - Sign In / Register flow.
 // Mirrors the webview: Sign in sheet -> Complete Your Verified Profile
@@ -21,6 +26,7 @@ class DiasporaAuthResult {
   const DiasporaAuthResult({
     required this.name,
     required this.email,
+    this.uid = '',
     this.phone = '',
     this.role = 'buyer',
     this.verified = true,
@@ -34,6 +40,7 @@ class DiasporaAuthResult {
 
   final String name;
   final String email;
+  final String uid;
   final String phone;
   final String role;
   final bool verified;
@@ -49,35 +56,22 @@ typedef DiasporaAuthCallback = void Function(DiasporaAuthResult result);
 
 /// Opens the sign in / register dialog.
 ///
-/// [onPickIdDocument] can return the chosen file name (wire it to
-/// image_picker / file_picker). When it is null a demo attachment is used.
+/// [onPickIdDocument] returns a local file path selected by the platform file picker.
 Future<void> showDiasporaAuthDialog(
   BuildContext context, {
   bool initialRegister = false,
   required DiasporaAuthCallback onAuthenticated,
   Future<String?> Function()? onPickIdDocument,
 }) {
-  return showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: 'Close',
-    barrierColor: Colors.black.withOpacity(0.55),
-    transitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (ctx, _, __) => _AuthFlow(
-      initialRegister: initialRegister,
-      onAuthenticated: onAuthenticated,
-      onPickIdDocument: onPickIdDocument,
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => _AuthFlow(
+        initialRegister: initialRegister,
+        onAuthenticated: onAuthenticated,
+        onPickIdDocument: onPickIdDocument,
+      ),
     ),
-    transitionBuilder: (ctx, anim, _, child) {
-      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
-      return FadeTransition(
-        opacity: curved,
-        child: SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(curved),
-          child: child,
-        ),
-      );
-    },
   );
 }
 
@@ -129,8 +123,6 @@ class _AuthFlow extends StatefulWidget {
 }
 
 class _AuthFlowState extends State<_AuthFlow> {
-  static const String _googleEmail = 'user.gmail@gmail.com';
-
   late bool _register = widget.initialRegister;
   _Stage _stage = _Stage.auth;
   bool _busy = false;
@@ -151,12 +143,15 @@ class _AuthFlowState extends State<_AuthFlow> {
   final _pBio = TextEditingController();
   final _pPhone = TextEditingController();
   final _pAddress = TextEditingController();
-  final _pPhoto = TextEditingController();
   final _pIdNumber = TextEditingController();
   String _profession = _professions.first.value;
   String _country = 'NG';
   String _idType = _idTypes.first;
   String? _docName;
+  String? _docPath;
+  String? _profilePhotoPath;
+  String? _profilePhotoUrl;
+  Map<String, dynamic>? _googleDiasUser;
   bool _agreeCommission = false;
   bool _agreePrivacy = false;
   bool _agreeTerms = false;
@@ -164,7 +159,7 @@ class _AuthFlowState extends State<_AuthFlow> {
   @override
   void dispose() {
     _scroll.dispose();
-    for (final c in [_name, _phone, _email, _pass, _pName, _pBio, _pPhone, _pAddress, _pPhoto, _pIdNumber]) {
+    for (final c in [_name, _phone, _email, _pass, _pName, _pBio, _pPhone, _pAddress, _pIdNumber]) {
       c.dispose();
     }
     super.dispose();
@@ -190,56 +185,134 @@ class _AuthFlowState extends State<_AuthFlow> {
     FocusScope.of(context).unfocus();
     final errs = <String, String>{};
     final email = _email.text.trim();
-    if (_register && _name.text.trim().length < 2) {
-      errs['name'] = 'Please enter your full name.';
-    }
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      errs['email'] = 'Enter a valid email address.';
-    }
-    if (_pass.text.length < 6) {
-      errs['pass'] = 'Password must be at least 6 characters.';
-    }
+    if (_register && _name.text.trim().length < 2) errs['name'] = 'Please enter your full name.';
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) errs['email'] = 'Enter a valid email address.';
+    if (_pass.text.length < 10) errs['pass'] = 'Password must be at least 10 characters.';
     if (errs.isNotEmpty) {
       setState(() => _errors = errs);
       return;
     }
 
-    setState(() {
-      _errors = {};
-      _busy = true;
-    });
-    await Future<void>.delayed(const Duration(milliseconds: 700));
-    if (!mounted) return;
-
-    final name = _register ? _name.text.trim() : email.split('@').first;
-    widget.onAuthenticated(DiasporaAuthResult(
-      name: name.isNotEmpty ? name : 'Verified Member',
-      email: email,
-      phone: _register ? _phone.text.trim() : '',
-      role: _role,
-      verified: true,
-      isNewAccount: _register,
-    ));
-    Navigator.of(context).pop();
+    setState(() { _errors = {}; _busy = true; });
+    try {
+      final response = _register
+          ? await DiasApi.register(_name.text.trim(), email, _pass.text, phone: _phone.text.trim())
+          : await DiasApi.login(email, _pass.text);
+      final user = Map<String, dynamic>.from(response['user'] as Map);
+      if (!mounted) return;
+      widget.onAuthenticated(DiasporaAuthResult(
+        uid: (user['uid'] ?? user['id'] ?? '').toString(),
+        name: (user['displayName'] ?? email.split('@').first).toString(),
+        email: (user['email'] ?? email).toString(),
+        phone: (user['phone'] ?? '').toString(),
+        role: (user['role'] ?? 'buyer').toString(),
+        verified: user['emailVerified'] == true,
+        pendingReview: user['sellerVerificationStatus'] == 'pending_review',
+        isNewAccount: _register,
+      ));
+      if (_register && user['emailVerified'] != true && mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Verify your email'),
+            content: const Text('We sent a verification link to your email address. Open it before uploading documents or posting listings.'),
+            actions: [
+              TextButton(
+                onPressed: () async {
+                  try {
+                    final result = await DiasApi.resendVerification();
+                    if (dialogContext.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text((result['message'] ?? 'Verification email sent.').toString())));
+                  } catch (error) {
+                    if (dialogContext.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Could not resend verification email.')));
+                  }
+                },
+                child: const Text('Resend email'),
+              ),
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Continue')),
+            ],
+          ),
+        );
+      }
+      if (mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted) setState(() => _errors = {'auth': error is DiasApiException ? error.message : 'Unable to authenticate. Please try again.'});
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
-  void _continueWithGoogle() {
+  Future<void> _forgotPassword() async {
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      setState(() => _errors = {'email': 'Enter your account email first.'});
+      return;
+    }
+    setState(() { _busy = true; _errors = {}; });
+    try {
+      final result = await DiasApi.requestPasswordReset(email);
+      if (mounted) setState(() => _errors = {'auth': (result['message'] ?? 'If the account exists, a password reset email has been sent.').toString()});
+    } catch (error) {
+      if (mounted) setState(() => _errors = {'auth': error is DiasApiException ? error.message : 'Password reset could not be requested.'});
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _continueWithGoogle() async {
     FocusScope.of(context).unfocus();
-    _setStage(_Stage.profile);
+    setState(() { _busy = true; _errors = {}; });
+    try {
+      final response = await DiasApi.signInWithGoogle();
+      final user = Map<String, dynamic>.from(response['user'] as Map);
+      _googleDiasUser = user;
+      _email.text = (user['email'] ?? '').toString();
+      _pName.text = (user['displayName'] ?? '').toString();
+      _pPhone.text = (user['phone'] ?? '').toString();
+      if (!mounted) return;
+      if (user['sellerVerificationStatus'] == 'approved' || user['sellerVerificationStatus'] == 'pending_review') {
+        widget.onAuthenticated(DiasporaAuthResult(
+          uid: (user['uid'] ?? user['id'] ?? '').toString(),
+          name: (user['displayName'] ?? '').toString(),
+          email: (user['email'] ?? '').toString(),
+          phone: (user['phone'] ?? '').toString(),
+          role: (user['role'] ?? 'buyer').toString(),
+          verified: user['emailVerified'] == true,
+          pendingReview: user['sellerVerificationStatus'] == 'pending_review',
+        ));
+        if (user['sellerVerificationStatus'] == 'approved') {
+          Navigator.of(context).pop();
+        } else {
+          _setStage(_Stage.review);
+        }
+      } else {
+        _setStage(_Stage.profile);
+      }
+    } catch (error) {
+      if (mounted) setState(() => _errors = {'auth': error is DiasApiException ? error.message : 'Google sign-in failed. Please try again.'});
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _pickDocument() async {
     FocusScope.of(context).unfocus();
-    String? picked;
-    if (widget.onPickIdDocument != null) {
-      picked = await widget.onPickIdDocument!();
-    } else {
-      picked = 'id_document_scan.jpg';
-    }
+    final picked = await widget.onPickIdDocument?.call();
+    if (!mounted || picked == null || picked.isEmpty) return;
+    setState(() {
+      _docPath = picked;
+      _docName = picked.split(Platform.pathSeparator).last;
+      _errors.remove('doc');
+    });
+  }
+
+  Future<void> _pickProfilePhoto() async {
+    FocusScope.of(context).unfocus();
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
     if (!mounted || picked == null) return;
     setState(() {
-      _docName = picked;
-      _errors.remove('doc');
+      _profilePhotoPath = picked.path;
+      _profilePhotoUrl = null;
+      _errors.remove('pPhoto');
     });
   }
 
@@ -250,41 +323,56 @@ class _AuthFlowState extends State<_AuthFlow> {
     if (_pBio.text.trim().isEmpty) errs['pBio'] = 'Add a short description of your skills.';
     if (_pPhone.text.trim().length < 7) errs['pPhone'] = 'Enter a valid phone number.';
     if (_pAddress.text.trim().isEmpty) errs['pAddress'] = 'Enter your physical address.';
-    final photo = _pPhoto.text.trim();
-    if (!(photo.startsWith('http://') || photo.startsWith('https://'))) {
-      errs['pPhoto'] = 'Enter a valid image link (https://...).';
-    }
+    if (_profilePhotoPath == null) errs['pPhoto'] = 'Choose a profile photo to upload.';
+    if (_docPath == null) errs['doc'] = 'Please attach your identity document.';
     if (_pIdNumber.text.trim().isEmpty) errs['pId'] = 'Enter your ID number.';
-    if (_docName == null) errs['doc'] = 'Please attach your ID document.';
-    if (!(_agreeCommission && _agreePrivacy && _agreeTerms)) {
-      errs['agree'] = 'Please agree to the Terms of Use, Privacy Policy, and 5% Seller Commission policy.';
-    }
+    if (!(_agreeCommission && _agreePrivacy && _agreeTerms)) errs['agree'] = 'Please agree to the Terms of Use, Privacy Policy, and 5% Seller Commission policy.';
     if (errs.isNotEmpty) {
       setState(() => _errors = errs);
       return;
     }
 
-    setState(() {
-      _errors = {};
-      _busy = true;
-    });
-    await Future<void>.delayed(const Duration(milliseconds: 900));
-    if (!mounted) return;
-
-    widget.onAuthenticated(DiasporaAuthResult(
-      name: _pName.text.trim(),
-      email: _googleEmail,
-      phone: _pPhone.text.trim(),
-      role: 'seller',
-      verified: false,
-      pendingReview: true,
-      profileImage: photo,
-      address: _pAddress.text.trim(),
-      country: _country,
-      profession: _profession,
-    ));
-    setState(() => _busy = false);
-    _setStage(_Stage.review);
+    setState(() { _errors = {}; _busy = true; });
+    try {
+      final photoUrl = await ImageUploader.upload(XFile(_profilePhotoPath!), purpose: 'profile');
+      final document = await DiasApi.uploadPrivateFile(
+        filePath: _docPath!,
+        fileName: _docName ?? 'identity-document',
+        purpose: 'verification',
+      );
+      await DiasApi.submitSellerVerification(
+        legalName: _pName.text.trim(),
+        phone: _pPhone.text.trim(),
+        address: _pAddress.text.trim(),
+        profession: _profession,
+        countryCode: _country,
+        idType: _idType,
+        idNumber: _pIdNumber.text.trim(),
+        documentKey: (document['key'] ?? '').toString(),
+        profileImage: photoUrl,
+        bio: _pBio.text.trim(),
+      );
+      final current = Map<String, dynamic>.from((await DiasApi.me())['user'] as Map);
+      if (!mounted) return;
+      widget.onAuthenticated(DiasporaAuthResult(
+        uid: (current['uid'] ?? current['id'] ?? '').toString(),
+        name: _pName.text.trim(),
+        email: (current['email'] ?? _email.text).toString(),
+        phone: _pPhone.text.trim(),
+        role: (current['role'] ?? 'buyer').toString(),
+        verified: current['emailVerified'] == true,
+        pendingReview: true,
+        profileImage: photoUrl,
+        address: _pAddress.text.trim(),
+        country: _country,
+        profession: _profession,
+      ));
+      _setStage(_Stage.review);
+    } catch (error) {
+      if (mounted) setState(() => _errors = {'profile': error is DiasApiException ? error.message : 'Your seller verification could not be submitted.'});
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   // ───────────────────────── build ─────────────────────────
@@ -292,9 +380,9 @@ class _AuthFlowState extends State<_AuthFlow> {
   @override
   Widget build(BuildContext context) {
     final insets = MediaQuery.of(context).viewInsets.bottom;
-    return Material(
-      type: MaterialType.transparency,
-      child: AnimatedPadding(
+    return Scaffold(
+      backgroundColor: const Color(0xFFF6F3EF),
+      body: AnimatedPadding(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOut,
         padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + insets),
@@ -478,6 +566,7 @@ class _AuthFlowState extends State<_AuthFlow> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_errors['auth'] != null) _errorText(_errors['auth']!),
         _GoogleButton(onTap: _busy ? null : _continueWithGoogle),
         const SizedBox(height: 20),
         Row(
@@ -558,6 +647,13 @@ class _AuthFlowState extends State<_AuthFlow> {
               size: 22,
             ),
             tooltip: _showPass ? 'Hide password' : 'Show password',
+          ),
+        ),
+        if (!_register) Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: _busy ? null : _forgotPassword,
+            child: const Text('Forgot password?', style: TextStyle(color: _orange, fontWeight: FontWeight.w700)),
           ),
         ),
         const SizedBox(height: 22),
@@ -668,9 +764,9 @@ class _AuthFlowState extends State<_AuthFlow> {
             children: [
               const Icon(Icons.shield_outlined, color: _orange, size: 30),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Logged in via Gmail ($_googleEmail). Please provide your full verification details to unlock selling privileges.',
+                  'Google account: ${_email.text}. Upload your documents to apply for seller verification.',
                   style: TextStyle(color: Color(0xFF7C2D12), fontSize: 14, height: 1.4, fontWeight: FontWeight.w500),
                 ),
               ),
@@ -746,13 +842,17 @@ class _AuthFlowState extends State<_AuthFlow> {
           capitalization: TextCapitalization.words,
         ),
         const SizedBox(height: 16),
-        _field(
-          label: 'Profile Photo URL *',
-          controller: _pPhoto,
-          hint: 'https://images.unsplash.com/...',
-          keyboardType: TextInputType.url,
-          errorKey: 'pPhoto',
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _pickProfilePhoto,
+          icon: Icon(_profilePhotoPath == null ? Icons.add_a_photo_outlined : Icons.check_circle_outline),
+          label: Text(_profilePhotoPath == null ? 'Choose profile photo *' : 'Profile photo selected'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: _orangeDeep,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            side: BorderSide(color: _errors['pPhoto'] != null ? _danger : _fieldLine),
+          ),
         ),
+        if (_errors['pPhoto'] != null) _errorText(_errors['pPhoto']!),
         const SizedBox(height: 16),
         _pair(
           (wide) => Column(
@@ -783,6 +883,7 @@ class _AuthFlowState extends State<_AuthFlow> {
         _label('Upload ID Document (NIN / International Passport Scan) *'),
         _uploadTile(),
         if (_errors['doc'] != null) _errorText(_errors['doc']!),
+        if (_errors['profile'] != null) _errorText(_errors['profile']!),
         const SizedBox(height: 16),
         const Divider(color: _line, height: 1),
         const SizedBox(height: 10),
@@ -819,6 +920,23 @@ class _AuthFlowState extends State<_AuthFlow> {
           label: 'Submit Profile & Request Verification',
           loading: _busy,
           onPressed: _submitProfile,
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: _busy ? null : () {
+            final user = _googleDiasUser;
+            if (user == null) return;
+            widget.onAuthenticated(DiasporaAuthResult(
+              uid: (user['uid'] ?? user['id'] ?? '').toString(),
+              name: (user['displayName'] ?? '').toString(),
+              email: (user['email'] ?? '').toString(),
+              phone: (user['phone'] ?? '').toString(),
+              role: (user['role'] ?? 'buyer').toString(),
+              verified: user['emailVerified'] == true,
+            ));
+            Navigator.of(context).pop();
+          },
+          child: const Text('Skip seller verification and continue as a buyer'),
         ),
       ],
     );

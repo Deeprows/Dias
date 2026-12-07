@@ -15,28 +15,28 @@ interface CartDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   cartItems: CartItem[];
-  onUpdateQuantity: (productId: string, quantity: number) => void;
   onRemoveItem: (productId: string) => void;
-  onToggleHubInspection: (productId: string) => void;
   selectedCurrency: string;
   currencyRate: number;
   currencySymbol: string;
   onClearCart: () => void;
+  onCreateOrder: () => Promise<string>;
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
   isOpen,
   onClose,
   cartItems,
-  onUpdateQuantity,
   onRemoveItem,
-  onToggleHubInspection,
   currencyRate,
   currencySymbol,
   onClearCart,
+  onCreateOrder,
 }) => {
   const [checkoutStep, setCheckoutStep] = useState<'cart' | 'checkout' | 'success'>('cart');
   const [orderRef, setOrderRef] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -46,12 +46,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     0
   );
 
-  const hubInspectionUSD = cartItems.reduce(
-    (acc, item) => acc + (item.includeHubInspection ? 15 * item.quantity : 0),
-    0
-  );
-
-  const shippingEstimateUSD = cartItems.length > 0 ? 18 : 0;
+  const hubInspectionUSD = 0;
+  const shippingEstimateUSD = 0;
   const totalUSD = subtotalUSD + hubInspectionUSD + shippingEstimateUSD;
 
   const convertedSubtotal = Math.round(subtotalUSD * currencyRate);
@@ -59,10 +55,19 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const convertedShipping = Math.round(shippingEstimateUSD * currencyRate);
   const convertedTotal = Math.round(totalUSD * currencyRate);
 
-  const handleCompleteOrder = () => {
-    const randomRef = 'DM-ORD-' + Math.floor(100000 + Math.random() * 900000);
-    setOrderRef(randomRef);
-    setCheckoutStep('success');
+  const handleCompleteOrder = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const reference = await onCreateOrder();
+      setOrderRef(reference);
+      setCheckoutStep('success');
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Your order request could not be sent.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleFinish = () => {
@@ -84,7 +89,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             <h2 className="text-base font-bold text-slate-900">
               {checkoutStep === 'cart' && `Shopping Bag (${cartItems.length})`}
               {checkoutStep === 'checkout' && 'Verification & Checkout'}
-              {checkoutStep === 'success' && 'Order Confirmed'}
+              {checkoutStep === 'success' && 'Order Request Sent'}
             </h2>
           </div>
           <button
@@ -150,40 +155,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           </button>
                         </div>
 
-                        {/* Quantity & Hub Inspection Checkbox */}
-                        <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 text-xs">
-                          {/* Quantity selector */}
-                          <div className="flex items-center border border-slate-300 rounded-md bg-white">
-                            <button
-                              onClick={() => onUpdateQuantity(item.product.id, item.quantity - 1)}
-                              className="px-2 py-0.5 text-slate-600 hover:bg-slate-100 font-bold"
-                            >
-                              -
-                            </button>
-                            <span className="px-2.5 text-xs font-bold tabular-numbers">
-                              {item.quantity}
-                            </span>
-                            <button
-                              onClick={() => onUpdateQuantity(item.product.id, item.quantity + 1)}
-                              className="px-2 py-0.5 text-slate-600 hover:bg-slate-100 font-bold"
-                            >
-                              +
-                            </button>
-                          </div>
-
-                          {/* Hub Inspection Toggle */}
-                          <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-medium text-slate-700">
-                            <input
-                              type="checkbox"
-                              checked={item.includeHubInspection}
-                              onChange={() => onToggleHubInspection(item.product.id)}
-                              className="rounded border-slate-300 text-[#0A3D2E] focus:ring-emerald-500"
-                            />
-                            <span className="flex items-center gap-1">
-                              <ShieldCheck className="w-3.5 h-3.5 text-[#D4AF37]" />
-                              <span>Hub Inspection</span>
-                            </span>
-                          </label>
+                        <div className="flex items-center justify-between border-t border-slate-200/60 pt-2 text-xs">
+                          <span className="font-semibold text-slate-600">Quantity</span>
+                          <span className="font-extrabold text-slate-900">{item.quantity} (one listing)</span>
                         </div>
                       </div>
                     );
@@ -195,61 +169,25 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
           {checkoutStep === 'checkout' && (
             <div className="space-y-4 text-xs">
-              <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-900/10 space-y-1.5 text-emerald-950">
-                <div className="flex items-center gap-1.5 font-bold text-[#0A3D2E]">
-                  <Building2 className="w-4 h-4 text-emerald-700" />
-                  <span>Escrow & Physical Hub Routing</span>
+              <div className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-orange-950 space-y-1.5">
+                <div className="flex items-center gap-1.5 font-bold">
+                  <ShieldCheck className="h-4 w-4 text-[#FF6600]" />
+                  <span>Review your order request</span>
                 </div>
-                <p className="text-[11px] text-emerald-900/90 leading-relaxed">
-                  Your funds are protected. Items selected for physical hub inspection are delivered to the local regional hub, 
-                  examined by certified staff, and certified before courier dispatch.
+                <p className="text-[11px] leading-relaxed">
+                  This sends a request to each seller. No card payment, escrow deposit, delivery fee or inspection fee is collected at this stage. Sellers will contact you to confirm availability and agree the next steps.
                 </p>
               </div>
-
-              {/* Delivery Address Form Simulation */}
-              <div className="space-y-2">
-                <h4 className="font-bold text-slate-900">Delivery Address</h4>
-                <input
-                  type="text"
-                  placeholder="Full Name"
-                  defaultValue="Kofi Mensah"
-                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
-                />
-                <input
-                  type="text"
-                  placeholder="Street Address"
-                  defaultValue="45 Kensington High Street"
-                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    placeholder="City"
-                    defaultValue="London"
-                    className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Postal Code"
-                    defaultValue="W8 5ED"
-                    className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
-                  />
-                </div>
-              </div>
-
-              {/* Payment Method Selection */}
-              <div className="space-y-2">
-                <h4 className="font-bold text-slate-900">Protected Payment Method</h4>
-                <div className="p-2.5 rounded-lg border-2 border-[#0A3D2E] bg-emerald-50/40 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Lock className="w-4 h-4 text-[#0A3D2E]" />
-                    <span className="font-semibold text-slate-900">Diaspora Card & Escrow Pay</span>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <h4 className="mb-2 font-bold text-slate-900">Items in this request</h4>
+                {cartItems.map(item => (
+                  <div key={item.product.id} className="flex justify-between gap-3 py-1.5">
+                    <span className="min-w-0 truncate text-slate-600">{item.product.title}</span>
+                    <strong className="shrink-0 text-slate-900">{currencySymbol}{Math.round(item.product.price * currencyRate).toLocaleString()}</strong>
                   </div>
-                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded-sm">
-                    Verified Gate
-                  </span>
-                </div>
+                ))}
               </div>
+              {submitError && <p role="alert" className="rounded-lg bg-red-50 p-2.5 text-xs font-semibold text-red-700">{submitError}</p>}
             </div>
           )}
 
@@ -258,7 +196,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <div className="w-14 h-14 bg-emerald-100 text-[#0A3D2E] rounded-full flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-8 h-8 text-emerald-600" />
               </div>
-              <h3 className="text-base font-bold text-slate-900">Order Placed Successfully!</h3>
+              <h3 className="text-base font-bold text-slate-900">Order request sent!</h3>
               <p className="text-xs text-slate-500 font-mono">Reference: {orderRef}</p>
               <p className="text-xs text-slate-600 leading-relaxed max-w-xs mx-auto">
                 A verification case has been created. The seller has been notified to present the item for hub inspection. 
@@ -288,13 +226,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span>Courier Shipping:</span>
-                  <span className="tabular-numbers font-medium text-slate-800">
-                    {currencySymbol}{convertedShipping.toLocaleString()}
-                  </span>
+                  <span>Delivery / inspection:</span>
+                  <span className="tabular-numbers font-medium text-slate-800">Agreed with seller</span>
                 </div>
                 <div className="flex justify-between text-sm font-extrabold text-slate-900 pt-2 border-t border-slate-200">
-                  <span>Total Amount:</span>
+                  <span>Item subtotal (no payment collected):</span>
                   <span className="text-[#0A3D2E] tabular-numbers">
                     {currencySymbol}{convertedTotal.toLocaleString()}
                   </span>
@@ -307,7 +243,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 onClick={() => setCheckoutStep('checkout')}
                 className="w-full py-3 bg-[#0A3D2E] hover:bg-[#104C3B] active:scale-98 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
-                <span>Proceed to Checkout</span>
+                <span>Review order request</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             )}
@@ -321,11 +257,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   Back
                 </button>
                 <button
-                  onClick={handleCompleteOrder}
-                  className="w-2/3 py-2.5 bg-[#0A3D2E] hover:bg-[#104C3B] active:scale-98 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  onClick={() => void handleCompleteOrder()}
+                  disabled={submitting}
+                  className="w-2/3 py-2.5 bg-[#0A3D2E] hover:bg-[#104C3B] active:scale-98 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
                 >
-                  <Lock className="w-3.5 h-3.5" />
-                  <span>Authorize Payment</span>
+                  <span>{submitting ? 'Sending…' : 'Send order request'}</span>
                 </button>
               </div>
             )}
