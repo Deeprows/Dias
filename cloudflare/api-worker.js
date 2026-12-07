@@ -1684,8 +1684,7 @@ export default {
         .bind(new Date(Date.now()-86400000).toISOString(),stamp),
       env.DB.prepare("DELETE FROM notifications WHERE created_at<? AND read_at IS NOT NULL")
         .bind(new Date(Date.now()-180*86400000).toISOString())
-,
-      env.DB.prepare("SELECT id FROM users WHERE role='seller' AND seller_verification_status='approved' AND disabled_at IS NULL")    ]);
+    ]);
     const sellers = await env.DB.prepare("SELECT id FROM users WHERE role='seller' AND seller_verification_status='approved' AND disabled_at IS NULL").all();
     for (const seller of sellers.results) {
       try { await syncSellerSettlements(env, seller.id); } catch (error) { console.error("Seller settlement sync failed", seller.id, error); }
