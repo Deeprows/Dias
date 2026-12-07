@@ -644,6 +644,7 @@ async function initiateOrderRefund(env, order, actorId, reason) {
     const status = ["pending","processing","processed","failed","needs-attention"].includes(rawStatus) ? rawStatus : "pending";
     await env.DB.prepare("UPDATE order_refunds SET paystack_refund_id=?,status=?,updated_at=?,processed_at=? WHERE id=?")
       .bind(String(payload.data?.id || ""), status, nowIso(), status === "processed" ? nowIso() : null, refundId).run();
+    if (status === "failed") throw new Error("Paystack could not process the refund. Contact Dias support.");
     return { id: refundId, status, refundReference };
   } catch (error) {
     await env.DB.prepare("UPDATE order_refunds SET status='failed',failure_message=?,updated_at=? WHERE id=?")
