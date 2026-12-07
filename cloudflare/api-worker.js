@@ -1037,6 +1037,14 @@ async function marketplaceRoutes(request, env, url) {
     if(!auth.user.email_verified)return fail("Verify your email before checkout.",403);
     if(!env.PAYSTACK_SECRET_KEY)return fail("Secure card and bank checkout is being configured. Please try again later.",503);
     if(!env.APP_ORIGIN)return fail("The marketplace return URL is not configured.",503);
+    const pendingPayment=await env.DB.prepare("SELECT reference,authorization_url,amount_minor,currency,created_at FROM order_payments WHERE buyer_id=? AND status='pending' ORDER BY created_at DESC LIMIT 1").bind(auth.user.id).first();
+    if(pendingPayment && pendingPayment.authorization_url && Date.now()-new Date(pendingPayment.created_at).getTime()<30*60*1000){
+      return response(request,env,{ok:true,reference:pendingPayment.reference,authorizationUrl:pendingPayment.authorization_url,amountMinor:Number(pendingPayment.amount_minor),currency:pendingPayment.currency,reused:true});
+    }
+    if(pendingPayment){
+      await env.DB.prepare("UPDATE order_payments SET status='failed',updated_at=? WHERE reference=? AND status='pending'")
+        .bind(nowIso(),pendingPayment.reference).run();
+    }
     const cart=await env.DB.prepare(`SELECT c.listing_id,c.quantity,l.owner_id,l.title,l.price_minor,l.currency,l.status
       FROM cart_items c JOIN listings l ON l.id=c.listing_id WHERE c.user_id=?`).bind(auth.user.id).all();
     if(!cart.results.length)return fail("Your cart is empty.");
@@ -1277,8 +1285,8 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request, env) });
     if (!isAllowedOrigin(request, env)) return fail("Origin not allowed.", 403);
     if (url.pathname === "/api/health") return response(request, env, { ok: true, service: "dias-marketplace-api", time: nowIso() });
-    if (url.pathname === "/api/webhooks/paystack" && request.method === "POST") return await paystackWebhook(request, env);
     try {
+      if (url.pathname === "/api/webhooks/paystack" && request.method === "POST") return await paystackWebhook(request, env);
       const authResponse = await authRoutes(request, env, url);
       if (authResponse) return attachCors(authResponse, request, env);
       if (url.pathname === "/api/uploads/images" && request.method === "POST") return attachCors(await uploadRoute(request,env,"public"), request, env);
