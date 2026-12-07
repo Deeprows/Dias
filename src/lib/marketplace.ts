@@ -267,7 +267,7 @@ export async function getAdminSellerPayouts(status = "all") {
 export function subscribeAdminSellerPayouts(onChange: (payouts: SellerPayoutRequest[]) => void, onError: (error: Error) => void): Unsubscribe {
   return subscribeByPolling(async () => (await getAdminSellerPayouts("all")).payouts, onChange, onError, 10000);
 }
-export async function reviewAdminSellerPayout(payoutId: string, action: "approve" | "reject" | "finalize", value = "") {
+export async function reviewAdminSellerPayout(payoutId: string, action: "approve" | "reject" | "finalize" | "verify", value = "") {
   const body = action === "finalize" ? { otp: value } : action === "reject" ? { note: value } : {};
   return diasApi<{ ok: boolean; status: string }>(`/api/admin/seller-payouts/${encodeURIComponent(payoutId)}/${action}`, {
     method: "POST", body: jsonBody(body),
