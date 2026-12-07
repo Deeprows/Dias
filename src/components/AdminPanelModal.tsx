@@ -47,6 +47,7 @@ interface AdminPanelModalProps {
   onUpdatePromotionPackages: (packages: PromotionPackage[]) => void;
   diasDealFees: DiasDealFeeConfig;
   onUpdateDiasDealFees: (fees: DiasDealFeeConfig) => void;
+  diasDealRevenue: { serviceFeeMinor: number; paidCheckouts: number } | null;
   adCampaigns: AdBannerCampaign[];
   onUpdateAdCampaigns: (campaigns: AdBannerCampaign[]) => void;
   transactions: MonetizationTransaction[];
@@ -98,6 +99,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   onUpdatePromotionPackages,
   diasDealFees,
   onUpdateDiasDealFees,
+  diasDealRevenue,
   adCampaigns,
   onUpdateAdCampaigns,
   transactions,
@@ -176,9 +178,10 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   if (!isOpen) return null;
 
   // Revenue computations
-  const totalRevenue = transactions.reduce((acc, curr) => acc + (curr.amount || 0), 0);
   const promoRevenue = transactions.filter((t) => t.type === 'promotion').reduce((acc, curr) => acc + curr.amount, 0);
   const subRevenue = transactions.filter((t) => t.type === 'subscription').reduce((acc, curr) => acc + curr.amount, 0);
+  const diasDealFeeRevenue = Number(diasDealRevenue?.serviceFeeMinor || 0) / 100;
+  const totalRevenue = transactions.reduce((acc, curr) => acc + (curr.amount || 0), 0) + diasDealFeeRevenue;
 
   // Plan editing handlers
   const startEditPlan = (plan: SellerPlanConfig) => {
@@ -1032,7 +1035,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               {/* TAB 5: REVENUE & TRANSACTIONS */}
               {activeTab === 'revenue' && (
                 <div className="space-y-5">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
                     <div className="p-4 bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl shadow-sm">
                       <span className="text-xs text-slate-400 font-bold block uppercase tracking-wider">Total Platform Revenue</span>
                       <div className="text-2xl font-black text-amber-400 mt-1.5">₦ {totalRevenue.toLocaleString()}</div>
@@ -1050,6 +1053,12 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       <div className="text-xl font-black text-emerald-700 mt-1.5">₦ {subRevenue.toLocaleString()}</div>
                       <p className="text-xs text-slate-400 mt-1">Starter, Business & VIP tiers</p>
                     </div>
+
+                    <div className={`${cardCls} p-4`}>
+                      <span className="text-xs text-slate-500 font-bold block uppercase tracking-wider">Dias Deal Service Fees</span>
+                      <div className="text-xl font-black text-sky-700 mt-1.5">₦ {diasDealFeeRevenue.toLocaleString()}</div>
+                      <p className="text-xs text-slate-400 mt-1">{diasDealRevenue?.paidCheckouts || 0} successful Dias Deal checkouts</p>
+                    </div>
                   </div>
 
                   {/* Revenue split bar */}
@@ -1058,6 +1067,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       <div className="flex h-2.5 rounded-full overflow-hidden bg-slate-100">
                         <div className="bg-[#FF6600]" style={{ width: `${(promoRevenue / totalRevenue) * 100}%` }} />
                         <div className="bg-emerald-500" style={{ width: `${(subRevenue / totalRevenue) * 100}%` }} />
+                        <div className="bg-sky-500" style={{ width: `${(diasDealFeeRevenue / totalRevenue) * 100}%` }} />
                       </div>
                       <div className="flex items-center gap-4 text-xs text-slate-500">
                         <span className="flex items-center gap-1.5">
@@ -1067,6 +1077,10 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         <span className="flex items-center gap-1.5">
                           <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                           Subscriptions {Math.round((subRevenue / totalRevenue) * 100)}%
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full bg-sky-500" />
+                          Dias Deal fees {Math.round((diasDealFeeRevenue / totalRevenue) * 100)}%
                         </span>
                       </div>
                     </div>
