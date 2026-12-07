@@ -100,7 +100,7 @@ After deploying, check:
 4. Listing and profile images upload to the public R2 bucket and return URLs on the configured media domain.
 5. Seller documents and transfer receipts upload to the private R2 bucket and are not publicly accessible.
 6. A seller verification submission appears in the admin queue; approval changes the account's seller role in D1.
-7. Apply migrations `0004_paystack_order_payments.sql`, `0005_order_refunds.sql` and `0006_dias_delivery_inspection_disputes.sql` and `0007_seller_payouts_and_settlements.sql` before enabling Dias Deal checkout and dispute handling.
+7. Apply migrations `0004_paystack_order_payments.sql`, `0005_order_refunds.sql`, `0006_dias_delivery_inspection_disputes.sql`, `0007_seller_payouts_and_settlements.sql` and `0008_dias_deal_service_fees.sql` before enabling Dias Deal checkout, fee accounting and dispute handling.
 8. Configure the Paystack webhook URL as `https://YOUR_API_HOST/api/webhooks/paystack` in the Paystack Dashboard.
 9. Complete a test checkout. Confirm that Paystack redirects to `/payment/callback`, the Worker verifies the transaction server-side, and only then creates orders and clears the buyer's cart.
 10. Confirm that a valid `charge.success` webhook is accepted and duplicate webhook deliveries do not create duplicate orders.
@@ -117,6 +117,14 @@ Dias supports two distinct ways to buy:
 
 The two models are optional per purchase. A buyer can use Direct Deal for one listing and Dias Deal for another. Direct Deals do not appear in the Dias Orders page because Dias is not a party to those private transactions.
 
+## Jiji-style marketplace monetization
+
+Dias follows a classifieds-first model: basic listings are available within the free seller allowance, and platform revenue primarily comes from optional paid seller services such as listing boosts, top/featured placements, promotional packages and seller plans. Direct Deals carry no Dias transaction commission.
+
+Dias Deal can optionally add a buyer-facing service fee. Administrators configure a percentage and/or fixed NGN fee in **Admin → Dias Deal Fees**. Both default to zero. The checkout displays the item subtotal, Dias Deal service fee and exact total before redirecting to Paystack. The server calculates the authoritative fee and stores it against the payment reference; changing the configuration does not change an already-created pending payment. The fee applies only to Dias Deal, never to Direct Deals. Seller settlement remains based on the item subtotal; the buyer service fee is recorded separately and is not deducted from seller earnings.
+
+Jiji also offers pay-per-click advertising in some markets. Dias currently has fixed-duration promotion packages and seller plans; a true pay-per-click campaign/billing engine is not included in this release.
+
 **Important settlement limitation:** Dias Deal currently collects funds into the configured Dias merchant account. The inspection/dispute workflow does not itself create legal escrow or automatically release funds to sellers. Seller payouts, payout approval, reconciliation, platform fees and the compliant safeguarded-funds arrangement remain a separate launch requirement. Do not market this as escrow or automated seller settlement until those arrangements are implemented, approved by the payment provider, and tested end to end.
 
 ## Payment and seller settlement
@@ -127,7 +135,7 @@ Paystack checkout now collects the buyer's payment into the configured Dias merc
 
 Seller payout accounts are verified through Paystack's Resolve Account Number API and registered as Paystack transfer recipients. Dias stores the Paystack recipient code and a masked account number; the full bank account number is not stored in the Dias D1 database.
 
-The seller settlement ledger only creates available balances for successful Dias Deal orders marked delivered or collected after the full 24-hour inspection deadline has expired, with no pending/reviewing/buyer-favour dispute and no refund record. Buyer confirmation cannot bypass the inspection deadline. Direct Deals are excluded. The current settlement calculation has no platform fee deduction configured; seller net is currently equal to the eligible order subtotal, so do not assume a commission is being withheld.
+The seller settlement ledger only creates available balances for successful Dias Deal orders marked delivered or collected after the full 24-hour inspection deadline has expired, with no pending/reviewing/buyer-favour dispute and no refund record. Buyer confirmation cannot bypass the inspection deadline. Direct Deals are excluded. No seller-side transaction commission is currently deducted; seller net remains equal to the eligible item subtotal. Any Dias Deal buyer service fee is separate and is recorded on the successful payment record.
 
 **Transfers are disabled by default.** The Worker variable `PAYSTACK_TRANSFER_ENABLED` is set to `false`. Keep it false until Paystack has enabled transfers for the Dias business account, the account meets Paystack's business eligibility requirements, and the transfer process has passed test-mode checks. Paystack transfers debit the merchant's Paystack balance, including applicable transfer fees; a successful API response may still be pending or require the business-owner OTP.
 
