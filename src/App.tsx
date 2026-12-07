@@ -330,12 +330,14 @@ export default function App() {
     isIdVerified: false,
     address: '',
     profileImage: '',
+    profession: '',
+    bio: '',
     gpsCoords: '',
   });
 
   useEffect(() => {
     if (!accountProfile) {
-      setProfileData({ name: '', phone: '', isPhoneVerified: false, idType: '', idNumber: '', isIdVerified: false, address: '', profileImage: '', gpsCoords: '' });
+      setProfileData({ name: '', phone: '', isPhoneVerified: false, idType: '', idNumber: '', isIdVerified: false, address: '', profileImage: '', profession: '', bio: '', gpsCoords: '' });
       return;
     }
     setProfileData(previous => ({
@@ -344,6 +346,8 @@ export default function App() {
       phone: accountProfile.phone || '',
       address: accountProfile.address || '',
       profileImage: accountProfile.photoURL || '',
+      profession: accountProfile.profession || '',
+      bio: accountProfile.bio || '',
       isPhoneVerified: false,
       isIdVerified: accountProfile.sellerVerificationStatus === 'approved',
     }));
@@ -1646,6 +1650,30 @@ export default function App() {
                     </div>
 
                     <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Skills / Profession (Optional)</label>
+                      <input
+                        type="text"
+                        value={profileData.profession}
+                        onChange={(e) => setProfileData({ ...profileData, profession: e.target.value })}
+                        placeholder="e.g. Fashion designer, mechanic, software developer"
+                        className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900"
+                      />
+                      <p className="mt-1 text-[10px] text-slate-500">Leave blank if you do not want to showcase professional skills.</p>
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">About you / Skills portfolio</label>
+                      <textarea
+                        value={profileData.bio}
+                        onChange={(e) => setProfileData({ ...profileData, bio: e.target.value })}
+                        rows={3}
+                        maxLength={500}
+                        placeholder="Describe your products, services, experience or what you want other members to know."
+                        className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 resize-y"
+                      />
+                    </div>
+
+                    <div>
                       <label className="block font-semibold text-slate-700 mb-1">{t.verifiedPhone}</label>
                       <input
                         type="tel"
@@ -1690,6 +1718,8 @@ export default function App() {
                             phone: profileData.phone,
                             address: profileData.address,
                             photoURL: profileData.profileImage,
+                            profession: profileData.profession,
+                            bio: profileData.bio,
                           });
                           setAccountProfile(updated);
                           setIsEditingProfile(false);
