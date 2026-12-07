@@ -1327,7 +1327,14 @@ export default function App() {
                   <h2 className="text-base font-bold text-slate-900">{t.savedAds} ({savedProducts.length})</h2>
                   {savedProducts.length > 0 && (
                     <button
-                      onClick={() => setSavedProductIds([])}
+                      onClick={async () => {
+                        try {
+                          await Promise.all(savedProductIds.map((listingId) => setSavedListing(listingId, false)));
+                          setSavedProductIds([]);
+                        } catch (error) {
+                          alert(error instanceof Error ? error.message : 'Saved listings could not be cleared. Please try again.');
+                        }
+                      }}
                       className="text-xs text-red-600 font-semibold hover:underline cursor-pointer"
                     >
                       Clear all
