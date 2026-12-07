@@ -1057,7 +1057,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     <div className={`${cardCls} p-4`}>
                       <span className="text-xs text-slate-500 font-bold block uppercase tracking-wider">Dias Deal Service Fees</span>
                       <div className="text-xl font-black text-sky-700 mt-1.5">₦ {diasDealFeeRevenue.toLocaleString()}</div>
-                      <p className="text-xs text-slate-400 mt-1">{diasDealRevenue?.paidCheckouts || 0} successful Dias Deal checkouts</p>
+                      <p className="text-xs text-slate-400 mt-1">Net fees after processed refunds · {diasDealRevenue?.paidCheckouts || 0} successful checkouts</p>
                     </div>
                   </div>
 
