@@ -107,7 +107,7 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center px-3 py-8 sm:px-6 bg-[#f6f3ef]">
+    <div className="fixed inset-0 z-[110] min-h-screen w-full overflow-y-auto flex items-center justify-center px-3 py-8 sm:px-6 bg-[#f6f3ef]">
       <div 
         className="relative w-full max-w-2xl bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden my-auto min-h-[80vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
