@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Header } from './components/Header';
+import { Hero } from './components/Hero';
 import { CategoryGrid } from './components/CategoryGrid';
 import { ProductCard } from './components/ProductCard';
 import { ProductDetailScreen } from './components/ProductDetailScreen';
@@ -1005,6 +1006,21 @@ export default function App() {
               onOpenAuth={() => { window.history.pushState({}, '', '/sign-in'); setIsAuthOpen(true); }}
             />
 
+            {activeTab === 'home' && !selectedProduct && !viewedUser && (
+              <Hero
+                activeCity={activeCity}
+                activeCountry={activeCountry.name}
+                onExploreClick={() => document.getElementById('marketplace-listings')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                onSellClick={() => {
+                  if (accountStatus !== 'approved') {
+                    alert('Account under review. Selling privileges will unlock once approved by admin.');
+                  } else {
+                    setIsPostAdOpen(true);
+                  }
+                }}
+              />
+            )}
+
             <div 
               className="flex flex-col items-center justify-center overflow-hidden transition-all ease-out"
               style={{
@@ -1164,7 +1180,7 @@ export default function App() {
                   </div>
                 )}
 
-                <div className="px-3.5 py-3 flex items-center justify-between">
+                <div id="marketplace-listings" className="px-3.5 py-4 flex items-center justify-between scroll-mt-24">
                   <div className="flex items-center gap-2">
                     <h2 className="text-base font-extrabold text-slate-900 tracking-tight flex items-center gap-1.5">
                       {isFrontPage ? (
@@ -1259,7 +1275,7 @@ export default function App() {
                       </button>
                     </div>
                   ) : (
-                    <div className={`grid ${isListView ? 'grid-cols-1' : 'grid-cols-2'} gap-2.5`}>
+                    <div className={`grid ${isListView ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4'} gap-3`}>
                       {filteredProducts.map((product) => (
                         <ProductCard
                           key={product.id}
