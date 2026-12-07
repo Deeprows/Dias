@@ -921,6 +921,24 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleOpenPostAd = () => {
+    if (!accountProfile?.uid) {
+      window.history.pushState({}, '', '/sign-in');
+      setIsAuthOpen(true);
+      return;
+    }
+    if (!accountProfile.profileCompleted) {
+      setCompleteRegEmail(accountProfile.email);
+      setIsCompleteRegOpen(true);
+      return;
+    }
+    if (accountStatus !== 'approved') {
+      alert('Your seller verification is still under review. You can continue browsing and buying; posting listings unlocks after approval.');
+      return;
+    }
+    setIsPostAdOpen(true);
+  };
+
   return (
     <div className={isNativeApk ? 'min-h-screen bg-[#F7F7F5] selection:bg-[#FF6600] selection:text-white' : 'min-h-screen bg-[#F7F7F5] selection:bg-[#FF6600] selection:text-white'}>
       <div 
@@ -930,7 +948,7 @@ export default function App() {
           : 'w-full max-w-none bg-[#F7F7F5] min-h-screen flex flex-col relative'}
       >
         {/* Account Status Review Banner */}
-        {accountStatus === 'pending_review' && (
+        {accountProfile && accountStatus === 'pending_review' && (
           <div className="bg-amber-500 text-slate-950 px-4 py-2 text-xs font-bold flex items-center justify-between shadow-inner">
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 animate-spin shrink-0" />
@@ -1009,19 +1027,11 @@ export default function App() {
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
               onOpenPostAd={() => {
-                if (accountStatus !== 'approved') {
-                  alert('Account under review. Selling privileges will unlock once approved by admin.');
-                } else {
-                  setIsPostAdOpen(true);
-                }
+                handleOpenPostAd();
               }}
               onSelectNiche={() => setSelectedCategoryId('trending')}
               onHowToSell={() => {
-                if (accountStatus !== 'approved') {
-                  alert('Account under review. Selling privileges will unlock once approved by admin.');
-                } else {
-                  setIsPostAdOpen(true);
-                }
+                handleOpenPostAd();
               }}
               onApplyJob={() => setSelectedCategoryId('services')}
               onHowToBuy={() => alert('Search items, chat on WhatsApp or call seller directly, and inspect items at Hubs before paying!')}
@@ -1044,11 +1054,7 @@ export default function App() {
                 activeCountry={activeCountry.name}
                 onExploreClick={() => document.getElementById('marketplace-listings')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
                 onSellClick={() => {
-                  if (accountStatus !== 'approved') {
-                    alert('Account under review. Selling privileges will unlock once approved by admin.');
-                  } else {
-                    setIsPostAdOpen(true);
-                  }
+                  handleOpenPostAd();
                 }}
               />
             )}
@@ -1188,11 +1194,7 @@ export default function App() {
                   selectedCategoryId={selectedCategoryId}
                   onSelectCategory={(id) => setSelectedCategoryId(id)}
                   onOpenPostAd={() => {
-                    if (accountStatus !== 'approved') {
-                      alert('Account under review. Selling privileges will unlock once approved by admin.');
-                    } else {
-                      setIsPostAdOpen(true);
-                    }
+                    handleOpenPostAd();
                   }}
                 />
 
@@ -1367,11 +1369,7 @@ export default function App() {
                 <p className="text-xs text-slate-600 mb-4">Post ads with verified badges and multiple product photos in seconds.</p>
                 <button
                   onClick={() => {
-                    if (accountStatus !== 'approved') {
-                      alert('Account under review. Selling privileges will unlock once approved by admin.');
-                    } else {
-                      setIsPostAdOpen(true);
-                    }
+                    handleOpenPostAd();
                   }}
                   className="px-6 py-3 bg-[#FF6600] text-white font-bold text-xs rounded-xl shadow-md cursor-pointer"
                 >
@@ -1582,11 +1580,7 @@ export default function App() {
                     onOpenPromoteModal={handleOpenPromoteModal}
                     onOpenPlansModal={() => setIsPlansModalOpen(true)}
                     onOpenPostAd={() => {
-                      if (accountStatus !== 'approved') {
-                        alert('Account under review. Selling privileges will unlock once approved by admin.');
-                      } else {
-                        setIsPostAdOpen(true);
-                      }
+                      handleOpenPostAd();
                     }}
                     onTogglePauseProduct={handleTogglePauseProduct}
                     onMarkProductAsSold={handleMarkProductAsSold}
@@ -1815,11 +1809,7 @@ export default function App() {
                   </button>
                   <button 
                     onClick={() => {
-                      if (accountStatus !== 'approved') {
-                        alert('Account under review. Selling privileges will unlock once approved by admin.');
-                      } else {
-                        setIsPostAdOpen(true);
-                      }
+                      handleOpenPostAd();
                     }}
                     className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 cursor-pointer"
                   >
@@ -1859,11 +1849,7 @@ export default function App() {
             activeTab={activeTab}
             onTabChange={(tab) => {
               if (tab === 'sell') {
-                if (accountStatus !== 'approved') {
-                  alert('Account under review. Selling privileges will unlock once approved by admin.');
-                } else {
-                  setIsPostAdOpen(true);
-                }
+                handleOpenPostAd();
               } else {
                 setActiveTab(tab);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2037,11 +2023,7 @@ export default function App() {
 
         <Footer
           onOpenPostAd={() => {
-            if (accountStatus !== 'approved') {
-              alert('Account under review. Selling privileges will unlock once approved by admin.');
-            } else {
-              setIsPostAdOpen(true);
-            }
+            handleOpenPostAd();
           }}
           onOpenAndroidModal={() => setIsAndroidModalOpen(true)}
           onOpenLocationModal={() => setIsLocationModalOpen(true)}
