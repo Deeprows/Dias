@@ -1164,10 +1164,12 @@ async function marketplaceRoutes(request, env, url) {
   if(path==="/api/orders" && request.method==="GET"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
     const rows=await env.DB.prepare(`SELECT o.*,b.display_name AS buyer_name,s.display_name AS seller_name,
-      p.status AS payment_status,p.reference AS payment_reference,r.status AS refund_status,r.refund_reference
+      p.status AS payment_status,p.reference AS payment_reference,r.status AS refund_status,r.refund_reference,
+      d.status AS dispute_status,d.reason AS dispute_reason
       FROM orders o JOIN users b ON b.id=o.buyer_id JOIN users s ON s.id=o.seller_id
       LEFT JOIN order_payments p ON p.reference=json_extract(o.delivery_details_json,'$.paymentReference')
       LEFT JOIN order_refunds r ON r.order_id=o.id
+      LEFT JOIN order_disputes d ON d.order_id=o.id
       WHERE o.buyer_id=? OR o.seller_id=? ORDER BY o.created_at DESC LIMIT 200`).bind(auth.user.id,auth.user.id).all();
     const ids=rows.results.map(row=>row.id);
     let items=[];
@@ -1176,6 +1178,76 @@ async function marketplaceRoutes(request, env, url) {
     for(const item of items)itemMap.set(item.order_id,[...(itemMap.get(item.order_id)||[]),item]);
     return response(request,env,{orders:rows.results.map(row=>({...row,items:itemMap.get(row.id)||[]}))});
   }
+  const deliveryMatch=path.match(/^\/api\/orders\/([a-f0-9-]+)\/delivery$/i);
+  if(deliveryMatch && request.method==="PATCH"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const order=await env.DB.prepare("SELECT * FROM orders WHERE id=?").bind(deliveryMatch[1]).first();
+    if(!order)return fail("Order not found.",404);
+    if(auth.user.id!==order.seller_id)return fail("Only the seller can update delivery progress.",403);
+    if(order.status!=="accepted")return fail("The seller must accept this order before updating delivery.",409);
+    const body=await parseJson(request), status=String(body.status||"");
+    if(!["preparing","shipped","delivered","collected"].includes(status))return fail("Choose a valid delivery update.");
+    if(["delivered","collected"].includes(status) && !["accepted","preparing","shipped"].includes(order.fulfillment_status))return fail("This order has already been marked as delivered.",409);
+    if(!["delivered","collected"].includes(status) && ["delivered","collected"].includes(order.fulfillment_status))return fail("Delivery has already been confirmed; contact Dias support to correct it.",409);
+    const delivered=["delivered","collected"].includes(status);
+    const deadline=delivered?new Date(Date.now()+24*60*60*1000).toISOString():null;
+    await env.DB.prepare("UPDATE orders SET fulfillment_status=?,delivery_reference=?,delivery_note=?,delivered_at=?,inspection_deadline=?,updated_at=? WHERE id=?")
+      .bind(status,String(body.deliveryReference||"").slice(0,160),String(body.note||"").slice(0,1000),delivered?nowIso():null,deadline,nowIso(),order.id).run();
+    await createNotification(env,order.buyer_id,"order",delivered?"Your item is marked delivered":"Delivery update",delivered?"Your 24-hour inspection window has started. Check the item and report a problem in your Orders page before the deadline.":("Seller updated your order: "+status+"."),{orderId:order.id});
+    await audit(env,auth.user.id,"order.delivery."+status,"order",order.id);
+    return response(request,env,{ok:true,fulfillmentStatus:status,inspectionDeadline:deadline});
+  }
+
+  const disputeMatch=path.match(/^\/api\/orders\/([a-f0-9-]+)\/disputes$/i);
+  if(disputeMatch && request.method==="POST"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const order=await env.DB.prepare("SELECT * FROM orders WHERE id=?").bind(disputeMatch[1]).first();
+    if(!order)return fail("Order not found.",404);
+    if(auth.user.id!==order.buyer_id)return fail("Only the buyer can open this dispute.",403);
+    if(order.status!=="accepted"||!["delivered","collected"].includes(order.fulfillment_status)||!order.inspection_deadline||Date.now()>new Date(order.inspection_deadline).getTime())return fail("A dispute can only be opened during the 24-hour inspection window after delivery.",409);
+    const body=await parseJson(request), reason=String(body.reason||"").trim(), details=String(body.details||"").trim();
+    if(!reason||reason.length>120||!details||details.length>3000)return fail("Choose a reason and describe the problem in 3,000 characters or fewer.");
+    const id=uuid();
+    try{
+      await env.DB.prepare("INSERT INTO order_disputes (id,order_id,buyer_id,seller_id,reason,details,evidence_json) VALUES (?,?,?,?,?,?,?)")
+        .bind(id,order.id,order.buyer_id,order.seller_id,reason,details,JSON.stringify(Array.isArray(body.evidence)?body.evidence.slice(0,5):[])).run();
+    }catch(_){return fail("A dispute has already been opened for this order.",409);}
+    await createNotification(env,order.seller_id,"order","Buyer opened an order dispute","The buyer reported a problem during the inspection window. Dias Support will review the case.",{orderId:order.id,disputeId:id});
+    await notifyAdmins(env,"order_dispute","New Dias order dispute","Order "+order.id,{orderId:order.id,disputeId:id});
+    await audit(env,auth.user.id,"order.dispute.open","order",order.id);
+    return response(request,env,{ok:true,id,status:"pending"},201);
+  }
+
+  if(path==="/api/admin/order-disputes" && request.method==="GET"){
+    const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
+    const status=url.searchParams.get("status")||"pending";
+    const rows=await env.DB.prepare("SELECT d.*,o.status AS order_status,o.subtotal_minor,o.currency,o.fulfillment_status,o.payment_status,b.email AS buyer_email,s.email AS seller_email FROM order_disputes d JOIN orders o ON o.id=d.order_id JOIN users b ON b.id=d.buyer_id JOIN users s ON s.id=d.seller_id WHERE d.status=? ORDER BY d.created_at ASC LIMIT 200").bind(status).all();
+    return response(request,env,{disputes:rows.results});
+  }
+  const adminDispute=path.match(/^\/api\/admin\/order-disputes\/([a-f0-9-]+)$/i);
+  if(adminDispute && request.method==="PATCH"){
+    const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
+    const body=await parseJson(request), status=String(body.status||""), resolution=String(body.resolutionNote||"").trim();
+    if(!["reviewing","resolved_buyer","resolved_seller"].includes(status))return fail("Invalid dispute decision.");
+    const dispute=await env.DB.prepare("SELECT * FROM order_disputes WHERE id=?").bind(adminDispute[1]).first();
+    if(!dispute)return fail("Dispute not found.",404);
+    const order=await env.DB.prepare("SELECT * FROM orders WHERE id=?").bind(dispute.order_id).first();
+    if(status==="resolved_buyer"){
+      try{await initiateOrderRefund(env,order,admin.user.id,"admin dispute resolution: "+resolution);}
+      catch(error){return fail(error instanceof Error?error.message:"Refund could not be initiated.",502);}
+      await env.DB.prepare("UPDATE orders SET status='cancelled',updated_at=? WHERE id=?").bind(nowIso(),order.id).run();
+    }else if(status==="resolved_seller"){
+      await env.DB.prepare("UPDATE orders SET status='completed',updated_at=? WHERE id=?").bind(nowIso(),order.id).run();
+      await env.DB.prepare("UPDATE listings SET status='sold',updated_at=? WHERE id IN (SELECT listing_id FROM order_items WHERE order_id=?)").bind(nowIso(),order.id).run();
+    }
+    await env.DB.prepare("UPDATE order_disputes SET status=?,admin_note=?,resolution_note=?,resolved_by=?,resolved_at=?,updated_at=? WHERE id=?")
+      .bind(status,String(body.adminNote||"").slice(0,2000),resolution,admin.user.id,status.startsWith("resolved_")?nowIso():null,nowIso(),dispute.id).run();
+    await createNotification(env,dispute.buyer_id,"order","Dias dispute update",status==="reviewing"?"Dias Support is reviewing your dispute.":"Dias Support has completed its review: "+status.replace("resolved_","")+".",{orderId:order.id,disputeId:dispute.id});
+    await createNotification(env,dispute.seller_id,"order","Dias dispute update","Dias Support updated the dispute for order "+order.id+".",{orderId:order.id,disputeId:dispute.id});
+    await audit(env,admin.user.id,"order.dispute."+status,"order",order.id);
+    return response(request,env,{ok:true,status});
+  }
+
   const orderMatch=path.match(/^\/api\/orders\/([a-f0-9-]+)$/i);
   if(orderMatch && request.method==="PATCH"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
@@ -1183,12 +1255,13 @@ async function marketplaceRoutes(request, env, url) {
     if(!order)return fail("Order not found.",404);
     const status=String(body.status||"");
     const sellerAction=auth.user.id===order.seller_id&&["accepted","rejected"].includes(status);
-    const buyerAction=auth.user.id===order.buyer_id&&((status==="cancelled"&&order.status==="pending")||(status==="completed"&&order.status==="accepted"));
+    const buyerAction=auth.user.id===order.buyer_id&&((status==="cancelled"&&order.status==="pending")||(status==="completed"&&order.status==="accepted"&&["delivered","collected"].includes(order.fulfillment_status)));
     if(auth.user.role!=="admin"&&!sellerAction&&!buyerAction)return fail("You cannot update this order.",403);
     if(!["accepted","rejected","cancelled","completed"].includes(status))return fail("Invalid order status.");
     if(["accepted","rejected"].includes(status) && order.status!=="pending")return fail("Only pending orders can be accepted or declined.",409);
     if(status==="cancelled" && order.status!=="pending")return fail("Only pending orders can be cancelled.",409);
     if(status==="completed"&&order.status!=="accepted")return fail("Only an accepted order can be completed.",409);
+    if(status==="completed"&&await env.DB.prepare("SELECT id FROM order_disputes WHERE order_id=? AND status IN ('pending','reviewing')").bind(order.id).first())return fail("This order has an open dispute. Dias Support must resolve it before completion.",409);
     if(status==="rejected"||status==="cancelled"){
       try {
         await initiateOrderRefund(env,order,auth.user.id,status);
