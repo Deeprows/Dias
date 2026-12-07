@@ -63,27 +63,15 @@ Future<void> showDiasporaAuthDialog(
   required DiasporaAuthCallback onAuthenticated,
   Future<String?> Function()? onPickIdDocument,
 }) {
-  return showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: 'Close',
-    barrierColor: Colors.black.withOpacity(0.55),
-    transitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (ctx, _, __) => _AuthFlow(
-      initialRegister: initialRegister,
-      onAuthenticated: onAuthenticated,
-      onPickIdDocument: onPickIdDocument,
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => _AuthFlow(
+        initialRegister: initialRegister,
+        onAuthenticated: onAuthenticated,
+        onPickIdDocument: onPickIdDocument,
+      ),
     ),
-    transitionBuilder: (ctx, anim, _, child) {
-      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
-      return FadeTransition(
-        opacity: curved,
-        child: SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(curved),
-          child: child,
-        ),
-      );
-    },
   );
 }
 
@@ -392,9 +380,9 @@ class _AuthFlowState extends State<_AuthFlow> {
   @override
   Widget build(BuildContext context) {
     final insets = MediaQuery.of(context).viewInsets.bottom;
-    return Material(
-      type: MaterialType.transparency,
-      child: AnimatedPadding(
+    return Scaffold(
+      backgroundColor: const Color(0xFFF6F3EF),
+      body: AnimatedPadding(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOut,
         padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + insets),
