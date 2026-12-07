@@ -767,6 +767,8 @@ async function marketplaceRoutes(request, env, url) {
     if (auth.user.role !== "seller" || auth.user.seller_verification_status !== "approved") return fail("Only approved sellers can add a payout account.", 403);
     if (!env.PAYSTACK_SECRET_KEY) return fail("Payout account setup is not configured.", 503);
     const body = await parseJson(request);
+    const activePayout = await env.DB.prepare("SELECT id FROM seller_payout_requests WHERE seller_id=? AND status IN ('pending','processing','otp')").bind(auth.user.id).first();
+    if (activePayout) return fail("Your bank account cannot be changed while a payout is awaiting approval or processing.", 409);
     const accountNumber = String(body.accountNumber || "").replace(/\s/g, "");
     const bankCode = String(body.bankCode || "").trim();
     if (!/^\d{10}$/.test(accountNumber) || !/^\d{2,6}$/.test(bankCode)) return fail("Enter a valid Nigerian bank account.");
