@@ -680,12 +680,16 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
                   onClick={() => setSelectedProfile(skill)}
                   className="bg-slate-50/80 rounded-2xl border border-slate-200 p-4 space-y-3 flex flex-col justify-between hover:border-orange-300 transition-all cursor-pointer relative"
                 >
-                  {isAdmin && (
-                    <button
-                      onClick={(e) => handleDeletePost(skill.id, e)}
+                  {isAdmin && skill.status === 'pending_review' && (
+                    <div className="absolute top-3 right-3 z-20 flex gap-1">
+                      <button onClick={(e) => handleModerateSkill(skill, 'approved', e)} className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold">Approve</button>
+                      <button onClick={(e) => handleModerateSkill(skill, 'rejected', e)} className="px-2 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold">Request changes</button>
+                    </div>
+                  )}
+                  {isAdmin && skill.status !== 'pending_review' && (
+                    <button onClick={(e) => handleDeletePost(skill.id, e)}
                       className="absolute top-3 right-3 p-1.5 bg-red-100 hover:bg-red-200 text-red-600 rounded-lg cursor-pointer transition-colors z-20"
-                      title="Admin: Remove Post"
-                    >
+                      title="Admin: Remove Post">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   )}
