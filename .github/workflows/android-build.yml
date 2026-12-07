@@ -18,6 +18,22 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build latest Dias web app for Android
+        run: |
+          npm ci --legacy-peer-deps
+          npm run build
+          rm -rf android_flutter/assets/webapp
+          mkdir -p android_flutter/assets/webapp
+          cp -a dist/. android_flutter/assets/webapp/
+          test -s android_flutter/assets/webapp/index.html
+          grep -q 'assets/index-' android_flutter/assets/webapp/index.html
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
