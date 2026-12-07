@@ -674,6 +674,16 @@ export default function App() {
   };
 
   const handleCreateOrder = async () => {
+    if (!accountProfile?.uid) {
+      window.history.pushState({}, '', '/sign-in');
+      setIsAuthOpen(true);
+      throw new Error('Sign in before placing an order.');
+    }
+    if (!accountProfile.profileCompleted) {
+      setCompleteRegEmail(accountProfile.email);
+      setIsCompleteRegOpen(true);
+      throw new Error('Complete your Dias profile before placing an order.');
+    }
     const result = await createDiasOrder();
     setCartItems([]);
     return result.orderIds.join(', ');
@@ -695,8 +705,13 @@ export default function App() {
 
   const handleAddProduct = async (newProd: Partial<Product>) => {
     if (!accountProfile) {
-      alert('Please sign in before posting an advert.');
+      window.history.pushState({}, '', '/sign-in');
       setIsAuthOpen(true);
+      return;
+    }
+    if (!accountProfile.profileCompleted) {
+      setCompleteRegEmail(accountProfile.email);
+      setIsCompleteRegOpen(true);
       return;
     }
     if (accountStatus !== 'approved') {
@@ -878,8 +893,14 @@ export default function App() {
 
   const handleStartConversation = async (product: Product, firstMessage: string) => {
     if (!accountProfile?.uid) {
+      window.history.pushState({}, '', '/sign-in');
       setIsAuthOpen(true);
       throw new Error('Please sign in to message this seller.');
+    }
+    if (!accountProfile.profileCompleted) {
+      setCompleteRegEmail(accountProfile.email);
+      setIsCompleteRegOpen(true);
+      throw new Error('Complete your Dias profile before messaging sellers.');
     }
     const conversationId = await openMarketplaceConversation(
       product,
@@ -1850,8 +1871,18 @@ export default function App() {
                 idType: data.idType,
                 idNumber: data.idNumber,
               }));
+              setAccountProfile(previous => previous ? {
+                ...previous,
+                displayName: data.fullName,
+                phone: data.phone,
+                address: data.address,
+                photoURL: data.profileImage || previous.photoURL,
+                profileCompleted: true,
+                sellerVerificationStatus: 'pending_review',
+              } : previous);
               setAccountStatus('pending_review');
-              alert('Your seller verification details have been submitted for admin review.');
+              setIsCompleteRegOpen(false);
+              alert('Your profile is complete. Your identity and seller details have been submitted for admin review. Buying is now available; selling unlocks after admin approval.');
             } catch (error) {
               alert(error instanceof Error ? error.message : 'Your verification details could not be submitted.');
             }
