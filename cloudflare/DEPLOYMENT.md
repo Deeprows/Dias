@@ -139,7 +139,7 @@ Paystack checkout now collects the buyer's payment into the configured Dias merc
 
 Seller payout accounts are verified through Paystack's Resolve Account Number API and registered as Paystack transfer recipients. Dias stores the Paystack recipient code and a masked account number; the full bank account number is not stored in the Dias D1 database.
 
-The seller settlement ledger only creates available balances for successful Dias Deal orders marked delivered or collected after the full 24-hour inspection deadline has expired, with no pending/reviewing/buyer-favour dispute and no refund record. Buyer confirmation cannot bypass the inspection deadline. Direct Deals are excluded. No seller-side transaction commission is currently deducted; seller net remains equal to the eligible item subtotal. Any Dias Deal buyer service fee is separate and is recorded on the successful payment record.
+The seller settlement ledger only creates available balances for successful Dias Deal orders that are completed, marked delivered or collected, and past the full 24-hour inspection deadline. Direct Deals are excluded. Pending/reviewing disputes and buyer-favour resolutions block settlement; pending, processing, processed or attention-required refunds also block settlement. Payout requests re-check eligibility while reserving funds and verify that the reserved ledger total exactly matches the requested payout, returning a conflict rather than paying if eligibility changed. A seller-favour dispute resolution does not itself bypass any remaining refund or payment checks. Buyer confirmation cannot bypass the inspection deadline. No seller-side transaction commission is currently deducted; seller net remains equal to the eligible item subtotal. Any Dias Deal buyer service fee is separate and is recorded on the successful payment record.
 
 **Transfers are disabled by default.** The Worker variable `PAYSTACK_TRANSFER_ENABLED` is set to `false`. Keep it false until Paystack has enabled transfers for the Dias business account, the account meets Paystack's business eligibility requirements, and the transfer process has passed test-mode checks. Paystack transfers debit the merchant's Paystack balance, including applicable transfer fees; a successful API response may still be pending or require the business-owner OTP.
 
@@ -151,6 +151,8 @@ Before enabling live transfers:
 3. Test bank list retrieval, account resolution, recipient creation and masked beneficiary display using Paystack test keys.
 4. Test payout request locking, admin rejection, OTP-required transfer, successful transfer, failed transfer and reversed transfer.
 5. Confirm failed/reversed transfers return their linked settlements to the seller's available balance without creating duplicate transfers.
+6. Test that open disputes, buyer-favour dispute resolutions, refund-pending/processing/processed/needs-attention records, unpaid payments, Direct Deals, and orders still within inspection are excluded from settlement and payout requests.
+7. Confirm a payout request cannot reserve a partial/stale balance if an order becomes ineligible during reservation.
 6. Confirm the Paystack webhook is configured to call the same API webhook URL and that its signature is verified.
 7. Keep transfers disabled if Paystack requires additional business verification or approval.
 
