@@ -490,6 +490,99 @@ async function listingsRoute(request, env, url) {
 }
 
 
+
+async function hmacSha512Hex(secret, message) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
+  return Array.from(new Uint8Array(signature), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function finalizePaystackPayment(env, payment, transaction) {
+  if (payment.status === "success") return JSON.parse(payment.order_ids_json || "[]");
+  if (transaction.status !== "success" || Number(transaction.amount) !== Number(payment.amount_minor) ||
+      String(transaction.currency || "").toUpperCase() !== payment.currency ||
+      transaction.reference !== payment.reference) {
+    throw new Error("The payment details could not be verified against this order.");
+  }
+
+  const claim = await env.DB.prepare("UPDATE order_payments SET status='processing',updated_at=? WHERE id=? AND status='pending'")
+    .bind(nowIso(), payment.id).run();
+  if (Number(claim.meta?.changes || 0) !== 1) {
+    const latest = await env.DB.prepare("SELECT status,order_ids_json FROM order_payments WHERE id=?").bind(payment.id).first();
+    if (latest?.status === "success") return JSON.parse(latest.order_ids_json || "[]");
+    throw new Error("This payment is already being processed. Refresh your orders shortly.");
+  }
+
+  try {
+    const snapshot = JSON.parse(payment.cart_snapshot_json || "[]");
+    if (!Array.isArray(snapshot) || !snapshot.length) throw new Error("The saved checkout items are missing.");
+    const groups = new Map();
+    for (const item of snapshot) groups.set(item.seller_id, [...(groups.get(item.seller_id) || []), item]);
+    const statements = [];
+    const orderIds = [];
+    for (const [sellerId, items] of groups) {
+      const orderId = uuid();
+      const total = items.reduce((sum, item) => sum + Number(item.price_minor) * Number(item.quantity), 0);
+      orderIds.push(orderId);
+      statements.push(env.DB.prepare("INSERT INTO orders (id,buyer_id,seller_id,status,subtotal_minor,currency,delivery_details_json) VALUES (?,?,?,'pending',?,?,?)")
+        .bind(orderId, payment.buyer_id, sellerId, total, payment.currency, JSON.stringify({ paymentReference: payment.reference, deliveryNote: "Payment confirmed. Seller to contact buyer to agree delivery and inspection details." })));
+      for (const item of items) {
+        statements.push(env.DB.prepare("INSERT INTO order_items (order_id,listing_id,title_snapshot,price_minor,quantity) VALUES (?,?,?,?,?)")
+          .bind(orderId, item.listing_id, item.title, item.price_minor, item.quantity));
+        statements.push(env.DB.prepare("DELETE FROM cart_items WHERE user_id=? AND listing_id=?").bind(payment.buyer_id, item.listing_id));
+      }
+      statements.push(env.DB.prepare("INSERT INTO notifications (id,user_id,type,title,body,data_json) VALUES (?,?, 'order',?,?,?)")
+        .bind(uuid(), sellerId, "Paid order received", "A buyer has completed payment for your listing. Review the order and contact the buyer to arrange fulfilment.", JSON.stringify({ orderId, paymentReference: payment.reference })));
+    }
+    statements.push(env.DB.prepare("UPDATE order_payments SET status='success',order_ids_json=?,paystack_transaction_id=?,paid_at=?,updated_at=? WHERE id=?")
+      .bind(JSON.stringify(orderIds), String(transaction.id || ""), nowIso(), nowIso(), payment.id));
+    await env.DB.batch(statements);
+    await audit(env, payment.buyer_id, "payment.success", "payment", payment.id);
+    return orderIds;
+  } catch (error) {
+    await env.DB.prepare("UPDATE order_payments SET status='pending',updated_at=? WHERE id=? AND status='processing'")
+      .bind(nowIso(), payment.id).run();
+    throw error;
+  }
+}
+
+async function paystackWebhook(request, env) {
+  if (!env.PAYSTACK_SECRET_KEY) return fail("Payment service is not configured.", 503);
+  const raw = await request.text();
+  const modernSignature = request.headers.get("Paystack-Signature") || "";
+  const legacySignature = request.headers.get("x-paystack-signature") || "";
+  let valid = false;
+
+  if (modernSignature && env.PAYSTACK_WEBHOOK_SECRET) {
+    const parts = modernSignature.split(",");
+    const timestamp = parts.find(part => part.startsWith("t="))?.slice(2) || "";
+    const signatures = parts.filter(part => part.startsWith("v1=")).map(part => part.slice(3).split(":").pop());
+    const age = Math.abs(Date.now() / 1000 - Number(timestamp));
+    if (timestamp && Number.isFinite(age) && age <= 300) {
+      const expected = await hmacSha512Hex(env.PAYSTACK_WEBHOOK_SECRET, timestamp + "." + raw);
+      valid = signatures.some(signature => safeEqual(signature, expected));
+    }
+  } else if (legacySignature) {
+    const expected = await hmacSha512Hex(env.PAYSTACK_SECRET_KEY, raw);
+    valid = safeEqual(legacySignature, expected);
+  }
+  if (!valid) return fail("Invalid Paystack webhook signature.", 401);
+
+  let event;
+  try { event = JSON.parse(raw); } catch { return fail("Invalid webhook payload."); }
+  const reference = String(event?.data?.reference || "");
+  if (!reference) return response(request, env, { received: true });
+  const payment = await env.DB.prepare("SELECT * FROM order_payments WHERE reference=?").bind(reference).first();
+  if (!payment) return response(request, env, { received: true });
+  if (event.event === "charge.success") {
+    await finalizePaystackPayment(env, payment, event.data);
+  } else if (event.event === "charge.failed" && payment.status === "pending") {
+    await env.DB.prepare("UPDATE order_payments SET status='failed',updated_at=? WHERE id=? AND status='pending'")
+      .bind(nowIso(), payment.id).run();
+  }
+  return response(request, env, { received: true });
+}
+
 async function marketplaceRoutes(request, env, url) {
   const path = url.pathname;
 
@@ -938,31 +1031,57 @@ async function marketplaceRoutes(request, env, url) {
     await env.DB.prepare("DELETE FROM cart_items WHERE user_id=? AND listing_id=?").bind(auth.user.id,cartItem[1]).run();
     return response(request,env,{ok:true});
   }
-  if(path==="/api/orders" && request.method==="POST"){
+  if(path==="/api/checkout/paystack" && request.method==="POST"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
-    if(!auth.user.profile_completed)return fail("Complete your Dias profile before placing an order.",403);
-    if(!auth.user.email_verified)return fail("Verify your email before placing an order.",403);
+    if(!auth.user.profile_completed)return fail("Complete your Dias profile before checkout.",403);
+    if(!auth.user.email_verified)return fail("Verify your email before checkout.",403);
+    if(!env.PAYSTACK_SECRET_KEY)return fail("Secure card and bank checkout is being configured. Please try again later.",503);
+    if(!env.APP_ORIGIN)return fail("The marketplace return URL is not configured.",503);
     const cart=await env.DB.prepare(`SELECT c.listing_id,c.quantity,l.owner_id,l.title,l.price_minor,l.currency,l.status
       FROM cart_items c JOIN listings l ON l.id=c.listing_id WHERE c.user_id=?`).bind(auth.user.id).all();
     if(!cart.results.length)return fail("Your cart is empty.");
     if(cart.results.some(item=>item.status!=="approved"||item.owner_id===auth.user.id))return fail("A cart item is no longer available.");
-    const groups=new Map();
-    for(const item of cart.results)groups.set(item.owner_id,[...(groups.get(item.owner_id)||[]),item]);
-    const statements=[], orderIds=[];
-    for(const [sellerId,items] of groups){
-      const orderId=uuid(), total=items.reduce((sum,item)=>sum+Number(item.price_minor)*Number(item.quantity),0);
-      orderIds.push(orderId);
-      statements.push(env.DB.prepare("INSERT INTO orders (id,buyer_id,seller_id,subtotal_minor,currency,delivery_details_json) VALUES (?,?,?,?,'NGN',?)")
-        .bind(orderId,auth.user.id,sellerId,total,JSON.stringify({deliveryNote:"Seller to contact buyer to agree delivery and inspection details."})));
-      for(const item of items)statements.push(env.DB.prepare("INSERT INTO order_items (order_id,listing_id,title_snapshot,price_minor,quantity) VALUES (?,?,?,?,?)")
-        .bind(orderId,item.listing_id,item.title,item.price_minor,item.quantity));
-      statements.push(env.DB.prepare("INSERT INTO notifications (id,user_id,type,title,body,data_json) VALUES (?,?, 'order',?,?,?)")
-        .bind(uuid(),sellerId,"New order request","A buyer has requested one or more of your listings.",JSON.stringify({orderId})));
+    if(cart.results.some(item=>String(item.currency||"NGN").toUpperCase()!=="NGN"))return fail("This checkout currently supports Nigerian naira listings only.");
+    const amount=cart.results.reduce((sum,item)=>sum+Number(item.price_minor)*Number(item.quantity),0);
+    if(!Number.isSafeInteger(amount)||amount<=0)return fail("The checkout total is invalid.");
+    const paymentId=uuid(), reference="DIAS-"+paymentId.replace(/-/g,"").toUpperCase();
+    const snapshot=cart.results.map(item=>({listing_id:item.listing_id,seller_id:item.owner_id,title:item.title,price_minor:Number(item.price_minor),quantity:Number(item.quantity)}));
+    await env.DB.prepare("INSERT INTO order_payments (id,buyer_id,reference,amount_minor,currency,status,cart_snapshot_json) VALUES (?,?,?,?,'NGN','pending',?)")
+      .bind(paymentId,auth.user.id,reference,amount,JSON.stringify(snapshot)).run();
+    try {
+      const initialized=await fetch("https://api.paystack.co/transaction/initialize",{
+        method:"POST",
+        headers:{"Authorization":"Bearer "+env.PAYSTACK_SECRET_KEY,"Content-Type":"application/json"},
+        body:JSON.stringify({email:auth.user.email,amount,currency:"NGN",reference,callback_url:env.APP_ORIGIN.replace(/\/$/,"")+"/payment/callback",metadata:{payment_id:paymentId,platform:"Diaspora Mall"}})
+      });
+      const payload=await initialized.json().catch(()=>({}));
+      if(!initialized.ok||payload.status!==true||!payload.data?.authorization_url)throw new Error(payload.message||"Paystack could not start checkout.");
+      await env.DB.prepare("UPDATE order_payments SET authorization_url=?,updated_at=? WHERE id=?")
+        .bind(payload.data.authorization_url,nowIso(),paymentId).run();
+      return response(request,env,{ok:true,reference,authorizationUrl:payload.data.authorization_url,amountMinor:amount,currency:"NGN"});
+    } catch(error) {
+      await env.DB.prepare("UPDATE order_payments SET status='failed',updated_at=? WHERE id=?").bind(nowIso(),paymentId).run();
+      return fail(error instanceof Error?error.message:"Secure checkout could not be started.",502);
     }
-    statements.push(env.DB.prepare("DELETE FROM cart_items WHERE user_id=?").bind(auth.user.id));
-    await env.DB.batch(statements);
-    for(const orderId of orderIds)await audit(env,auth.user.id,"order.created","order",orderId);
-    return response(request,env,{ok:true,orderIds,status:"pending",message:"Your order request has been sent. No payment has been collected."},201);
+  }
+  if(path==="/api/orders" && request.method==="POST"){
+    return fail("Orders are created only after secure payment confirmation. Use checkout.",410);
+  }
+  if(path==="/api/payments/verify" && request.method==="GET"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    if(!env.PAYSTACK_SECRET_KEY)return fail("Payment service is not configured.",503);
+    const reference=String(url.searchParams.get("reference")||"");
+    if(!reference)return fail("Payment reference is required.");
+    const payment=await env.DB.prepare("SELECT * FROM order_payments WHERE reference=? AND buyer_id=?").bind(reference,auth.user.id).first();
+    if(!payment)return fail("Payment reference was not found.",404);
+    if(payment.status==="success")return response(request,env,{status:"success",orderIds:JSON.parse(payment.order_ids_json||"[]")});
+    const verified=await fetch("https://api.paystack.co/transaction/verify/"+encodeURIComponent(reference),{headers:{"Authorization":"Bearer "+env.PAYSTACK_SECRET_KEY}});
+    const payload=await verified.json().catch(()=>({}));
+    if(!verified.ok||payload.status!==true)return fail(payload.message||"Paystack could not verify this payment.",502);
+    const transaction=payload.data||{};
+    if(transaction.status!=="success")return response(request,env,{status:transaction.status||"pending",orderIds:[]});
+    const orderIds=await finalizePaystackPayment(env,payment,transaction);
+    return response(request,env,{status:"success",orderIds});
   }
   if(path==="/api/orders" && request.method==="GET"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
@@ -1158,6 +1277,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request, env) });
     if (!isAllowedOrigin(request, env)) return fail("Origin not allowed.", 403);
     if (url.pathname === "/api/health") return response(request, env, { ok: true, service: "dias-marketplace-api", time: nowIso() });
+    if (url.pathname === "/api/webhooks/paystack" && request.method === "POST") return await paystackWebhook(request, env);
     try {
       const authResponse = await authRoutes(request, env, url);
       if (authResponse) return attachCors(authResponse, request, env);
