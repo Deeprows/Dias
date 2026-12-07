@@ -180,6 +180,11 @@ export interface ProfessionalSkill {
 
 export type SellerPlanTier = 'free' | 'starter' | 'business' | 'premium';
 
+export interface DiasDealFeeConfig {
+  buyerFeePercent: number;
+  buyerFeeFixedMinor: number;
+}
+
 export interface SellerPlanConfig {
   id: string;
   tier: SellerPlanTier;
