@@ -175,7 +175,10 @@ export async function clearDiasCart() {
   await diasApi("/api/cart", { method: "DELETE" });
 }
 export async function createDiasOrder() {
-  return diasApi<{ orderIds: string[]; status: string; message: string }>("/api/orders", { method: "POST", body: jsonBody({}) });
+  return diasApi<{ ok: boolean; reference: string; authorizationUrl: string; amountMinor: number; currency: string }>("/api/checkout/paystack", { method: "POST", body: jsonBody({}) });
+}
+export async function verifyDiasPayment(reference: string) {
+  return diasApi<{ status: string; orderIds: string[] }>(`/api/payments/verify?reference=${encodeURIComponent(reference)}`);
 }
 export async function updateDiasOrder(orderId: string, status: 'accepted' | 'rejected' | 'cancelled' | 'completed') {
   await diasApi(`/api/orders/${encodeURIComponent(orderId)}`, { method: "PATCH", body: jsonBody({ status }) });
