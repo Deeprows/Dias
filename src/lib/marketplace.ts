@@ -1,4 +1,4 @@
-import type { Product, PromotionPackage, SellerPlanConfig, MonetizationTransaction, SellerSubscription, CartItem, AdBannerCampaign } from "../types";
+import type { Product, PromotionPackage, SellerPlanConfig, MonetizationTransaction, SellerSubscription, CartItem, AdBannerCampaign, DiasDealFeeConfig } from "../types";
 import { diasApi, subscribeByPolling, jsonBody } from "./api";
 
 type Unsubscribe = () => void;
@@ -175,7 +175,7 @@ export async function clearDiasCart() {
   await diasApi("/api/cart", { method: "DELETE" });
 }
 export async function createDiasOrder() {
-  return diasApi<{ ok: boolean; reference: string; authorizationUrl: string; amountMinor: number; currency: string }>("/api/checkout/paystack", { method: "POST", body: jsonBody({}) });
+  return diasApi<{ ok: boolean; reference: string; authorizationUrl: string; amountMinor: number; serviceFeeMinor: number; currency: string; reused?: boolean }>("/api/checkout/paystack", { method: "POST", body: jsonBody({}) });
 }
 export async function verifyDiasPayment(reference: string) {
   return diasApi<{ status: string; orderIds: string[] }>(`/api/payments/verify?reference=${encodeURIComponent(reference)}`);
@@ -383,11 +383,12 @@ export interface MarketplaceConfigData {
   sellerPlans: SellerPlanConfig[] | null;
   promotionPackages: PromotionPackage[] | null;
   adCampaigns: AdBannerCampaign[];
+  diasDealFees: DiasDealFeeConfig;
 }
 export function subscribeMarketplaceConfig(onChange: (config: MarketplaceConfigData) => void, onError: (error: Error) => void): Unsubscribe {
   return subscribeByPolling(() => diasApi<MarketplaceConfigData>("/api/marketplace/config"), onChange, onError, 30000);
 }
-export async function saveMarketplaceConfig(values: { sellerPlans?: SellerPlanConfig[]; promotionPackages?: PromotionPackage[] }) {
+export async function saveMarketplaceConfig(values: { sellerPlans?: SellerPlanConfig[]; promotionPackages?: PromotionPackage[]; diasDealFees?: DiasDealFeeConfig }) {
   await diasApi("/api/admin/marketplace/config", { method: "PUT", body: jsonBody(values) });
 }
 export async function saveMarketplaceAdCampaigns(campaigns: AdBannerCampaign[]) {
