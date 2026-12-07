@@ -128,6 +128,12 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
 
         {/* Body */}
         <div className="p-5 overflow-y-auto space-y-4 text-xs">
+          {userEmail && (
+            <div className="rounded-xl border border-orange-100 bg-orange-50 px-3 py-2.5 text-[11px] text-orange-900">
+              <span className="font-semibold">Gmail account:</span> {userEmail}
+              <span className="block text-orange-700 mt-0.5">Your identity document is private and can only be reviewed by authorised Dias administrators.</span>
+            </div>
+          )}
           {submittedForReview ? (
             <div className="text-center py-10 space-y-3">
               <div className="w-16 h-16 bg-amber-100 text-amber-700 rounded-full flex items-center justify-center mx-auto shadow-md">
