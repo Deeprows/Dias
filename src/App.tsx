@@ -1137,7 +1137,8 @@ export default function App() {
                 handleOpenPostAd();
               }}
               onApplyJob={() => setSelectedCategoryId('services')}
-              onHowToBuy={() => alert('Search items, chat on WhatsApp or call seller directly, and inspect items at Hubs before paying!')}
+              onHowToBuy={() => alert('Choose Direct Deal to arrange payment with the seller, or Dias Deal to check out through Dias. Review the payment and delivery terms shown before you proceed.')}
+              onNavigateTab={(tab) => { setActiveTab(tab); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
               currentLanguage={currentLanguage}
               onLanguageChange={setCurrentLanguage}
               searchPlaceholder={t.searchPlaceholder}
