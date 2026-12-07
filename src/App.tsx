@@ -391,6 +391,7 @@ export default function App() {
     const syncAuthRoute = () => {
       const path = window.location.pathname;
       setIsAuthOpen(path === '/sign-in' || path === '/sign-up');
+      setIsCompleteRegOpen(path === '/complete-registration');
     };
     syncAuthRoute();
     window.addEventListener('popstate', syncAuthRoute);
@@ -1909,13 +1910,17 @@ export default function App() {
           onLoginSuccess={(name) => setProfileSuccessMessage(`Welcome to Dias, ${name}.`)}
           onStartCompleteRegistration={(email) => {
             setCompleteRegEmail(email);
+            window.history.pushState({}, '', '/complete-registration');
             setIsCompleteRegOpen(true);
           }}
         />
 
         <CompleteRegistrationModal
           isOpen={isCompleteRegOpen}
-          onClose={() => setIsCompleteRegOpen(false)}
+          onClose={() => {
+            setIsCompleteRegOpen(false);
+            if (window.location.pathname === '/complete-registration') window.history.pushState({}, '', '/');
+          }}
           userEmail={completeRegEmail}
           onCompleteSubmission={async (data) => {
             if (!accountProfile?.uid) {
@@ -1949,6 +1954,8 @@ export default function App() {
               } : previous);
               setAccountStatus('pending_review');
               setIsCompleteRegOpen(false);
+              window.history.replaceState({}, '', '/');
+              setActiveTab('profile');
               alert('Your profile is complete. Your identity and seller details have been submitted for admin review. Buying is now available; selling unlocks after admin approval.');
             } catch (error) {
               alert(error instanceof Error ? error.message : 'Your verification details could not be submitted.');
