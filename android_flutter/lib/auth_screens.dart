@@ -1248,7 +1248,7 @@ class _GoogleButton extends StatelessWidget {
               SizedBox(width: 24, height: 24, child: CustomPaint(painter: _GoogleGPainter())),
               SizedBox(width: 14),
               Text(
-                'Continue with Gmail / Google',
+                'Continue with Gmail',
                 style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: _ink),
               ),
             ],
