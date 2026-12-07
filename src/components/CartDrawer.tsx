@@ -72,6 +72,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   const handleFinish = () => {
     setCheckoutStep('cart');
+    setConfirmedFeeMinor(null);
+    setConfirmedAmountMinor(null);
+    setAuthorizationUrl('');
     onClose();
   };
 
@@ -255,7 +258,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
             {checkoutStep === 'cart' && (
               <button
-                onClick={() => setCheckoutStep('checkout')}
+                onClick={() => { setConfirmedFeeMinor(null); setConfirmedAmountMinor(null); setAuthorizationUrl(''); setCheckoutStep('checkout'); }}
                 className="w-full py-3 bg-[#0A3D2E] hover:bg-[#104C3B] active:scale-98 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
                 <span>Review Dias Deal</span>
