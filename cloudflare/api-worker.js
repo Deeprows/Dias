@@ -571,6 +571,21 @@ async function paystackWebhook(request, env) {
 
   let event;
   try { event = JSON.parse(raw); } catch { return fail("Invalid webhook payload."); }
+
+  if (["transfer.success","transfer.failed","transfer.reversed"].includes(String(event.event || ""))) {
+    const data = event.data || {};
+    const reference = String(data.reference || "");
+    const transferCode = String(data.transfer_code || "");
+    let payout = reference ? await env.DB.prepare("SELECT * FROM seller_payout_requests WHERE reference=?").bind(reference).first() : null;
+    if (!payout && transferCode) payout = await env.DB.prepare("SELECT * FROM seller_payout_requests WHERE transfer_code=?").bind(transferCode).first();
+    if (payout) {
+      const transferStatus = event.event === "transfer.success" ? "success" : event.event === "transfer.reversed" ? "reversed" : "failed";
+      await settlePayoutStatus(env, payout, transferStatus, data);
+      await audit(env, null, "seller.payout." + transferStatus, "seller_payout", payout.id, { reference, transferCode });
+    }
+    return response(request, env, { received: true });
+  }
+
   if (String(event.event || "").startsWith("refund.")) {
     const refundData = event.data || {};
     const refundId = String(refundData.id || "");
@@ -654,8 +669,245 @@ async function initiateOrderRefund(env, order, actorId, reason) {
   }
 }
 
+
+async function syncSellerSettlements(env, sellerId) {
+  const stamp = nowIso();
+  const eligible = await env.DB.prepare(`
+    SELECT o.* FROM orders o
+    JOIN order_payments p ON p.reference=json_extract(o.delivery_details_json,'$.paymentReference') AND p.status='success'
+    WHERE o.seller_id=? AND (
+      o.status='completed' OR (
+        o.status='accepted' AND o.fulfillment_status IN ('delivered','collected')
+        AND o.inspection_deadline IS NOT NULL AND o.inspection_deadline<=?
+      )
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM order_disputes d WHERE d.order_id=o.id
+      AND d.status IN ('pending','reviewing','resolved_buyer')
+    )
+    AND NOT EXISTS (SELECT 1 FROM order_refunds r WHERE r.order_id=o.id)
+    ORDER BY o.created_at ASC
+  `).bind(sellerId, stamp).all();
+
+  for (const order of eligible.results) {
+    if (order.status === "accepted") {
+      await env.DB.batch([
+        env.DB.prepare("UPDATE orders SET status='completed',updated_at=? WHERE id=? AND status='accepted'").bind(stamp, order.id),
+        env.DB.prepare("UPDATE listings SET status='sold',updated_at=? WHERE id IN (SELECT listing_id FROM order_items WHERE order_id=?)").bind(stamp, order.id)
+      ]);
+    }
+    await env.DB.prepare(`
+      INSERT OR IGNORE INTO seller_settlements
+      (id,order_id,seller_id,buyer_id,gross_amount_minor,platform_fee_minor,net_amount_minor,currency,status,available_at)
+      VALUES (?,?,?,?,?,0,?,?,'available',?)
+    `).bind(uuid(), order.id, order.seller_id, order.buyer_id, Number(order.subtotal_minor), Number(order.subtotal_minor), order.currency || "NGN", stamp).run();
+  }
+}
+
+async function settlePayoutStatus(env, payout, status, transferData = {}) {
+  const stamp = nowIso();
+  if (status === "success") {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE seller_payout_requests SET status='success',paystack_transfer_id=COALESCE(NULLIF(? ,''),paystack_transfer_id),transfer_code=COALESCE(NULLIF(? ,''),transfer_code),processed_at=?,updated_at=?,failure_message=NULL WHERE id=?")
+        .bind(String(transferData.id || ""), String(transferData.transfer_code || ""), stamp, stamp, payout.id),
+      env.DB.prepare("UPDATE seller_settlements SET status='paid',paid_at=? WHERE payout_request_id=?")
+        .bind(stamp, payout.id)
+    ]);
+    await createNotification(env, payout.seller_id, "payment", "Seller payout sent", "Your Dias seller payout has been marked successful by Paystack.", { payoutRequestId: payout.id, reference: payout.reference });
+  } else if (["failed","reversed"].includes(status)) {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE seller_payout_requests SET status=?,paystack_transfer_id=COALESCE(NULLIF(? ,''),paystack_transfer_id),transfer_code=COALESCE(NULLIF(? ,''),transfer_code),failure_message=?,updated_at=? WHERE id=?")
+        .bind(status, String(transferData.id || ""), String(transferData.transfer_code || ""), String(transferData.reason || transferData.failures || ("Paystack transfer " + status)).slice(0,1000), stamp, payout.id),
+      env.DB.prepare("UPDATE seller_settlements SET status='available',payout_request_id=NULL WHERE payout_request_id=? AND status='payout_pending'")
+        .bind(payout.id)
+    ]);
+    await createNotification(env, payout.seller_id, "payment", "Seller payout needs attention", "Your transfer was " + status + ". The settlement has been returned to your available balance. Please contact Dias Support before requesting another payout.", { payoutRequestId: payout.id, reference: payout.reference });
+  }
+}
+
 async function marketplaceRoutes(request, env, url) {
   const path = url.pathname;
+
+
+  if (path === "/api/payout/banks" && request.method === "GET") {
+    const auth = await requireUser(request, env); if (auth.error) return auth.error;
+    if (!env.PAYSTACK_SECRET_KEY) return fail("Payout bank directory is not configured.", 503);
+    const result = await fetch("https://api.paystack.co/bank?currency=NGN", { headers: { "Authorization": "Bearer " + env.PAYSTACK_SECRET_KEY } });
+    const payload = await result.json().catch(() => ({}));
+    if (!result.ok || payload.status !== true) return fail(payload.message || "Bank list is unavailable.", 502);
+    return response(request, env, { banks: (payload.data || []).filter(bank => bank.active !== false).map(bank => ({ name: bank.name, code: String(bank.code), slug: bank.slug || "" })).sort((a,b) => a.name.localeCompare(b.name)) });
+  }
+
+  if (path === "/api/seller/payout-account" && request.method === "GET") {
+    const auth = await requireUser(request, env); if (auth.error) return auth.error;
+    const account = await env.DB.prepare("SELECT bank_code,bank_name,account_name,masked_account_number,currency,status,verified_at,updated_at FROM seller_payout_accounts WHERE seller_id=?").bind(auth.user.id).first();
+    return response(request, env, { account: account || null });
+  }
+
+  if (path === "/api/seller/payout-account/resolve" && request.method === "POST") {
+    const auth = await requireUser(request, env); if (auth.error) return auth.error;
+    if (auth.user.role !== "seller" || auth.user.seller_verification_status !== "approved") return fail("Only approved sellers can add a payout account.", 403);
+    if (!env.PAYSTACK_SECRET_KEY) return fail("Bank account verification is not configured.", 503);
+    const body = await parseJson(request);
+    const accountNumber = String(body.accountNumber || "").replace(/\s/g, "");
+    const bankCode = String(body.bankCode || "").trim();
+    if (!/^\d{10}$/.test(accountNumber) || !/^\d{2,6}$/.test(bankCode)) return fail("Enter a valid 10-digit Nigerian account number and select a bank.");
+    const resolved = await fetch("https://api.paystack.co/bank/resolve?account_number=" + encodeURIComponent(accountNumber) + "&bank_code=" + encodeURIComponent(bankCode), { headers: { "Authorization": "Bearer " + env.PAYSTACK_SECRET_KEY } });
+    const payload = await resolved.json().catch(() => ({}));
+    if (!resolved.ok || payload.status !== true || !payload.data?.account_name) return fail(payload.message || "The account could not be verified. Check the account number and bank.", 422);
+    return response(request, env, { verified: true, accountName: String(payload.data.account_name), accountNumber: String(payload.data.account_number || accountNumber), bankCode });
+  }
+
+  if (path === "/api/seller/payout-account" && request.method === "POST") {
+    const auth = await requireUser(request, env); if (auth.error) return auth.error;
+    if (auth.user.role !== "seller" || auth.user.seller_verification_status !== "approved") return fail("Only approved sellers can add a payout account.", 403);
+    if (!env.PAYSTACK_SECRET_KEY) return fail("Payout account setup is not configured.", 503);
+    const body = await parseJson(request);
+    const accountNumber = String(body.accountNumber || "").replace(/\s/g, "");
+    const bankCode = String(body.bankCode || "").trim();
+    if (!/^\d{10}$/.test(accountNumber) || !/^\d{2,6}$/.test(bankCode)) return fail("Enter a valid Nigerian bank account.");
+    const resolved = await fetch("https://api.paystack.co/bank/resolve?account_number=" + encodeURIComponent(accountNumber) + "&bank_code=" + encodeURIComponent(bankCode), { headers: { "Authorization": "Bearer " + env.PAYSTACK_SECRET_KEY } });
+    const resolvedPayload = await resolved.json().catch(() => ({}));
+    if (!resolved.ok || resolvedPayload.status !== true || !resolvedPayload.data?.account_name) return fail("The bank account could not be verified. Please resolve it again.", 422);
+    const bankRows = await fetch("https://api.paystack.co/bank?currency=NGN", { headers: { "Authorization": "Bearer " + env.PAYSTACK_SECRET_KEY } }).then(r => r.json()).catch(() => ({}));
+    const bank = (bankRows.data || []).find(item => String(item.code) === bankCode && item.active !== false);
+    if (!bank) return fail("Choose an active bank from the supported bank list.");
+    const recipientResponse = await fetch("https://api.paystack.co/transferrecipient", {
+      method: "POST", headers: { "Authorization": "Bearer " + env.PAYSTACK_SECRET_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "nuban", name: String(resolvedPayload.data.account_name), account_number: accountNumber, bank_code: bankCode, currency: "NGN", description: "Dias seller payout " + auth.user.id })
+    });
+    const recipientPayload = await recipientResponse.json().catch(() => ({}));
+    if (!recipientResponse.ok || recipientPayload.status !== true || !recipientPayload.data?.recipient_code) return fail(recipientPayload.message || "Paystack could not register this payout beneficiary.", 502);
+    const recipient = recipientPayload.data;
+    const accountName = String(recipient.details?.account_name || resolvedPayload.data.account_name);
+    const stamp = nowIso();
+    const masked = "••••••" + accountNumber.slice(-4);
+    await env.DB.prepare(`
+      INSERT INTO seller_payout_accounts (seller_id,recipient_code,bank_code,bank_name,account_name,masked_account_number,currency,status,verified_at,updated_at)
+      VALUES (?,?,?,?,?,?,'NGN','active',?,?)
+      ON CONFLICT(seller_id) DO UPDATE SET recipient_code=excluded.recipient_code,bank_code=excluded.bank_code,bank_name=excluded.bank_name,account_name=excluded.account_name,masked_account_number=excluded.masked_account_number,currency='NGN',status='active',verified_at=excluded.verified_at,updated_at=excluded.updated_at
+    `).bind(auth.user.id, String(recipient.recipient_code), bankCode, String(bank.name), accountName, masked, stamp, stamp).run();
+    await audit(env, auth.user.id, "seller.payout_account.saved", "seller_payout_account", auth.user.id, { bankCode, bankName: String(bank.name), maskedAccountNumber: masked });
+    return response(request, env, { ok: true, account: { bankCode, bankName: String(bank.name), accountName, maskedAccountNumber: masked, currency: "NGN", status: "active", verifiedAt: stamp } }, 201);
+  }
+
+  if (path === "/api/seller/settlements" && request.method === "GET") {
+    const auth = await requireUser(request, env); if (auth.error) return auth.error;
+    if (auth.user.role !== "seller" || auth.user.seller_verification_status !== "approved") return fail("Seller approval is required to view settlements.", 403);
+    await syncSellerSettlements(env, auth.user.id);
+    const [account, settlements, requests, totals] = await Promise.all([
+      env.DB.prepare("SELECT bank_code,bank_name,account_name,masked_account_number,currency,status,verified_at FROM seller_payout_accounts WHERE seller_id=?").bind(auth.user.id).first(),
+      env.DB.prepare("SELECT st.*,o.created_at AS order_created_at FROM seller_settlements st JOIN orders o ON o.id=st.order_id WHERE st.seller_id=? ORDER BY st.available_at DESC LIMIT 200").bind(auth.user.id).all(),
+      env.DB.prepare("SELECT id,amount_minor,currency,status,reference,admin_note,failure_message,requested_at,processed_at,updated_at FROM seller_payout_requests WHERE seller_id=? ORDER BY requested_at DESC LIMIT 50").bind(auth.user.id).all(),
+      env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN status='available' THEN net_amount_minor ELSE 0 END),0) AS available,COALESCE(SUM(CASE WHEN status='payout_pending' THEN net_amount_minor ELSE 0 END),0) AS pending,COALESCE(SUM(CASE WHEN status='paid' THEN net_amount_minor ELSE 0 END),0) AS paid FROM seller_settlements WHERE seller_id=?").bind(auth.user.id).first()
+    ]);
+    return response(request, env, { account: account || null, settlements: settlements.results, payoutRequests: requests.results, totals: { availableMinor: Number(totals?.available || 0), pendingMinor: Number(totals?.pending || 0), paidMinor: Number(totals?.paid || 0) } });
+  }
+
+  if (path === "/api/seller/payout-requests" && request.method === "POST") {
+    const auth = await requireUser(request, env); if (auth.error) return auth.error;
+    if (auth.user.role !== "seller" || auth.user.seller_verification_status !== "approved") return fail("Only approved sellers can request payouts.", 403);
+    const account = await env.DB.prepare("SELECT recipient_code FROM seller_payout_accounts WHERE seller_id=? AND status='active'").bind(auth.user.id).first();
+    if (!account) return fail("Add and verify your bank payout account first.", 409);
+    await syncSellerSettlements(env, auth.user.id);
+    const total = await env.DB.prepare("SELECT COALESCE(SUM(net_amount_minor),0) AS amount FROM seller_settlements WHERE seller_id=? AND status='available'").bind(auth.user.id).first();
+    const amount = Number(total?.amount || 0);
+    if (!Number.isSafeInteger(amount) || amount < 10000) return fail("Your available balance has not reached the minimum payout of ₦100.");
+    const active = await env.DB.prepare("SELECT id FROM seller_payout_requests WHERE seller_id=? AND status IN ('pending','processing','otp')").bind(auth.user.id).first();
+    if (active) return fail("You already have a payout request being processed.", 409);
+    const id = uuid(), reference = "DIASPAYOUT-" + id.replace(/-/g, "").toUpperCase();
+    try {
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO seller_payout_requests (id,seller_id,amount_minor,currency,status,reference,recipient_code) VALUES (?,?,?,'NGN','pending',?,?)")
+          .bind(id, auth.user.id, amount, reference, account.recipient_code),
+        env.DB.prepare("UPDATE seller_settlements SET status='payout_pending',payout_request_id=? WHERE seller_id=? AND status='available'")
+          .bind(id, auth.user.id)
+      ]);
+    } catch (_) { return fail("A payout request is already open or the available balance changed. Refresh and try again.", 409); }
+    await notifyAdmins(env, "seller_payout", "Seller payout awaiting approval", "A seller has requested a payout of ₦" + (amount / 100).toLocaleString("en-NG"), { payoutRequestId: id });
+    await audit(env, auth.user.id, "seller.payout.requested", "seller_payout", id, { amountMinor: amount });
+    return response(request, env, { ok: true, id, reference, amountMinor: amount, status: "pending" }, 201);
+  }
+
+  if (path === "/api/admin/seller-payouts" && request.method === "GET") {
+    const admin = await requireAdmin(request, env); if (admin.error) return admin.error;
+    const status = String(url.searchParams.get("status") || "all");
+    const rows = await env.DB.prepare(`
+      SELECT r.*,u.email AS seller_email,u.display_name AS seller_name,a.bank_name,a.account_name,a.masked_account_number
+      FROM seller_payout_requests r JOIN users u ON u.id=r.seller_id
+      LEFT JOIN seller_payout_accounts a ON a.seller_id=r.seller_id
+      WHERE (?='all' OR r.status=?) ORDER BY r.requested_at DESC LIMIT 200
+    `).bind(status, status).all();
+    return response(request, env, { payouts: rows.results });
+  }
+
+  const adminPayout = path.match(/^\/api\/admin\/seller-payouts\/([a-f0-9-]+)\/(approve|reject|finalize)$/i);
+  if (adminPayout && request.method === "POST") {
+    const admin = await requireAdmin(request, env); if (admin.error) return admin.error;
+    const body = await parseJson(request);
+    const payout = await env.DB.prepare("SELECT * FROM seller_payout_requests WHERE id=?").bind(adminPayout[1]).first();
+    if (!payout) return fail("Payout request not found.", 404);
+    const action = adminPayout[2].toLowerCase();
+    if (action === "reject") {
+      if (payout.status !== "pending") return fail("Only pending payout requests can be rejected.", 409);
+      await env.DB.batch([
+        env.DB.prepare("UPDATE seller_payout_requests SET status='rejected',admin_note=?,reviewed_by=?,reviewed_at=?,updated_at=? WHERE id=? AND status='pending'")
+          .bind(String(body.note || "").slice(0,1000), admin.user.id, nowIso(), nowIso(), payout.id),
+        env.DB.prepare("UPDATE seller_settlements SET status='available',payout_request_id=NULL WHERE payout_request_id=? AND status='payout_pending'").bind(payout.id)
+      ]);
+      await createNotification(env, payout.seller_id, "payment", "Payout request declined", String(body.note || "Your payout request was declined by Dias Support."), { payoutRequestId: payout.id });
+      await audit(env, admin.user.id, "seller.payout.rejected", "seller_payout", payout.id);
+      return response(request, env, { ok: true, status: "rejected" });
+    }
+    if (!env.PAYSTACK_SECRET_KEY || env.PAYSTACK_TRANSFER_ENABLED !== "true") return fail("Paystack transfers are not enabled. Configure and test seller disbursements before approving payouts.", 503);
+    if (action === "approve") {
+      if (payout.status !== "pending") return fail("This payout request has already been reviewed.", 409);
+      const claim = await env.DB.prepare("UPDATE seller_payout_requests SET status='processing',reviewed_by=?,reviewed_at=?,updated_at=? WHERE id=? AND status='pending'")
+        .bind(admin.user.id, nowIso(), nowIso(), payout.id).run();
+      if (Number(claim.meta?.changes || 0) !== 1) return fail("This payout request is already being processed.", 409);
+      const transfer = await fetch("https://api.paystack.co/transfer", {
+        method: "POST", headers: { "Authorization": "Bearer " + env.PAYSTACK_SECRET_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ source: "balance", amount: Number(payout.amount_minor), recipient: payout.recipient_code, reference: payout.reference, currency: "NGN", reason: "Dias seller settlement " + payout.id })
+      });
+      const payload = await transfer.json().catch(() => ({}));
+      if (!transfer.ok || payload.status !== true || !payload.data) {
+        const message = String(payload.message || "Paystack transfer could not be initiated.").slice(0,1000);
+        await env.DB.batch([
+          env.DB.prepare("UPDATE seller_payout_requests SET status='failed',failure_message=?,updated_at=? WHERE id=?")
+            .bind(message, nowIso(), payout.id),
+          env.DB.prepare("UPDATE seller_settlements SET status='available',payout_request_id=NULL WHERE payout_request_id=? AND status='payout_pending'").bind(payout.id)
+        ]);
+        return fail(message, 502);
+      }
+      const transferData = payload.data;
+      const status = String(transferData.status || "pending").toLowerCase();
+      await env.DB.prepare("UPDATE seller_payout_requests SET status=?,transfer_code=?,paystack_transfer_id=?,updated_at=? WHERE id=?")
+        .bind(status === "otp" ? "otp" : status === "success" ? "success" : "processing", String(transferData.transfer_code || ""), String(transferData.id || ""), nowIso(), payout.id).run();
+      if (status === "success") await settlePayoutStatus(env, payout, "success", transferData);
+      await audit(env, admin.user.id, "seller.payout.approved", "seller_payout", payout.id, { paystackStatus: status });
+      await createNotification(env, payout.seller_id, "payment", status === "otp" ? "Payout awaiting Paystack OTP" : "Payout initiated", status === "otp" ? "Dias initiated your payout; the Paystack account owner must complete the OTP approval." : "Dias approved your payout and Paystack is processing the transfer.", { payoutRequestId: payout.id, reference: payout.reference });
+      return response(request, env, { ok: true, status: status === "otp" ? "otp" : status === "success" ? "success" : "processing" });
+    }
+    if (action === "finalize") {
+      if (payout.status !== "otp" || !payout.transfer_code) return fail("This payout is not waiting for OTP approval.", 409);
+      const otp = String(body.otp || "").trim();
+      if (!/^\d{4,8}$/.test(otp)) return fail("Enter the Paystack transfer OTP.");
+      const finalized = await fetch("https://api.paystack.co/transfer/finalize_transfer", {
+        method: "POST", headers: { "Authorization": "Bearer " + env.PAYSTACK_SECRET_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ transfer_code: payout.transfer_code, otp })
+      });
+      const payload = await finalized.json().catch(() => ({}));
+      if (!finalized.ok || payload.status !== true || !payload.data) return fail(payload.message || "Paystack could not finalize this transfer.", 502);
+      const transferData = payload.data;
+      const status = String(transferData.status || "pending").toLowerCase();
+      await env.DB.prepare("UPDATE seller_payout_requests SET status=?,paystack_transfer_id=COALESCE(NULLIF(? ,''),paystack_transfer_id),updated_at=? WHERE id=?")
+        .bind(status === "success" ? "success" : "processing", String(transferData.id || ""), nowIso(), payout.id).run();
+      if (status === "success") await settlePayoutStatus(env, payout, "success", transferData);
+      await audit(env, admin.user.id, "seller.payout.otp_finalized", "seller_payout", payout.id);
+      return response(request, env, { ok: true, status: status === "success" ? "success" : "processing" });
+    }
+    return fail("Unsupported payout action.");
+  }
 
   if(path==="/api/marketplace/config" && request.method==="GET"){
     const rows=await env.DB.prepare("SELECT key,value_json FROM settings WHERE key IN ('seller_plans','promotion_packages')").all();
@@ -1432,7 +1684,12 @@ export default {
         .bind(new Date(Date.now()-86400000).toISOString(),stamp),
       env.DB.prepare("DELETE FROM notifications WHERE created_at<? AND read_at IS NOT NULL")
         .bind(new Date(Date.now()-180*86400000).toISOString())
-    ]);
+,
+      env.DB.prepare("SELECT id FROM users WHERE role='seller' AND seller_verification_status='approved' AND disabled_at IS NULL")    ]);
+    const sellers = await env.DB.prepare("SELECT id FROM users WHERE role='seller' AND seller_verification_status='approved' AND disabled_at IS NULL").all();
+    for (const seller of sellers.results) {
+      try { await syncSellerSettlements(env, seller.id); } catch (error) { console.error("Seller settlement sync failed", seller.id, error); }
+    }
   },
   async fetch(request, env) {
     const url = new URL(request.url);
