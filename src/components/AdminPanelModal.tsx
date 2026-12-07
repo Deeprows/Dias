@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   X,
   Building2,
+  Banknote,
+  Wallet,
   ShieldCheck,
   CheckCircle2,
   XCircle,
@@ -51,9 +53,11 @@ interface AdminPanelModalProps {
   onReviewPaymentRequest: (request: ManualPaymentRequest, status: 'approved' | 'rejected') => void;
   orderDisputes: any[];
   onReviewOrderDispute: (disputeId: string, status: 'reviewing' | 'resolved_buyer' | 'resolved_seller') => void;
+  sellerPayouts: any[];
+  onReviewSellerPayout: (payoutId: string, action: 'approve' | 'reject' | 'finalize', value?: string) => void;
 }
 
-type AdminTab = 'queue' | 'verification' | 'payments' | 'disputes' | 'plans' | 'promotions' | 'ads' | 'revenue';
+type AdminTab = 'queue' | 'verification' | 'payments' | 'disputes' | 'payouts' | 'plans' | 'promotions' | 'ads' | 'revenue';
 
 const inputCls =
   'w-full px-3 py-2.5 bg-white rounded-xl border border-slate-300 text-slate-900 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#FF6600] focus:border-transparent';
@@ -98,6 +102,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   onReviewPaymentRequest,
   orderDisputes,
   onReviewOrderDispute,
+  sellerPayouts,
+  onReviewSellerPayout,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('queue');
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
@@ -245,6 +251,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     { id: 'verification', label: `Seller Verification (${sellerVerifications.length})`, icon: <ShieldCheck className="w-5 h-5" /> },
     { id: 'payments', label: `Bank Transfers (${paymentRequests.filter((item) => item.status === 'pending').length})`, icon: <Building2 className="w-5 h-5" /> },
     { id: 'disputes', label: `Order Disputes (${orderDisputes.filter((item) => ['pending','reviewing'].includes(item.status)).length})`, icon: <AlertCircle className="w-5 h-5" /> },
+    { id: 'payouts', label: `Seller Payouts (${sellerPayouts.filter((item) => ['pending','otp','processing'].includes(item.status)).length})`, icon: <Banknote className="w-5 h-5" /> },
     { id: 'plans', label: `Seller Plans (${sellerPlans.length})`, icon: <Layers className="w-5 h-5" /> },
     { id: 'promotions', label: `Promotions (${promotionPackages.length})`, icon: <Rocket className="w-5 h-5" /> },
     { id: 'ads', label: `Ad Banners (${adCampaigns.length})`, icon: <ImageIcon className="w-5 h-5" /> },
@@ -900,6 +907,52 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                               <button onClick={() => onReviewOrderDispute(dispute.id, 'resolved_seller')} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">Resolve for seller</button>
                             </div>
                           )}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+
+              {activeTab === 'payouts' && (
+                <div className="space-y-4">
+                  <SectionHeader icon={<Wallet className="h-5 w-5 text-emerald-700" />} title="Seller settlements & payouts" subtitle="Review seller balances and approve Paystack bank transfers. Transfers require a funded, transfer-enabled Paystack business account." />
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-900">
+                    Approve a payout only after checking the seller, verified beneficiary, amount and available Paystack balance. Paystack may request a business-owner OTP before the transfer proceeds. A payout is not marked paid until Paystack confirms success.
+                  </div>
+                  {sellerPayouts.length === 0 ? (
+                    <div className={cardCls + " p-8 text-center text-sm text-slate-500"}>No seller payout requests have been submitted.</div>
+                  ) : (
+                    <div className="space-y-3">
+                      {sellerPayouts.map(payout => (
+                        <article key={payout.id} className={cardCls + " space-y-3 p-4"}>
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-xs font-extrabold text-slate-900">{payout.seller_name || payout.seller_email}</p>
+                              <p className="text-[10px] text-slate-500">{payout.seller_email}</p>
+                              <p className="mt-1 font-mono text-[10px] text-slate-500">{payout.reference}</p>
+                            </div>
+                            <span className={"rounded-full px-2.5 py-1 text-[10px] font-bold capitalize " + (payout.status === 'success' ? 'bg-emerald-100 text-emerald-800' : ['failed','rejected','reversed'].includes(payout.status) ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-900')}>{payout.status}</span>
+                          </div>
+                          <div className="rounded-xl bg-slate-50 p-3 text-xs">
+                            <p className="text-lg font-black text-slate-900">₦ {(Number(payout.amount_minor || 0) / 100).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                            <p className="mt-1"><strong>Bank:</strong> {payout.bank_name || '—'}</p>
+                            <p><strong>Account:</strong> {payout.account_name || '—'} · {payout.masked_account_number || '—'}</p>
+                            <p className="mt-1"><strong>Requested:</strong> {payout.requested_at ? new Date(payout.requested_at).toLocaleString() : '—'}</p>
+                            {payout.failure_message && <p className="mt-2 text-red-700"><strong>Transfer note:</strong> {payout.failure_message}</p>}
+                            {payout.admin_note && <p className="mt-1 text-slate-600"><strong>Admin note:</strong> {payout.admin_note}</p>}
+                          </div>
+                          {payout.status === 'pending' && (
+                            <div className="flex flex-wrap gap-2">
+                              <button onClick={() => onReviewSellerPayout(payout.id, 'approve')} className="flex-1 rounded-lg bg-emerald-700 px-3 py-2.5 text-xs font-bold text-white">Approve & initiate transfer</button>
+                              <button onClick={() => { const note = window.prompt('Reason for declining this payout request:'); if (note !== null) onReviewSellerPayout(payout.id, 'reject', note); }} className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-bold text-red-700">Reject</button>
+                            </div>
+                          )}
+                          {payout.status === 'otp' && (
+                            <button onClick={() => { const otp = window.prompt('Enter the Paystack transfer OTP sent to the business owner:'); if (otp) onReviewSellerPayout(payout.id, 'finalize', otp.trim()); }} className="w-full rounded-lg bg-slate-900 px-3 py-2.5 text-xs font-bold text-white">Enter Paystack OTP to continue</button>
+                          )}
+                          {payout.status === 'processing' && <p className="rounded-lg bg-blue-50 p-2.5 text-center text-[11px] font-semibold text-blue-800">Paystack is processing this transfer. Final status will arrive through the verified webhook.</p>}
                         </article>
                       ))}
                     </div>
