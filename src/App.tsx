@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Header } from './components/Header';
+import { Hero } from './components/Hero';
 import { CategoryGrid } from './components/CategoryGrid';
 import { ProductCard } from './components/ProductCard';
 import { ProductDetailScreen } from './components/ProductDetailScreen';
@@ -379,6 +380,17 @@ export default function App() {
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [isPostAdOpen, setIsPostAdOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+
+  // Dedicated authentication URLs can be opened directly or shared.
+  useEffect(() => {
+    const syncAuthRoute = () => {
+      const path = window.location.pathname;
+      setIsAuthOpen(path === '/sign-in' || path === '/sign-up');
+    };
+    syncAuthRoute();
+    window.addEventListener('popstate', syncAuthRoute);
+    return () => window.removeEventListener('popstate', syncAuthRoute);
+  }, []);
   const [isCompleteRegOpen, setIsCompleteRegOpen] = useState(false);
   const [completeRegEmail, setCompleteRegEmail] = useState('');
   const [resetPasswordToken, setResetPasswordToken] = useState<string | null>(null);
@@ -878,33 +890,13 @@ export default function App() {
   };
 
   return (
-    <div className={isNativeApk ? 'min-h-screen bg-[#FAF8F5] selection:bg-[#FF6600] selection:text-white' : 'min-h-screen bg-slate-900 flex justify-center selection:bg-[#FF6600] selection:text-white'}>
+    <div className={isNativeApk ? 'min-h-screen bg-[#F7F7F5] selection:bg-[#FF6600] selection:text-white' : 'min-h-screen bg-[#F7F7F5] selection:bg-[#FF6600] selection:text-white'}>
       <div 
         dir={isRtl ? 'rtl' : 'ltr'}
         className={isNativeApk
-          ? 'w-full bg-[#FAF8F5] min-h-screen flex flex-col relative'
-          : 'w-full max-w-[430px] bg-[#FAF8F5] min-h-screen flex flex-col shadow-2xl relative border-x border-slate-800'}
+          ? 'w-full bg-[#F7F7F5] min-h-screen flex flex-col relative'
+          : 'w-full max-w-none bg-[#F7F7F5] min-h-screen flex flex-col relative'}
       >
-        {!isNativeApk && (
-          <div className="bg-[#FF6600] text-white px-4 pt-1.5 pb-1 flex items-center justify-between text-[11px] font-semibold tracking-tight select-none">
-          <div className="flex items-center gap-1.5">
-            <span>{currentTime}</span>
-            <span className="text-[10px] opacity-80">P</span>
-            <span className="text-[10px] opacity-80">✈</span>
-          </div>
-
-          <div className="flex items-center gap-2 text-[10px]">
-            <span className="opacity-90">16.0 KB/s</span>
-            <Wifi className="w-3.5 h-3.5" />
-            <Signal className="w-3.5 h-3.5" />
-            <div className="flex items-center gap-0.5">
-              <span>35</span>
-              <Battery className="w-3.5 h-3.5" />
-            </div>
-          </div>
-          </div>
-        )}
-
         {/* Account Status Review Banner */}
         {accountStatus === 'pending_review' && (
           <div className="bg-amber-500 text-slate-950 px-4 py-2 text-xs font-bold flex items-center justify-between shadow-inner">
@@ -1011,8 +1003,23 @@ export default function App() {
                 setIsCartOpen(true);
               }}
               onOpenNotifications={() => setIsNotificationsOpen(true)}
-              onOpenAuth={() => setIsAuthOpen(true)}
+              onOpenAuth={() => { window.history.pushState({}, '', '/sign-in'); setIsAuthOpen(true); }}
             />
+
+            {activeTab === 'home' && !selectedProduct && !viewedUser && (
+              <Hero
+                activeCity={activeCity}
+                activeCountry={activeCountry.name}
+                onExploreClick={() => document.getElementById('marketplace-listings')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                onSellClick={() => {
+                  if (accountStatus !== 'approved') {
+                    alert('Account under review. Selling privileges will unlock once approved by admin.');
+                  } else {
+                    setIsPostAdOpen(true);
+                  }
+                }}
+              />
+            )}
 
             <div 
               className="flex flex-col items-center justify-center overflow-hidden transition-all ease-out"
@@ -1173,7 +1180,7 @@ export default function App() {
                   </div>
                 )}
 
-                <div className="px-3.5 py-3 flex items-center justify-between">
+                <div id="marketplace-listings" className="px-3.5 py-4 flex items-center justify-between scroll-mt-24">
                   <div className="flex items-center gap-2">
                     <h2 className="text-base font-extrabold text-slate-900 tracking-tight flex items-center gap-1.5">
                       {isFrontPage ? (
@@ -1268,7 +1275,7 @@ export default function App() {
                       </button>
                     </div>
                   ) : (
-                    <div className={`grid ${isListView ? 'grid-cols-1' : 'grid-cols-2'} gap-2.5`}>
+                    <div className={`grid ${isListView ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4'} gap-3`}>
                       {filteredProducts.map((product) => (
                         <ProductCard
                           key={product.id}
@@ -1797,7 +1804,10 @@ export default function App() {
 
         <AuthModal
           isOpen={isAuthOpen}
-          onClose={() => setIsAuthOpen(false)}
+          onClose={() => {
+            setIsAuthOpen(false);
+            if (window.location.pathname === '/sign-in' || window.location.pathname === '/sign-up') window.history.pushState({}, '', '/');
+          }}
           onLoginSuccess={(name) => alert(`Welcome back, ${name}!`)}
           onStartCompleteRegistration={(email) => {
             setCompleteRegEmail(email);

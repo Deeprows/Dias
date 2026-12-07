@@ -26,10 +26,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           onSelectProduct(product);
         }
       }}
-      className="bg-white rounded-xl overflow-hidden border border-slate-200/90 shadow-2xs hover:shadow-md transition-all flex flex-col cursor-pointer active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#FF6600]"
+      className="dias-product-card bg-white rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm hover:shadow-lg transition-all flex flex-col cursor-pointer active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#FF6600]"
     >
       {/* Top Image with Seller Tenure Badge & Verified Badge */}
-      <div className="relative w-full aspect-4/3 bg-slate-100 overflow-hidden">
+      <div className="relative w-full aspect-[4/3] bg-slate-100 overflow-hidden">
         <img
           src={product.images[0]}
           alt={product.title}
@@ -88,11 +88,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </div>
 
       {/* Card Body */}
-      <div className="p-2.5 flex-1 flex flex-col justify-between">
+      <div className="p-3 flex-1 flex flex-col justify-between">
         <div>
           {/* Price & Optional Discount */}
           <div className="flex items-baseline gap-1.5 flex-wrap">
-            <span className="text-sm font-extrabold text-[#FF6600] tabular-nums tracking-tight">
+            <span className="text-base font-extrabold text-[#F36B21] tabular-nums tracking-tight">
               {product.priceFormatted || `₦ ${product.price.toLocaleString()}`}
             </span>
           </div>

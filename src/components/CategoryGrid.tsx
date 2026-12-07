@@ -196,8 +196,8 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
   ];
 
   return (
-    <div className="p-3 bg-white border-b border-slate-100">
-      <div className="grid grid-cols-4 gap-2.5 max-w-lg mx-auto">
+    <div className="dias-category-section p-4 sm:p-5 bg-white border-b border-slate-100">
+      <div className="grid grid-cols-4 sm:grid-cols-8 lg:grid-cols-8 gap-3 sm:gap-4 max-w-7xl mx-auto">
         {categoryTiles.map((cat) => {
           const isSelected = selectedCategoryId === cat.id;
 
@@ -214,7 +214,7 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
               className="flex flex-col items-center text-center group cursor-pointer"
             >
               <div
-                className={`w-full aspect-square rounded-2xl flex items-center justify-center transition-all ${cat.bg} ${
+                className={`w-full aspect-square rounded-[20px] flex items-center justify-center transition-all shadow-[inset_0_0_0_1px_rgba(0,0,0,0.025)] ${cat.bg} ${
                   isSelected ? 'ring-2 ring-[#00B53F] shadow-sm' : 'hover:opacity-90'
                 }`}
               >
