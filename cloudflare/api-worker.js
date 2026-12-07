@@ -1221,7 +1221,7 @@ async function marketplaceRoutes(request, env, url) {
   if(path==="/api/admin/order-disputes" && request.method==="GET"){
     const admin=await requireAdmin(request,env);if(admin.error)return admin.error;
     const status=url.searchParams.get("status")||"pending";
-    const rows=await env.DB.prepare("SELECT d.*,o.status AS order_status,o.subtotal_minor,o.currency,o.fulfillment_status,b.email AS buyer_email,s.email AS seller_email FROM order_disputes d JOIN orders o ON o.id=d.order_id JOIN users b ON b.id=d.buyer_id JOIN users s ON s.id=d.seller_id undefined").bind(status).all();
+    const rows=await env.DB.prepare("SELECT d.*,o.status AS order_status,o.subtotal_minor,o.currency,o.fulfillment_status,b.email AS buyer_email,s.email AS seller_email FROM order_disputes d JOIN orders o ON o.id=d.order_id JOIN users b ON b.id=d.buyer_id JOIN users s ON s.id=d.seller_id WHERE (?='all' OR d.status=?)").bind(status).all();
     return response(request,env,{disputes:rows.results});
   }
   const adminDispute=path.match(/^\/api\/admin\/order-disputes\/([a-f0-9-]+)$/i);
