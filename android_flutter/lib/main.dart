@@ -899,6 +899,23 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   ),
                 ),
               ),
+              if (!_isLoggedIn) ...[
+                const SizedBox(width: 5),
+                GestureDetector(
+                  onTap: () => _showAuthModal(initialRegister: true),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.white.withOpacity(0.85)),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Text(
+                      'Register',
+                      style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(width: 6),
               GestureDetector(
                 onTap: _openNotifications,
