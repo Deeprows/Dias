@@ -100,16 +100,17 @@ After deploying, check:
 4. Listing and profile images upload to the public R2 bucket and return URLs on the configured media domain.
 5. Seller documents and transfer receipts upload to the private R2 bucket and are not publicly accessible.
 6. A seller verification submission appears in the admin queue; approval changes the account's seller role in D1.
-7. Apply migration `0004_paystack_order_payments.sql` before enabling checkout.
+7. Apply migrations `0004_paystack_order_payments.sql` and `0005_order_refunds.sql` before enabling checkout.
 8. Configure the Paystack webhook URL as `https://YOUR_API_HOST/api/webhooks/paystack` in the Paystack Dashboard.
 9. Complete a test checkout. Confirm that Paystack redirects to `/payment/callback`, the Worker verifies the transaction server-side, and only then creates orders and clears the buyer's cart.
 10. Confirm that a valid `charge.success` webhook is accepted and duplicate webhook deliveries do not create duplicate orders.
 11. Confirm that invalid signatures, mismatched amounts, and failed transactions do not create orders.
-12. Buyer/seller messages, paid orders, reviews, notifications and saved listings persist in D1 across sessions.
+12. Cancel a paid order and decline a paid order in test mode; confirm that Paystack queues a partial refund for the seller-specific amount and that refund webhooks update the order history.
+13. Buyer/seller messages, paid orders, refunds, reviews, notifications and saved listings persist in D1 across sessions.
 
 ## Payment and seller settlement
 
-Paystack checkout now collects the buyer's payment into the configured Dias merchant account. This is **not yet an automatic seller-payout/escrow system**: do not advertise seller payouts as automated or enable live trading until seller beneficiary onboarding, platform fees, payout approval, transfer execution and transfer webhooks have been implemented and tested. Keep the Paystack account in test mode until the full buyer-payment and seller-settlement lifecycle has passed end-to-end testing.
+Paystack checkout now collects the buyer's payment into the configured Dias merchant account. This is **not yet an automatic seller-payout/escrow system**: do not advertise seller payouts as automated or enable live trading until seller beneficiary onboarding, platform fees, payout approval, transfer execution and transfer webhooks have been implemented and tested. Refunds are initiated through Paystack and tracked in Dias, but the team must monitor `needs-attention` or failed refunds and resolve them in Paystack. Keep the Paystack account in test mode until the full buyer-payment and seller-settlement lifecycle has passed end-to-end testing.
 
 ## Important
 
