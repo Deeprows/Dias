@@ -159,11 +159,11 @@ export const Header: React.FC<HeaderProps> = ({
 
             <button type="button" onClick={() => onNavigateTab('home')} className="flex items-center gap-2 min-w-0 text-left">
               <span className="w-9 h-9 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 shadow-sm">
-                <img src="/icon.svg" alt="Dias" className="w-full h-full object-contain" />
+                <img src="/icon.svg" alt="" className="w-full h-full object-contain" />
               </span>
               <span className="leading-none">
-                <span className="block text-[21px] sm:text-[23px] font-black tracking-[-1.2px]">dias<span className="text-[#ffbd79]">.</span></span>
-                <span className="hidden sm:block text-[9px] text-emerald-100 font-semibold tracking-wide mt-1">SHOP AFRICAN. SELL GLOBALLY.</span>
+                <span className="block text-[23px] sm:text-[25px] font-black tracking-[-1.1px]">Dias<span className="text-[#ffbd79]">.</span></span>
+                <span className="hidden sm:block text-[9px] text-emerald-100 font-semibold tracking-wide mt-1">YOUR GLOBAL AFRICAN MARKETPLACE</span>
               </span>
             </button>
 
@@ -173,7 +173,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onOpenAuth}
               className="flex items-center gap-1.5 px-2 py-2 rounded-xl hover:bg-white/10 text-[12px] sm:text-sm font-bold whitespace-nowrap"
-              aria-label="Sign in or open account"
+              aria-label="Sign in"
             >
               <User className="w-5 h-5" />
               <span className="hidden xs:inline">Sign in</span>
@@ -275,7 +275,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <span className="text-xl font-black tracking-tight">Welcome to Dias</span>
                 </div>
                 <p className="mt-3 text-[11px] text-emerald-100">Your African marketplace, wherever you are.</p>
-                <button type="button" onClick={() => navigate(onOpenAuth)} className="mt-2 text-xs font-bold text-[#ffd09f]">Sign in or create an account <span aria-hidden="true">›</span></button>
+                <button type="button" onClick={() => navigate(onOpenAuth)} className="mt-2 text-xs font-bold text-[#ffd09f]">Sign in <span aria-hidden="true">›</span></button>
               </div>
               <button type="button" onClick={() => setIsMenuOpen(false)} aria-label="Close menu" className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center"><X className="w-5 h-5" /></button>
             </div>
