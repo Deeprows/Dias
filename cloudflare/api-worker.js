@@ -571,6 +571,21 @@ async function paystackWebhook(request, env) {
 
   let event;
   try { event = JSON.parse(raw); } catch { return fail("Invalid webhook payload."); }
+  if (String(event.event || "").startsWith("refund.")) {
+    const refundData = event.data || {};
+    const refundId = String(refundData.id || "");
+    const refundReference = String(refundData.refund_reference || refundData.reference || "");
+    let refund = refundId ? await env.DB.prepare("SELECT * FROM order_refunds WHERE paystack_refund_id=?").bind(refundId).first() : null;
+    if (!refund && refundReference) refund = await env.DB.prepare("SELECT * FROM order_refunds WHERE refund_reference=?").bind(refundReference).first();
+    if (refund) {
+      const eventStatus = String(event.event).slice("refund.".length).toLowerCase();
+      const status = eventStatus === "processed" ? "processed" : eventStatus === "failed" ? "failed" : eventStatus === "needs-attention" ? "needs-attention" : eventStatus === "processing" ? "processing" : "pending";
+      await env.DB.prepare("UPDATE order_refunds SET status=?,paystack_refund_id=COALESCE(NULLIF(? ,''),paystack_refund_id),updated_at=?,processed_at=? WHERE id=?")
+        .bind(status, refundId, nowIso(), status === "processed" ? nowIso() : null, refund.id).run();
+    }
+    return response(request, env, { received: true });
+  }
+
   const reference = String(event?.data?.reference || "");
   if (!reference) return response(request, env, { received: true });
   const payment = await env.DB.prepare("SELECT * FROM order_payments WHERE reference=?").bind(reference).first();
@@ -587,19 +602,7 @@ async function paystackWebhook(request, env) {
   } else if (event.event === "charge.failed" && payment.status === "pending") {
     await env.DB.prepare("UPDATE order_payments SET status='failed',updated_at=? WHERE id=? AND status='pending'")
       .bind(nowIso(), payment.id).run();
-  } else if (String(event.event || "").startsWith("refund.")) {
-    const refundData = event.data || {};
-    const refundId = String(refundData.id || "");
-    const refundReference = String(refundData.reference || refundData.refund_reference || "");
-    let refund = refundId ? await env.DB.prepare("SELECT * FROM order_refunds WHERE paystack_refund_id=?").bind(refundId).first() : null;
-    if (!refund && refundReference) refund = await env.DB.prepare("SELECT * FROM order_refunds WHERE refund_reference=?").bind(refundReference).first();
-    if (refund) {
-      const eventStatus = String(event.event).slice("refund.".length).toLowerCase();
-      const status = eventStatus === "processed" ? "processed" : eventStatus === "failed" ? "failed" : eventStatus === "needs-attention" ? "needs-attention" : eventStatus === "processing" ? "processing" : "pending";
-      await env.DB.prepare("UPDATE order_refunds SET status=?,paystack_refund_id=COALESCE(NULLIF(? ,''),paystack_refund_id),updated_at=?,processed_at=? WHERE id=?")
-        .bind(status, refundId, nowIso(), status === "processed" ? nowIso() : null, refund.id).run();
-    }
-  }
+
   return response(request, env, { received: true });
 }
 
