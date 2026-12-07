@@ -4,6 +4,7 @@ import {
   Share2,
   ShieldCheck,
   BadgeCheck,
+  Briefcase,
   MapPin,
   Calendar,
   Star,
