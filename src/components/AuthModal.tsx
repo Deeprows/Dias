@@ -65,11 +65,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="dias-auth-panel-head">
             <span className="dias-auth-eyebrow">YOUR MARKETPLACE AWAITS</span>
             <h2 id="dias-auth-title">{isSignUp ? 'Create your Dias account' : 'Welcome back to Dias'}</h2>
-            <p>{isSignUp ? 'Start with your Google account. You will add your profile details inside Dias next.' : 'Sign in securely with the Google account linked to your Dias profile.'}</p>
+            <p>{isSignUp ? 'Start with your Gmail address. You will add your profile details inside Dias next.' : 'Sign in securely with the Gmail address linked to your Dias profile.'}</p>
           </div>
 
           <button type="button" onClick={handleGoogle} disabled={loading} className="dias-auth-google">
-            <span className="dias-google-g">G</span> {loading ? 'Connecting to Google…' : 'Continue with Google'} {!loading && <ArrowRight size={17}/>}
+            <span className="dias-google-g">G</span> {loading ? 'Connecting to Google…' : 'Continue with Gmail'} {!loading && <ArrowRight size={17}/>}
           </button>
           {error && <p className="dias-auth-error" role="alert">{error}</p>}
           <div className="dias-auth-success mt-5">
@@ -77,7 +77,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <strong>{isSignUp ? 'Your marketplace profile comes next' : 'One account for every user'}</strong>
             <p>{isSignUp ? 'After Google sign-up, complete your details and submit your private identity check for admin review.' : 'Continue to your profile, saved items, orders and marketplace dashboard.'}</p>
           </div>
-          <p className="dias-auth-legal"><ShieldCheck size={14}/> Your identity documents are private and reviewed by authorised Dias admins only.</p>
+          <p className="dias-auth-legal"><ShieldCheck size={14}/> Only Gmail addresses are accepted. Your identity documents remain private and are reviewed by authorised Dias admins only.</p>
         </section>
       </div>
       <footer className="dias-auth-footer">© {new Date().getFullYear()} Dias Marketplace <span>•</span> Shop local. Connect globally.</footer>
