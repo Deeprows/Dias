@@ -280,7 +280,8 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Upload ID Document (NIN / International Passport Scan) *</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Upload Government-Issued ID Document *</label>
+                  <p className="mb-2 text-[10px] leading-relaxed text-slate-500">Your ID document and number are private. Only authorised Dias administrators can review them; they are not shown on public profiles.</p>
                   <label className="p-3 border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 text-center cursor-pointer hover:bg-slate-100 flex items-center justify-center gap-2">
                     <Upload className="w-4 h-4 text-[#FF6600]" />
                     <span className="text-[11px] text-slate-600 font-semibold">{isUploadingDocument ? 'Uploading securely…' : documentKey ? 'Identity document uploaded securely' : 'Choose ID document or scan (PDF, JPG, PNG, WebP)'}</span>
