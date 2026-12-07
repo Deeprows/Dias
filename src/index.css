@@ -96,3 +96,16 @@ button { -webkit-appearance: none; }
   .dias-auth-footer { padding-bottom: 15px; }
 }
 @media (max-width: 380px) { .dias-auth-back { font-size: 0; gap: 0; } .dias-auth-back svg { width: 20px; height: 20px; } }
+
+
+/* Shared marketplace surfaces */
+.dias-product-card { border-radius: 18px; border-color: #e9e8e4; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+.dias-product-card:hover { transform: translateY(-3px); border-color: #f3c5aa; }
+.dias-category-section { background: #fff; }
+.dias-category-section button:focus-visible, .dias-product-card:focus-visible { outline: 3px solid #f36b2180; outline-offset: 3px; }
+#ads-scroll-area { background: #f7f7f5; }
+#ads-scroll-area > .max-w-lg, #ads-scroll-area > .max-w-2xl { max-width: 1280px; }
+@media (min-width: 768px) {
+  #ads-scroll-area { padding-left: clamp(20px, 4vw, 64px); padding-right: clamp(20px, 4vw, 64px); }
+  .dias-category-section { border-radius: 0 0 22px 22px; }
+}
