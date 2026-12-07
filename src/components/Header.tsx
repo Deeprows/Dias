@@ -21,6 +21,7 @@ interface HeaderProps {
   onApplyJob: () => void;
   onHowToBuy: () => void;
   onNavigateTab: (tab: HeaderTab) => void;
+  onSelectCategory: (categoryId: string) => void;
   currentLanguage: LanguageCode;
   onLanguageChange: (lang: LanguageCode) => void;
   searchPlaceholder: string;
@@ -43,6 +44,7 @@ export const Header: React.FC<HeaderProps> = ({
   onApplyJob,
   onHowToBuy,
   onNavigateTab,
+  onSelectCategory,
   currentLanguage,
   onLanguageChange,
   searchPlaceholder,
@@ -290,10 +292,20 @@ export const Header: React.FC<HeaderProps> = ({
                 <div className="px-5 pt-2 pb-2 text-[10px] font-extrabold uppercase tracking-[.14em] text-slate-400">Shop by category</div>
                 {menuLink(<ShoppingBag className="w-4 h-4" />, 'All marketplace listings', () => onNavigateTab('home'))}
                 {menuLink(<Sparkles className="w-4 h-4" />, 'Trending & featured deals', onSelectNiche)}
-                {menuLink(<Store className="w-4 h-4" />, 'African fashion & beauty', () => onNavigateTab('home'))}
-                {menuLink(<Package className="w-4 h-4" />, 'Electronics & gadgets', () => onNavigateTab('home'))}
-                {menuLink(<Globe2 className="w-4 h-4" />, 'Food, home & lifestyle', () => onNavigateTab('home'))}
-                {menuLink(<BriefcaseBusiness className="w-4 h-4" />, 'Jobs & professional services', onApplyJob)}
+                {menuLink(<Store className="w-4 h-4" />, 'Vehicles', () => onSelectCategory('vehicles'))}
+                {menuLink(<Home className="w-4 h-4" />, 'Property', () => onSelectCategory('property'))}
+                {menuLink(<Package className="w-4 h-4" />, 'Phones & tablets', () => onSelectCategory('phones'))}
+                {menuLink(<Globe2 className="w-4 h-4" />, 'Electronics', () => onSelectCategory('electronics'))}
+                {menuLink(<Store className="w-4 h-4" />, 'Home & furniture', () => onSelectCategory('home'))}
+                {menuLink(<Store className="w-4 h-4" />, 'Fashion', () => onSelectCategory('fashion'))}
+                {menuLink(<Sparkles className="w-4 h-4" />, 'Beauty & personal care', () => onSelectCategory('beauty'))}
+                {menuLink(<BriefcaseBusiness className="w-4 h-4" />, 'Services & skills', () => onSelectCategory('services'))}
+                {menuLink(<Package className="w-4 h-4" />, 'Repair & construction', () => onSelectCategory('repair'))}
+                {menuLink(<Package className="w-4 h-4" />, 'Commercial equipment', () => onSelectCategory('commercial'))}
+                {menuLink(<Sparkles className="w-4 h-4" />, 'Leisure & activities', () => onSelectCategory('leisure'))}
+                {menuLink(<User className="w-4 h-4" />, 'Babies & kids', () => onSelectCategory('babies'))}
+                {menuLink(<Globe2 className="w-4 h-4" />, 'Food & agriculture', () => onSelectCategory('groceries'))}
+                {menuLink(<User className="w-4 h-4" />, 'Animals & pets', () => onSelectCategory('animals'))}
               </div>
 
               <div className="py-2 border-b border-slate-100">
