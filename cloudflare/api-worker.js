@@ -258,6 +258,7 @@ async function authRoutes(request, env, url) {
     try { claims = await verifyFirebaseGoogleToken(body.idToken, env.FIREBASE_PROJECT_ID); }
     catch (error) { return fail(error.message || "Google sign-in failed.", 401); }
     const email = cleanEmail(claims.email);
+    if (!email.endsWith("@gmail.com")) return fail("Please use a Gmail address ending in @gmail.com to create or access a Dias account.", 403);
     let row = await env.DB.prepare("SELECT * FROM users WHERE google_subject=? OR email=? LIMIT 1").bind(claims.sub, email).first();
     if (row) {
       if (row.google_subject && row.google_subject !== claims.sub) return fail("This email is linked to a different Google account.", 409);
