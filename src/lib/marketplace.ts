@@ -371,7 +371,7 @@ export interface SellerVerificationSubmission {
   phone: string;
   address: string;
   profileImage?: string;
-  documentKey?: string;
+  hasDocument?: boolean;
   idType: string;
   idNumber: string;
   profession?: string;
