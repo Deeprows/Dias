@@ -38,7 +38,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <main className="dias-auth-page" aria-labelledby="dias-auth-title">
+    <main className="dias-auth-page fixed inset-0 z-[100] min-h-screen overflow-y-auto" aria-labelledby="dias-auth-title">
       <div className="dias-auth-topbar">
         <button type="button" onClick={onClose} className="dias-auth-back"><ArrowLeft size={18}/> Back to marketplace</button>
         <a href="/" className="dias-auth-brand" onClick={(event) => { event.preventDefault(); onClose(); }}>
