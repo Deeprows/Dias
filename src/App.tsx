@@ -164,6 +164,7 @@ export default function App() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
+  const [adminOrderDisputes, setAdminOrderDisputes] = useState<any[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
 
   // Admin role & panel state
@@ -289,6 +290,16 @@ export default function App() {
     } catch (error) {
       console.error('Platform revenue ledger could not start:', error);
     }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setAdminOrderDisputes([]);
+      return;
+    }
+    return subscribeAdminDiasOrderDisputes(setAdminOrderDisputes, (error) => {
+      console.error('Dias order disputes could not be loaded:', error);
+    });
   }, [isAdmin]);
 
   useEffect(() => {
@@ -717,6 +728,19 @@ export default function App() {
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Your dispute could not be submitted.');
       throw error;
+    }
+  };
+
+  const handleReviewOrderDispute = async (disputeId: string, status: 'reviewing' | 'resolved_buyer' | 'resolved_seller') => {
+    const resolutionNote = status === 'resolved_buyer'
+      ? 'Resolved in buyer’s favour. A refund has been requested through Paystack.'
+      : status === 'resolved_seller'
+        ? 'Resolved in seller’s favour after Dias Support review.'
+        : '';
+    try {
+      await reviewDiasOrderDispute(disputeId, status, resolutionNote);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'The dispute decision could not be saved.');
     }
   };
 
@@ -2033,6 +2057,8 @@ export default function App() {
           sellerVerifications={sellerVerifications}
           onReviewSellerVerification={handleReviewSellerVerification}
           onReviewPaymentRequest={handleReviewPaymentRequest}
+          orderDisputes={adminOrderDisputes}
+          onReviewOrderDispute={handleReviewOrderDispute}
         />
 
         <PromoteListingModal
