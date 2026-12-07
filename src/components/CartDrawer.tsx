@@ -76,8 +76,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             <ShoppingBag className="w-5 h-5 text-[#0A3D2E]" />
             <h2 className="text-base font-bold text-slate-900">
               {checkoutStep === 'cart' && `Shopping Bag (${cartItems.length})`}
-              {checkoutStep === 'checkout' && 'Secure Checkout'}
-              {checkoutStep === 'success' && 'Opening Secure Payment'}
+              {checkoutStep === 'checkout' && 'Dias Deal Checkout'}
+              {checkoutStep === 'success' && 'Opening Dias Payment'}
             </h2>
           </div>
           <button
@@ -160,14 +160,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <div className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-orange-950 space-y-1.5">
                 <div className="flex items-center gap-1.5 font-bold">
                   <ShieldCheck className="h-4 w-4 text-[#FF6600]" />
-                  <span>Review your order</span>
+                  <span>Review Dias Deal</span>
                 </div>
                 <p className="text-[11px] leading-relaxed">
-                  Pay securely with Paystack. Dias creates seller orders only after payment is confirmed. Delivery and any inspection arrangements are agreed with the seller and are not included in this item total.
+                  This is the Dias Deal route. Pay through Paystack and Dias will create an order after payment is confirmed. Delivery is arranged with the seller. Dias checkout currently collects payment into its merchant account; funds are not yet held in escrow pending inspection.
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <h4 className="mb-2 font-bold text-slate-900">Items in this request</h4>
+                <h4 className="mb-2 font-bold text-slate-900">Items in your Dias Deal</h4>
                 {cartItems.map(item => (
                   <div key={item.product.id} className="flex justify-between gap-3 py-1.5">
                     <span className="min-w-0 truncate text-slate-600">{item.product.title}</span>
@@ -184,10 +184,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <div className="w-14 h-14 bg-emerald-100 text-[#0A3D2E] rounded-full flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-8 h-8 text-emerald-600" />
               </div>
-              <h3 className="text-base font-bold text-slate-900">Secure payment opened</h3>
+              <h3 className="text-base font-bold text-slate-900">Dias payment page opened</h3>
               <p className="text-xs text-slate-500 font-mono">Reference: {orderRef}</p>
               <p className="text-xs text-slate-600 leading-relaxed max-w-xs mx-auto">
-                You are being redirected to Paystack to complete payment. Keep this reference if you need help. Your order will appear in the Orders tab after Dias confirms payment.
+                You are being redirected to Paystack. Keep this reference if you need help. Your order will appear in the Orders tab after Dias confirms payment.
               </p>
             </div>
           )}
@@ -205,11 +205,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Delivery / inspection:</span>
+                  <span>Delivery:</span>
                   <span className="tabular-numbers font-medium text-slate-800">Agreed with seller</span>
                 </div>
                 <div className="flex justify-between text-sm font-extrabold text-slate-900 pt-2 border-t border-slate-200">
-                  <span>Items total to pay now:</span>
+                  <span>Items total payable now:</span>
                   <span className="text-[#0A3D2E] tabular-numbers">
                     {formatNGN(subtotalNGN)}
                   </span>
@@ -240,7 +240,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   disabled={submitting}
                   className="w-2/3 py-2.5 bg-[#0A3D2E] hover:bg-[#104C3B] active:scale-98 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
                 >
-                  <span>{submitting ? 'Opening Paystack…' : 'Pay securely with Paystack'}</span>
+                  <span>{submitting ? 'Opening Paystack…' : 'Continue to Paystack'}</span>
                 </button>
               </div>
             )}
