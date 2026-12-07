@@ -1092,6 +1092,112 @@ async function marketplaceRoutes(request, env, url) {
     return response(request,env,{ok:true});
   }
 
+  // Persistent professional directory: public visitors see approved profiles only.
+  if (path === "/api/professionals" && request.method === "GET") {
+    const viewer = await currentUser(request, env);
+    const rows = viewer?.role === "admin"
+      ? await env.DB.prepare("SELECT p.*,u.photo_url AS account_photo,u.email FROM professional_profiles p JOIN users u ON u.id=p.user_id ORDER BY CASE p.status WHEN 'pending_review' THEN 0 WHEN 'rejected' THEN 1 ELSE 2 END,p.updated_at DESC LIMIT 300").all()
+      : await env.DB.prepare("SELECT p.*,u.photo_url AS account_photo FROM professional_profiles p JOIN users u ON u.id=p.user_id WHERE p.status='approved' OR p.user_id=? ORDER BY p.updated_at DESC LIMIT 300").bind(viewer?.id || "").all();
+    const ids = rows.results.map(row => row.id);
+    const placeholders = ids.map(() => "?").join(",");
+    const projects = ids.length
+      ? await env.DB.prepare("SELECT * FROM professional_portfolio_projects WHERE profile_id IN (" + placeholders + ") ORDER BY sort_order,created_at").bind(...ids).all()
+      : { results: [] };
+    const grouped = new Map();
+    for (const project of projects.results) {
+      const list = grouped.get(project.profile_id) || [];
+      let images = [];
+      try { images = JSON.parse(project.image_urls_json || "[]"); } catch {}
+      list.push({ id: project.id, title: project.title, description: project.description, images });
+      grouped.set(project.profile_id, list);
+    }
+    return response(request, env, { profiles: rows.results.map(row => ({
+      id: row.id, userId: row.user_id, name: row.display_name, profession: row.profession,
+      categoryId: row.category_id, bio: row.bio, phone: row.contact_phone, whatsapp: row.whatsapp,
+      linkedinUrl: row.linkedin_url, avatar: row.avatar_url || row.account_photo || "",
+      countryCode: row.country_code, city: row.city, yearsExperience: row.years_experience,
+      status: row.status, isVerified: row.status === "approved",
+      adminNote: viewer?.role === "admin" || viewer?.id === row.user_id ? row.admin_note : null,
+      rating: 0, completedJobs: 0, projects: grouped.get(row.id) || [],
+      portfolioImages: (grouped.get(row.id) || []).flatMap(project => project.images),
+      createdAt: row.created_at, updatedAt: row.updated_at
+    })) });
+  }
+
+  if (path === "/api/professionals" && request.method === "POST") {
+    const auth = await requireUser(request, env); if (auth.error) return auth.error;
+    const body = await parseJson(request);
+    const name = String(body.name || "").trim();
+    const profession = String(body.profession || "").trim();
+    const categoryId = String(body.categoryId || "").trim();
+    const bio = String(body.bio || "").trim();
+    const phone = String(body.phone || "").trim();
+    const whatsapp = String(body.whatsapp || phone).replace(/[^0-9+]/g, "");
+    const city = String(body.city || auth.user.city || "").trim();
+    const countryCode = String(body.countryCode || auth.user.country_code || "NG").trim().toUpperCase();
+    const linkedinUrl = String(body.linkedinUrl || "").trim();
+    const avatarUrl = String(body.avatar || auth.user.photo_url || "").trim();
+    const yearsExperience = String(body.yearsExperience || "").trim();
+    if (!name || name.length > 120 || !profession || profession.length > 120 || !categoryId || categoryId.length > 80)
+      return fail("Enter a valid professional name, profession and category.");
+    if (bio.length > 3000 || phone.length > 40 || city.length > 100 || yearsExperience.length > 80)
+      return fail("One or more professional profile fields are too long.");
+    if (linkedinUrl) {
+      try { const link = new URL(linkedinUrl); if (link.protocol !== "https:" || !/(^|\.)linkedin\.com$/i.test(link.hostname)) throw new Error(); }
+      catch { return fail("Enter a valid HTTPS LinkedIn profile URL."); }
+    }
+    if (avatarUrl && !/^https:\/\//i.test(avatarUrl)) return fail("Profile image must use a secure HTTPS URL.");
+    const projects = Array.isArray(body.projects) ? body.projects.slice(0, 12) : [];
+    for (const project of projects) {
+      if (!String(project.title || "").trim() || String(project.title).length > 120 || String(project.description || "").length > 1000)
+        return fail("Each portfolio project needs a short title and a description under 1,000 characters.");
+      const images = Array.isArray(project.images) ? project.images.slice(0, 6) : [];
+      if (!images.length || images.some(value => typeof value !== "string" || !/^https:\/\//i.test(value)))
+        return fail("Each portfolio project needs at least one secure HTTPS image.");
+    }
+    const existing = await env.DB.prepare("SELECT id FROM professional_profiles WHERE user_id=?").bind(auth.user.id).first();
+    const id = existing?.id || uuid();
+    const stamp = nowIso();
+    await env.DB.prepare("INSERT INTO professional_profiles (id,user_id,display_name,profession,category_id,bio,contact_phone,whatsapp,linkedin_url,avatar_url,country_code,city,years_experience,status,admin_note,verified_at,verified_by,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'pending_review',NULL,NULL,NULL,?) ON CONFLICT(user_id) DO UPDATE SET display_name=excluded.display_name,profession=excluded.profession,category_id=excluded.category_id,bio=excluded.bio,contact_phone=excluded.contact_phone,whatsapp=excluded.whatsapp,linkedin_url=excluded.linkedin_url,avatar_url=excluded.avatar_url,country_code=excluded.country_code,city=excluded.city,years_experience=excluded.years_experience,status='pending_review',admin_note=NULL,verified_at=NULL,verified_by=NULL,updated_at=excluded.updated_at")
+      .bind(id,auth.user.id,name,profession,categoryId,bio,phone,whatsapp,linkedinUrl || null,avatarUrl,countryCode,city,yearsExperience,stamp).run();
+    await env.DB.prepare("DELETE FROM professional_portfolio_projects WHERE profile_id=?").bind(id).run();
+    if (projects.length) {
+      await env.DB.batch(projects.map((project,index) => env.DB.prepare("INSERT INTO professional_portfolio_projects (id,profile_id,title,description,image_urls_json,sort_order) VALUES (?,?,?,?,?,?)")
+        .bind(uuid(),id,String(project.title).trim(),String(project.description || "").trim(),JSON.stringify(project.images.slice(0,6)),index)));
+    }
+    await notifyAdmins(env,"professional","New professional profile submitted",name,{profileId:id,userId:auth.user.id});
+    await audit(env,auth.user.id,existing ? "professional.profile.resubmitted" : "professional.profile.submitted","professional_profile",id);
+    return response(request,env,{ok:true,id,status:"pending_review"},existing ? 200 : 201);
+  }
+
+  const professionalReview = path.match(/^\/api\/admin\/professionals\/([a-f0-9-]+)$/i);
+  if (professionalReview && request.method === "PATCH") {
+    const admin = await requireAdmin(request,env); if (admin.error) return admin.error;
+    const body = await parseJson(request), status = String(body.status || "");
+    if (!["approved","rejected"].includes(status)) return fail("Choose approved or rejected.");
+    const profile = await env.DB.prepare("SELECT * FROM professional_profiles WHERE id=?").bind(professionalReview[1]).first();
+    if (!profile) return fail("Professional profile not found.",404);
+    const note = String(body.adminNote || "").trim().slice(0,1000);
+    await env.DB.prepare("UPDATE professional_profiles SET status=?,admin_note=?,verified_at=?,verified_by=?,updated_at=? WHERE id=?")
+      .bind(status,note || null,status === "approved" ? nowIso() : null,status === "approved" ? admin.user.id : null,nowIso(),profile.id).run();
+    await createNotification(env,profile.user_id,"verification",status === "approved" ? "Professional profile approved" : "Professional profile needs changes",
+      status === "approved" ? "Your professional profile is now visible in the Dias directory." : (note || "Please update your professional profile before resubmitting."),
+      {profileId:profile.id,status});
+    await audit(env,admin.user.id,"professional.profile."+status,"professional_profile",profile.id,{adminNote:note});
+    return response(request,env,{ok:true,status});
+  }
+
+  const professionalDelete = path.match(/^\/api\/professionals\/([a-f0-9-]+)$/i);
+  if (professionalDelete && request.method === "DELETE") {
+    const auth = await requireUser(request,env); if (auth.error) return auth.error;
+    const profile = await env.DB.prepare("SELECT id,user_id FROM professional_profiles WHERE id=?").bind(professionalDelete[1]).first();
+    if (!profile) return fail("Professional profile not found.",404);
+    if (profile.user_id !== auth.user.id && auth.user.role !== "admin") return fail("You can only remove your own professional profile.",403);
+    await env.DB.prepare("DELETE FROM professional_profiles WHERE id=?").bind(profile.id).run();
+    await audit(env,auth.user.id,"professional.profile.deleted","professional_profile",profile.id);
+    return response(request,env,{ok:true});
+  }
+
   if (path === "/api/profile" && request.method === "GET") {
     const auth = await requireUser(request,env); if(auth.error)return auth.error;
     return response(request,env,{user:{...publicUser(auth.user),address:auth.user.address}});
