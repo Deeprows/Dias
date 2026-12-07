@@ -66,21 +66,21 @@ export const Hero: React.FC<HeroProps> = ({
                 <Building2 className="w-5 h-5 text-orange-300 shrink-0 mt-0.5" />
                 <div>
                   <h4 className="text-xs font-bold text-white">Physical Hub Testing</h4>
-                  <p className="text-[11px] text-stone-300">Every eligible order examined by trained inspectors</p>
+                  <p className="text-[11px] text-stone-300">Inspection options available at participating hubs</p>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
                 <ShieldCheck className="w-5 h-5 text-[#D4AF37] shrink-0 mt-0.5" />
                 <div>
                   <h4 className="text-xs font-bold text-white">Buyer Protection</h4>
-                  <p className="text-[11px] text-emerald-200/80">Zero payments captured until verification passes</p>
+                  <p className="text-[11px] text-emerald-200/80">Check seller and item details before you pay</p>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
                 <Truck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                 <div>
                   <h4 className="text-xs font-bold text-white">Global Diaspora Logistics</h4>
-                  <p className="text-[11px] text-emerald-200/80">Seamless local collection & international shipping</p>
+                  <p className="text-[11px] text-emerald-200/80">Local collection and cross-border delivery options</p>
                 </div>
               </div>
             </div>
