@@ -602,6 +602,7 @@ async function paystackWebhook(request, env) {
   } else if (event.event === "charge.failed" && payment.status === "pending") {
     await env.DB.prepare("UPDATE order_payments SET status='failed',updated_at=? WHERE id=? AND status='pending'")
       .bind(nowIso(), payment.id).run();
+  }
 
   return response(request, env, { received: true });
 }
