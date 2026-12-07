@@ -113,7 +113,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <div className="bg-white text-slate-900 pt-3 pb-4 px-4 shadow-sm sticky top-0 z-40 border-b border-slate-200">
       {/* Branded Logo & Tagline at Top Left + Language Selector Top Right */}
-      <div className="flex items-center justify-between pb-2 mb-2 border-b border-orange-400/30 max-w-lg mx-auto">
+      <div className="flex items-center justify-between pb-2 mb-2 border-b border-orange-400/30 max-w-7xl mx-auto">
         <div className="flex items-center gap-2">
           {/* Branded Logo Icon */}
           <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shadow-xs shrink-0">
@@ -207,7 +207,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Top Search & Location Row */}
-      <div className="flex items-center gap-2 max-w-lg mx-auto" ref={searchContainerRef}>
+      <div className="flex items-center gap-2 max-w-7xl mx-auto" ref={searchContainerRef}>
         <button
           onClick={onOpenLocationModal}
           className="flex items-center justify-between gap-1.5 bg-white text-slate-800 px-4 h-12 rounded-2xl text-sm font-semibold shadow-sm shrink-0 hover:bg-slate-50 transition-colors cursor-pointer min-w-[120px]"
@@ -301,7 +301,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* 4 Quick Pills Row */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-3 max-w-lg mx-auto">
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-3 max-w-7xl mx-auto">
         <button
           onClick={onSelectNiche}
           className="flex items-center gap-2 px-4 py-2.5 bg-[#D95500] hover:bg-[#C24B00] text-white rounded-xl text-[15px] font-semibold whitespace-nowrap shadow-[0_2px_6px_rgba(120,40,0,0.25)] transition-colors cursor-pointer shrink-0 border border-orange-400/30"
