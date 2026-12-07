@@ -111,7 +111,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <div className="bg-[#FF6600] text-white pt-2 pb-4 px-4 shadow-md sticky top-0 z-40 rounded-b-3xl">
+    <div className="bg-white text-slate-900 pt-3 pb-4 px-4 shadow-sm sticky top-0 z-40 border-b border-slate-200">
       {/* Branded Logo & Tagline at Top Left + Language Selector Top Right */}
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-orange-400/30 max-w-lg mx-auto">
         <div className="flex items-center gap-2">
@@ -125,11 +125,11 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="font-extrabold text-sm tracking-tight text-white">
                 DIASPORA<span className="text-[#FDE047] ml-0.5">MALL</span>
               </span>
-              <span className="bg-orange-900/80 text-[8.5px] font-bold text-orange-200 px-1.5 py-0.2 rounded-xs">
+              <span className="bg-orange-50 text-[8.5px] font-bold text-orange-700 px-1.5 py-0.2 rounded-xs">
                 OFFICIAL
               </span>
             </div>
-            <span className="text-[10px] font-medium text-orange-100 tracking-tight">
+            <span className="text-[10px] font-medium text-slate-500 tracking-tight">
               Shop African. Sell globally. Trade with trust.
             </span>
           </div>
@@ -139,7 +139,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Sign In / Register Button */}
           <button
             onClick={onOpenAuth}
-            className="flex items-center gap-1 bg-white text-[#FF6600] hover:bg-orange-50 px-2.5 py-1.5 rounded-lg text-xs font-extrabold shadow-xs transition-all cursor-pointer shrink-0"
+            className="flex items-center gap-1 bg-[#FF6600] text-white hover:bg-[#E05A00] px-2.5 py-1.5 rounded-lg text-xs font-extrabold shadow-xs transition-all cursor-pointer shrink-0"
             title="Sign In or Register"
           >
             <User className="w-3.5 h-3.5" />
@@ -148,10 +148,10 @@ export const Header: React.FC<HeaderProps> = ({
 
           <button
             onClick={onOpenCart}
-            className="relative p-2 bg-orange-900/60 hover:bg-orange-900 text-white rounded-lg border border-orange-600/40 transition-colors cursor-pointer"
+            className="relative p-2 bg-slate-50 hover:bg-orange-50 text-slate-700 rounded-xl border border-slate-200 transition-colors cursor-pointer"
             title="Shopping basket"
           >
-            <ShoppingBag className="w-4 h-4 text-orange-200" />
+            <ShoppingBag className="w-4 h-4 text-orange-600" />
             {cartItemCount > 0 && <span className="absolute -top-1 -right-1 min-w-4 h-4 rounded-full bg-emerald-600 px-1 text-[9px] font-extrabold text-white flex items-center justify-center">{cartItemCount}</span>}
           </button>
 
@@ -173,7 +173,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="relative">
             <button
               onClick={() => setShowLangMenu(!showLangMenu)}
-              className="flex items-center gap-1 bg-orange-900/60 hover:bg-orange-900 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-orange-600/40 transition-colors cursor-pointer"
+              className="flex items-center gap-1 bg-slate-50 hover:bg-orange-50 text-slate-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-orange-600/40 transition-colors cursor-pointer"
             >
               <span>{currentLangObj.flag}</span>
               <span className="uppercase text-[11px]">{currentLangObj.code}</span>
