@@ -183,6 +183,24 @@ export async function verifyDiasPayment(reference: string) {
 export async function updateDiasOrder(orderId: string, status: 'accepted' | 'rejected' | 'cancelled' | 'completed') {
   await diasApi(`/api/orders/${encodeURIComponent(orderId)}`, { method: "PATCH", body: jsonBody({ status }) });
 }
+export async function updateDiasOrderDelivery(orderId: string, status: 'preparing' | 'shipped' | 'delivered' | 'collected', deliveryReference = '', note = '') {
+  await diasApi(`/api/orders/${encodeURIComponent(orderId)}/delivery`, {
+    method: "PATCH", body: jsonBody({ status, deliveryReference, note }),
+  });
+}
+export async function openDiasOrderDispute(orderId: string, reason: string, details: string) {
+  return diasApi<{ ok: boolean; id: string }>(`/api/orders/${encodeURIComponent(orderId)}/disputes`, {
+    method: "POST", body: jsonBody({ reason, details }),
+  });
+}
+export async function getAdminDiasOrderDisputes(status = 'pending') {
+  return diasApi<{ disputes: any[] }>(`/api/admin/order-disputes?status=${encodeURIComponent(status)}`);
+}
+export async function reviewDiasOrderDispute(disputeId: string, status: 'reviewing' | 'resolved_buyer' | 'resolved_seller', resolutionNote = '', adminNote = '') {
+  await diasApi(`/api/admin/order-disputes/${encodeURIComponent(disputeId)}`, {
+    method: "PATCH", body: jsonBody({ status, resolutionNote, adminNote }),
+  });
+}
 export function subscribeDiasOrders(userId: string, onChange: (orders: any[]) => void, onError: (error: Error) => void): Unsubscribe {
   return subscribeByPolling(async () => {
     const result = await diasApi<{ orders: any[] }>("/api/orders");
