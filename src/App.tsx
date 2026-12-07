@@ -54,7 +54,8 @@ import {
   SellerPlanConfig,
   PromotionPackage,
   AdBannerCampaign,
-  MonetizationTransaction
+  MonetizationTransaction,
+  DiasDealFeeConfig
 } from './types';
 import { 
   LayoutGrid, 
@@ -451,6 +452,7 @@ export default function App() {
   // Monetization & Freemium Marketplace state
   const [sellerPlans, setSellerPlans] = useState<SellerPlanConfig[]>(DEFAULT_SELLER_PLANS);
   const [promotionPackages, setPromotionPackages] = useState<PromotionPackage[]>(DEFAULT_PROMOTION_PACKAGES);
+  const [diasDealFees, setDiasDealFees] = useState<DiasDealFeeConfig>({ buyerFeePercent: 0, buyerFeeFixedMinor: 0 });
   const [adCampaigns, setAdCampaigns] = useState<AdBannerCampaign[]>([]);
   const [transactions, setTransactions] = useState<MonetizationTransaction[]>([]);
   const [sellerTransactions, setSellerTransactions] = useState<MonetizationTransaction[]>([]);
@@ -512,6 +514,7 @@ export default function App() {
     return subscribeMarketplaceConfig((config) => {
       if (Array.isArray(config.sellerPlans) && config.sellerPlans.length) setSellerPlans(config.sellerPlans);
       if (Array.isArray(config.promotionPackages) && config.promotionPackages.length) setPromotionPackages(config.promotionPackages);
+      if (config.diasDealFees) setDiasDealFees(config.diasDealFees);
       setAdCampaigns(Array.isArray(config.adCampaigns) ? config.adCampaigns : []);
     }, (error) => {
       console.error('Marketplace configuration could not be loaded:', error);
@@ -784,7 +787,7 @@ export default function App() {
       throw new Error('Secure checkout could not be opened. Your cart has not been cleared.');
     }
     window.location.assign(result.authorizationUrl);
-    return result.reference;
+    return { reference: result.reference, serviceFeeMinor: result.serviceFeeMinor, amountMinor: result.amountMinor };
   };
 
   const toggleBookmark = async (id: string) => {
@@ -968,6 +971,12 @@ export default function App() {
   const handleUpdatePromotionPackages = (packages: PromotionPackage[]) => {
     void saveMarketplaceConfig({ promotionPackages: packages }).then(() => setPromotionPackages(packages)).catch((error) => {
       alert(error instanceof Error ? error.message : 'Promotion packages could not be saved.');
+    });
+  };
+
+  const handleUpdateDiasDealFees = (fees: DiasDealFeeConfig) => {
+    void saveMarketplaceConfig({ diasDealFees: fees }).then(() => setDiasDealFees(fees)).catch((error) => {
+      alert(error instanceof Error ? error.message : 'Dias Deal fee settings could not be saved.');
     });
   };
 
@@ -2078,6 +2087,8 @@ export default function App() {
           onUpdateSellerPlans={handleUpdateSellerPlans}
           promotionPackages={promotionPackages}
           onUpdatePromotionPackages={handleUpdatePromotionPackages}
+          diasDealFees={diasDealFees}
+          onUpdateDiasDealFees={handleUpdateDiasDealFees}
           adCampaigns={adCampaigns}
           onUpdateAdCampaigns={handleUpdateAdCampaigns}
           transactions={transactions}
@@ -2117,6 +2128,7 @@ export default function App() {
           onRemoveItem={handleRemoveCartItem}
           onClearCart={handleClearCart}
           onCreateOrder={handleCreateOrder}
+          diasDealFees={diasDealFees}
           selectedCurrency="NGN"
           currencyRate={1}
           currencySymbol="₦"
