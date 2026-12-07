@@ -630,7 +630,13 @@ export default function App() {
 
   const handleAddToCart = async (listingId: string) => {
     if (!accountProfile?.uid) {
+      window.history.pushState({}, '', '/sign-in');
       setIsAuthOpen(true);
+      return;
+    }
+    if (!accountProfile.profileCompleted) {
+      setCompleteRegEmail(accountProfile.email);
+      setIsCompleteRegOpen(true);
       return;
     }
     try {
