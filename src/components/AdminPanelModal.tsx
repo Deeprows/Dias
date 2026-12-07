@@ -54,7 +54,7 @@ interface AdminPanelModalProps {
   orderDisputes: any[];
   onReviewOrderDispute: (disputeId: string, status: 'reviewing' | 'resolved_buyer' | 'resolved_seller') => void;
   sellerPayouts: any[];
-  onReviewSellerPayout: (payoutId: string, action: 'approve' | 'reject' | 'finalize', value?: string) => void;
+  onReviewSellerPayout: (payoutId: string, action: 'approve' | 'reject' | 'finalize' | 'verify', value?: string) => void;
 }
 
 type AdminTab = 'queue' | 'verification' | 'payments' | 'disputes' | 'payouts' | 'plans' | 'promotions' | 'ads' | 'revenue';
@@ -952,7 +952,12 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           {payout.status === 'otp' && (
                             <button onClick={() => { const otp = window.prompt('Enter the Paystack transfer OTP sent to the business owner:'); if (otp) onReviewSellerPayout(payout.id, 'finalize', otp.trim()); }} className="w-full rounded-lg bg-slate-900 px-3 py-2.5 text-xs font-bold text-white">Enter Paystack OTP to continue</button>
                           )}
-                          {payout.status === 'processing' && <p className="rounded-lg bg-blue-50 p-2.5 text-center text-[11px] font-semibold text-blue-800">Paystack is processing this transfer. Final status will arrive through the verified webhook.</p>}
+                          {payout.status === 'processing' && (
+                            <div className="space-y-2">
+                              <p className="rounded-lg bg-blue-50 p-2.5 text-center text-[11px] font-semibold text-blue-800">Paystack is processing this transfer. Final status will arrive through the verified webhook.</p>
+                              <button onClick={() => onReviewSellerPayout(payout.id, 'verify')} className="w-full rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-800">Refresh Paystack transfer status</button>
+                            </div>
+                          )}
                         </article>
                       ))}
                     </div>
