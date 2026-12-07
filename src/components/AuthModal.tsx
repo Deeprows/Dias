@@ -19,6 +19,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [error, setError] = useState('');
 
   if (!isOpen) return null;
+  const isSignUp = typeof window !== 'undefined' && window.location.pathname === '/sign-up';
 
   const handleGoogle = async () => {
     setLoading(true);
@@ -63,8 +64,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <section className="dias-auth-panel">
           <div className="dias-auth-panel-head">
             <span className="dias-auth-eyebrow">YOUR MARKETPLACE AWAITS</span>
-            <h2 id="dias-auth-title">Welcome to Dias</h2>
-            <p>Sign in or create your account securely with your Google account.</p>
+            <h2 id="dias-auth-title">{isSignUp ? 'Create your Dias account' : 'Welcome back to Dias'}</h2>
+            <p>{isSignUp ? 'Start with your Google account. You will add your profile details inside Dias next.' : 'Sign in securely with the Google account linked to your Dias profile.'}</p>
           </div>
 
           <button type="button" onClick={handleGoogle} disabled={loading} className="dias-auth-google">
@@ -73,8 +74,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {error && <p className="dias-auth-error" role="alert">{error}</p>}
           <div className="dias-auth-success mt-5">
             <span className="dias-auth-success-icon"><CheckCircle2 size={26}/></span>
-            <strong>One account for every user</strong>
-            <p>After your first Google sign-in, complete your Dias profile before buying or selling.</p>
+            <strong>{isSignUp ? 'Your marketplace profile comes next' : 'One account for every user'}</strong>
+            <p>{isSignUp ? 'After Google sign-up, complete your details and submit your private identity check for admin review.' : 'Continue to your profile, saved items, orders and marketplace dashboard.'}</p>
           </div>
           <p className="dias-auth-legal"><ShieldCheck size={14}/> Your identity documents are private and reviewed by authorised Dias admins only.</p>
         </section>
