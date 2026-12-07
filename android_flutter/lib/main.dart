@@ -17,7 +17,7 @@ import 'profile_widgets.dart';
 
 const Color kBrandOrange = Color(0xFFFF6600);
 const Color kBrandOrangeDark = Color(0xFFE85A00);
-const Color kPageBackground = Color(0xFFF6F3EF);
+const Color kPageBackground = Color(0xFFF7F5F1);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -95,8 +95,8 @@ class DiasporaMallApp extends StatelessWidget {
           },
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: kBrandOrange,
-          foregroundColor: Colors.white,
+          backgroundColor: Colors.white,
+          foregroundColor: Color(0xFF17191F),
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: false,
@@ -805,18 +805,15 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     final isHome = _currentIndex == 0;
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFFFF7A1A), kBrandOrange],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(18)),
+        border: const Border(bottom: BorderSide(color: Color(0xFFECE7E0))),
         boxShadow: [
-          BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 3)),
+          BoxShadow(color: Colors.black.withOpacity(0.045), blurRadius: 16, offset: const Offset(0, 5)),
         ],
       ),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -828,10 +825,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 height: 34,
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(10),
+                  color: const Color(0xFFFFF0E5),
+                  borderRadius: BorderRadius.circular(11),
                 ),
-                child: const Icon(Icons.lightbulb, color: Color(0xFFFF6600), size: 22),
+                child: const Icon(Icons.storefront_rounded, color: Color(0xFFFF6600), size: 23),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -844,8 +841,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                           child: Text.rich(
                             TextSpan(
                               children: [
-                                TextSpan(text: 'DIASPORA ', style: TextStyle(color: Colors.white)),
-                                TextSpan(text: 'MALL', style: TextStyle(color: Color(0xFFFFD27A))),
+                                TextSpan(text: 'DIASPORA ', style: TextStyle(color: Color(0xFF17191F))),
+                                TextSpan(text: 'MALL', style: TextStyle(color: Color(0xFFFF6600))),
                               ],
                             ),
                             overflow: TextOverflow.ellipsis,
@@ -856,11 +853,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                           decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.28),
-                            borderRadius: BorderRadius.circular(3),
+                            color: const Color(0xFFFFF0E5),
+                            borderRadius: BorderRadius.circular(4),
                           ),
-                          child: const Text('OFFICIAL',
-                              style: TextStyle(color: Colors.white, fontSize: 7.5, fontWeight: FontWeight.bold)),
+                          child: const Text('MARKETPLACE',
+                              style: TextStyle(color: Color(0xFFB84B00), fontSize: 7.2, fontWeight: FontWeight.w800)),
                         ),
                       ],
                     ),
@@ -868,7 +865,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       'Shop African. Sell globally. Trade with trust.',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Color(0xFFFFE0CC), fontSize: 9.5, fontWeight: FontWeight.w500),
+                      style: TextStyle(color: Color(0xFF77736D), fontSize: 9.5, fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),
@@ -879,7 +876,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: const Color(0xFFFFF0E5),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
@@ -887,13 +884,13 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     children: [
                       Icon(
                         _isLoggedIn ? Icons.verified : Icons.person_outline,
-                        color: const Color(0xFFFF6600),
+                        color: const Color(0xFFB84B00),
                         size: 15,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         _isLoggedIn ? (_currentUser['name'] as String).split(' ').first : 'Sign In',
-                        style: const TextStyle(color: Color(0xFFFF6600), fontSize: 11.5, fontWeight: FontWeight.bold),
+                        style: const TextStyle(color: Color(0xFFB84B00), fontSize: 11.5, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -906,7 +903,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                     decoration: BoxDecoration(
-                      border: Border.all(color: Colors.white.withOpacity(0.85)),
+                      color: const Color(0xFF17191F),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: const Text(
@@ -923,7 +920,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.22),
+                    color: const Color(0xFFF4F1EC),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Badge(
@@ -2193,8 +2190,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         );
       },
       child: Card(
-        elevation: 1,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        elevation: 0,
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFFECE7E0)),
+        ),
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2203,12 +2204,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               children: [
                 appImage(
                   item['imageUrl'] as String,
-                  height: 120,
+                  height: 132,
                   width: double.infinity,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Container(
-                    height: 120,
-                    color: Colors.grey.shade200,
+                    height: 132,
+                    color: const Color(0xFFF1EEE9),
                     child: const Icon(Icons.image, color: Colors.grey),
                   ),
                 ),
@@ -2263,7 +2264,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               ],
             ),
             Padding(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 11),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
