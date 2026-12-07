@@ -57,7 +57,7 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ orders, userId, load
                 <span className="text-xs font-semibold text-slate-500">Item subtotal</span>
                 <strong className="text-sm text-slate-900">{money(order.subtotal_minor, order.currency)}</strong>
               </div>
-              <p className="text-[10px] leading-relaxed text-slate-500">Payment was confirmed through Dias checkout before this order was created. Coordinate delivery and any agreed inspection details with the seller.</p>
+              <p className="text-[10px] leading-relaxed text-slate-500">{order.payment_status === 'success' ? 'Payment confirmed through Dias checkout. Coordinate delivery and any agreed inspection details with the seller.' : 'Payment is not confirmed through Dias checkout for this order. Contact Dias support before sending additional money.'}</p>
               <div className="flex flex-wrap gap-2">
                 {isSeller && status === 'pending' && (
                   <>
