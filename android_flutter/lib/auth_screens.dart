@@ -105,7 +105,9 @@ const List<List<String>> _countries = [
 const List<String> _idTypes = [
   'National Identification Number (NIN)',
   'International Passport',
+  'Government-Issued National ID Card',
   "Driver's License",
+  "Voter's Card",
 ];
 
 class _AuthFlow extends StatefulWidget {
@@ -761,7 +763,8 @@ class _AuthFlowState extends State<_AuthFlow> {
           ),
         ),
         const SizedBox(height: 16),
-        _label('Upload ID Document (NIN / International Passport Scan) *'),
+        _label('Upload Government-Issued ID Document *'),
+        const Text('Your ID document and number are private. Only authorised Dias administrators can review them; they are never displayed on public profiles.', style: TextStyle(color: _muted, fontSize: 11, height: 1.4)),
         _uploadTile(),
         if (_errors['doc'] != null) _errorText(_errors['doc']!),
         if (_errors['profile'] != null) _errorText(_errors['profile']!),
