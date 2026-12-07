@@ -20,7 +20,7 @@ interface CartDrawerProps {
   currencyRate: number;
   currencySymbol: string;
   onClearCart: () => void;
-  onCreateOrder: () => Promise<{ reference: string; serviceFeeMinor: number; amountMinor: number }>;
+  onCreateOrder: () => Promise<{ reference: string; serviceFeeMinor: number; amountMinor: number; authorizationUrl: string }>;
   diasDealFees: DiasDealFeeConfig;
 }
 
@@ -35,11 +35,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onCreateOrder,
   diasDealFees,
 }) => {
-  const [checkoutStep, setCheckoutStep] = useState<'cart' | 'checkout' | 'success'>('cart');
+  const [checkoutStep, setCheckoutStep] = useState<'cart' | 'checkout' | 'payment' | 'success'>('cart');
   const [orderRef, setOrderRef] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmedFeeMinor, setConfirmedFeeMinor] = useState<number | null>(null);
+  const [confirmedAmountMinor, setConfirmedAmountMinor] = useState<number | null>(null);
+  const [authorizationUrl, setAuthorizationUrl] = useState('');
 
   if (!isOpen) return null;
 
@@ -58,7 +60,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       const result = await onCreateOrder();
       setOrderRef(result.reference);
       setConfirmedFeeMinor(result.serviceFeeMinor);
-      setCheckoutStep('success');
+      setConfirmedAmountMinor(result.amountMinor);
+      setAuthorizationUrl(result.authorizationUrl);
+      setCheckoutStep('payment');
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Your order request could not be sent.');
     } finally {
@@ -84,6 +88,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             <h2 className="text-base font-bold text-slate-900">
               {checkoutStep === 'cart' && `Shopping Bag (${cartItems.length})`}
               {checkoutStep === 'checkout' && 'Dias Deal Checkout'}
+              {checkoutStep === 'payment' && 'Confirm Dias Payment'}
               {checkoutStep === 'success' && 'Opening Dias Payment'}
             </h2>
           </div>
@@ -189,6 +194,21 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             </div>
           )}
 
+          {checkoutStep === 'payment' && (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-950">
+                <p className="font-bold text-sm">Your final checkout amount is ready</p>
+                <p className="text-xs mt-1 leading-relaxed">The amount below is calculated by Dias and locked to this payment reference. Review it before continuing to Paystack.</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2 text-sm">
+                <div className="flex justify-between"><span className="text-slate-600">Items subtotal</span><strong>{formatNGN(subtotalNGN)}</strong></div>
+                <div className="flex justify-between"><span className="text-slate-600">Dias Deal service fee</span><strong>{formatNGN((confirmedFeeMinor ?? 0) / 100)}</strong></div>
+                <div className="flex justify-between border-t border-slate-200 pt-3 text-base font-extrabold"><span>Total to Paystack</span><strong className="text-[#0A3D2E]">{formatNGN((confirmedAmountMinor ?? 0) / 100)}</strong></div>
+              </div>
+              <p className="text-[11px] text-slate-500">Payment reference: <span className="font-mono">{orderRef}</span></p>
+            </div>
+          )}
+
           {checkoutStep === 'success' && (
             <div className="text-center py-8 space-y-4">
               <div className="w-14 h-14 bg-emerald-100 text-[#0A3D2E] rounded-full flex items-center justify-center mx-auto">
@@ -241,6 +261,20 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <span>Review Dias Deal</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
+            )}
+
+            {checkoutStep === 'payment' && (
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setCheckoutStep('checkout')}
+                  className="w-1/3 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs rounded-xl cursor-pointer"
+                >Back</button>
+                <button
+                  onClick={() => { if (authorizationUrl) window.location.assign(authorizationUrl); }}
+                  disabled={!authorizationUrl}
+                  className="w-2/3 py-2.5 bg-[#0A3D2E] hover:bg-[#104C3B] text-white font-bold text-xs rounded-xl cursor-pointer disabled:opacity-60"
+                >Pay {formatNGN((confirmedAmountMinor ?? 0) / 100)} on Paystack</button>
+              </div>
             )}
 
             {checkoutStep === 'checkout' && (
