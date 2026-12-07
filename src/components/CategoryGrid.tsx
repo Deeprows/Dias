@@ -14,7 +14,8 @@ import {
   Cog, 
   Activity, 
   Smile, 
-  ShoppingBag, 
+  ShoppingBag,
+  BriefcaseBusiness, 
   Dog 
 } from 'lucide-react';
 import { Category } from '../types';
@@ -52,6 +53,16 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
         </div>
       ),
       bg: 'bg-[#EBF2F7]',
+    },
+    {
+      id: 'skills-portfolios',
+      name: 'Skills & Portfolios',
+      icon: (
+        <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700">
+          <BriefcaseBusiness className="w-6 h-6" />
+        </div>
+      ),
+      bg: 'bg-[#FFF7E8]',
     },
     {
       id: 'vehicles',
