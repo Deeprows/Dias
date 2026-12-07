@@ -953,7 +953,7 @@ export default function App() {
           <div className="bg-amber-500 text-slate-950 px-4 py-2 text-xs font-bold flex items-center justify-between shadow-inner">
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 animate-spin shrink-0" />
-              <span>Seller verification pending — buying and browsing remain available.</span>
+              <span>{accountProfile?.sellerVerificationStatus === 'not_submitted' ? 'Complete identity verification to unlock selling — buying and browsing remain available.' : 'Seller verification pending — buying and browsing remain available.'}</span>
             </div>
 
           </div>
@@ -1486,11 +1486,17 @@ export default function App() {
                 )}
 
                 <div className="p-4 bg-white rounded-2xl border border-slate-200 flex items-center gap-3.5">
-                  <img
-                    src={profileData.profileImage}
-                    alt={profileData.name}
-                    className="w-16 h-16 rounded-full object-cover border-2 border-[#FF6600] shadow-xs"
-                  />
+                  {profileData.profileImage ? (
+                    <img
+                      src={profileData.profileImage}
+                      alt={profileData.name}
+                      className="w-16 h-16 rounded-full object-cover border-2 border-[#FF6600] shadow-xs"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 rounded-full border-2 border-[#FF6600] bg-orange-50 text-[#FF6600] flex items-center justify-center text-xl font-black">
+                      {(profileData.name || accountProfile?.email || 'D').trim().charAt(0).toUpperCase()}
+                    </div>
+                  )}
                   <div className="flex-1 min-w-0">
                     <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                       <span>{profileData.name}</span>
@@ -1502,7 +1508,7 @@ export default function App() {
                         ? 'text-orange-800 bg-orange-50 border-orange-200' 
                         : 'text-amber-800 bg-amber-50 border-amber-200'
                     }`}>
-                      {accountStatus === 'approved' ? 'Seller access approved' : 'Seller verification pending'}
+                      {accountStatus === 'approved' ? 'Seller access approved' : accountProfile?.sellerVerificationStatus === 'not_submitted' ? 'Identity verification needed' : 'Seller verification pending'}
                     </span>
                   </div>
                   <button
