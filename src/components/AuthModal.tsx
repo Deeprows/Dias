@@ -27,6 +27,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
     return () => window.removeEventListener('popstate', syncMode);
   }, []);
 
+  useEffect(() => {
+    if (isOpen) setIsRegister(window.location.pathname === '/sign-up');
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const navigate = (register: boolean) => {
