@@ -2790,6 +2790,67 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        // Account overview: quick access to buyer and seller activity.
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFECE7E0)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('YOUR MARKETPLACE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1, color: Color(0xFF73777F))),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(13),
+                      onTap: () => setState(() => _currentIndex = 1),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: const Color(0xFFFFF5ED), borderRadius: BorderRadius.circular(13)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.bookmark_outline_rounded, color: Color(0xFFFF6600)),
+                            const SizedBox(height: 7),
+                            Text('${_savedProductIds.length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF17191F))),
+                            const Text('Saved items', style: TextStyle(fontSize: 11, color: Color(0xFF73777F), fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(13),
+                      onTap: _showPostAdModal,
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: const Color(0xFFF5F7FA), borderRadius: BorderRadius.circular(13)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.storefront_outlined, color: Color(0xFFFF6600)),
+                            const SizedBox(height: 7),
+                            Text('${_products.where((p) => p['mine'] == true).length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF17191F))),
+                            const Text('My listings', style: TextStyle(fontSize: 11, color: Color(0xFF73777F), fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
         // Live Cloudflare seller activity dashboard
         SalesAnalyticsCard(traderName: _profile['name'] ?? 'Dias seller', isLoggedIn: _isLoggedIn),
         const SizedBox(height: 12),
@@ -2814,12 +2875,19 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               ? Row(
                   children: [
                     CircleAvatar(
-                      radius: 28,
-                      backgroundColor: const Color(0xFFFF6600),
-                      child: Text(
-                        (_currentUser['name'] as String).substring(0, 1).toUpperCase(),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 24),
-                      ),
+                      radius: 30,
+                      backgroundColor: const Color(0xFFFFE8D9),
+                      backgroundImage: (_currentUser['profileImage'] ?? '').toString().trim().isNotEmpty
+                          ? NetworkImage((_currentUser['profileImage'] ?? '').toString())
+                          : null,
+                      child: (_currentUser['profileImage'] ?? '').toString().trim().isEmpty
+                          ? Text(
+                              ((_currentUser['name'] ?? 'D').toString().trim().isEmpty
+                                  ? 'D'
+                                  : (_currentUser['name'] as String).trim().substring(0, 1)).toUpperCase(),
+                              style: const TextStyle(color: Color(0xFFFF6600), fontWeight: FontWeight.w900, fontSize: 24),
+                            )
+                          : null,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
