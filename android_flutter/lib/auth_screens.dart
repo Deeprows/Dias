@@ -447,8 +447,8 @@ class _AuthFlowState extends State<_AuthFlow> {
     late final String subtitle;
     switch (_stage) {
       case _Stage.auth:
-        title = _register ? 'Create your Diaspora account' : 'Sign in to Diaspora Mall';
-        subtitle = _register ? 'Join to buy, sell and trade with trust' : 'Access your verified storefront';
+        title = 'Welcome to Diaspora Mall';
+        subtitle = 'Sign in or create your account with Google';
         break;
       case _Stage.profile:
       case _Stage.review:
@@ -568,143 +568,25 @@ class _AuthFlowState extends State<_AuthFlow> {
       children: [
         if (_errors['auth'] != null) _errorText(_errors['auth']!),
         _GoogleButton(onTap: _busy ? null : _continueWithGoogle),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            const Expanded(child: Divider(color: _line, thickness: 1.2)),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Text(
-                _register ? 'OR REGISTER WITH EMAIL' : 'OR WITH EMAIL',
-                style: const TextStyle(
-                  color: _hint,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.4,
-                ),
-              ),
-            ),
-            const Expanded(child: Divider(color: _line, thickness: 1.2)),
-          ],
-        ),
-        const SizedBox(height: 20),
-        if (_register) ...[
-          _field(
-            label: 'Full Name / Store Name *',
-            controller: _name,
-            hint: 'Your full name',
-            icon: Icons.person_outline_rounded,
-            errorKey: 'name',
-            capitalization: TextCapitalization.words,
-            autofill: const [AutofillHints.name],
-          ),
-          const SizedBox(height: 16),
-          _field(
-            label: 'Phone / WhatsApp',
-            controller: _phone,
-            hint: '+234 803 000 0000',
-            icon: Icons.phone_outlined,
-            keyboardType: TextInputType.phone,
-            autofill: const [AutofillHints.telephoneNumber],
-          ),
-          const SizedBox(height: 16),
-          _label('Account Type *'),
-          Row(
-            children: [
-              Expanded(child: _roleChip('seller', 'Seller / Artisan', Icons.storefront_outlined)),
-              const SizedBox(width: 10),
-              Expanded(child: _roleChip('buyer', 'Buyer', Icons.shopping_bag_outlined)),
-            ],
-          ),
-          const SizedBox(height: 16),
-        ],
-        _field(
-          label: 'Email Address *',
-          controller: _email,
-          hint: 'name@example.com',
-          icon: Icons.mail_outline_rounded,
-          keyboardType: TextInputType.emailAddress,
-          errorKey: 'email',
-          autofill: const [AutofillHints.email],
-        ),
-        const SizedBox(height: 16),
-        _field(
-          label: 'Password *',
-          controller: _pass,
-          hint: _register ? 'Create a password' : 'Enter your password',
-          icon: Icons.lock_outline_rounded,
-          obscure: !_showPass,
-          errorKey: 'pass',
-          action: TextInputAction.done,
-          onSubmitted: (_) => _submitAuth(),
-          autofill: [_register ? AutofillHints.newPassword : AutofillHints.password],
-          suffix: IconButton(
-            splashRadius: 20,
-            onPressed: () => setState(() => _showPass = !_showPass),
-            icon: Icon(
-              _showPass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-              color: _hint,
-              size: 22,
-            ),
-            tooltip: _showPass ? 'Hide password' : 'Show password',
-          ),
-        ),
-        if (!_register) Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: _busy ? null : _forgotPassword,
-            child: const Text('Forgot password?', style: TextStyle(color: _orange, fontWeight: FontWeight.w700)),
-          ),
-        ),
-        const SizedBox(height: 22),
-        _PrimaryButton(
-          label: _register ? 'Create Account' : 'Sign In',
-          icon: Icons.arrow_forward_rounded,
-          loading: _busy,
-          onPressed: _submitAuth,
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 18),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
+            color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: _line),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: const [
-              Icon(Icons.shield_outlined, color: _orange, size: 20),
-              SizedBox(width: 8),
-              Flexible(
+          child: const Row(
+            children: [
+              Icon(Icons.verified_user_outlined, color: _orange, size: 21),
+              SizedBox(width: 10),
+              Expanded(
                 child: Text(
-                  'Secured by CloudFlare Anti-Bot & SSL Encryption',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: _muted, fontSize: 13, fontWeight: FontWeight.w500),
+                  'Use your Google account to sign in or create your Dias account. New members complete their profile after authentication.',
+                  style: TextStyle(color: _muted, fontSize: 12.5, height: 1.45),
                 ),
               ),
             ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        const Divider(color: _line, height: 1),
-        const SizedBox(height: 6),
-        TextButton(
-          onPressed: _busy
-              ? null
-              : () {
-                  setState(() {
-                    _register = !_register;
-                    _errors = {};
-                  });
-                },
-          style: TextButton.styleFrom(
-            foregroundColor: _orange,
-            padding: const EdgeInsets.symmetric(vertical: 12),
-          ),
-          child: Text(
-            _register ? 'Already have an account? Sign in' : "Don't have an account? Register now",
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
           ),
         ),
       ],
@@ -922,22 +804,6 @@ class _AuthFlowState extends State<_AuthFlow> {
           onPressed: _submitProfile,
         ),
         const SizedBox(height: 8),
-        TextButton(
-          onPressed: _busy ? null : () {
-            final user = _googleDiasUser;
-            if (user == null) return;
-            widget.onAuthenticated(DiasporaAuthResult(
-              uid: (user['uid'] ?? user['id'] ?? '').toString(),
-              name: (user['displayName'] ?? '').toString(),
-              email: (user['email'] ?? '').toString(),
-              phone: (user['phone'] ?? '').toString(),
-              role: (user['role'] ?? 'buyer').toString(),
-              verified: user['emailVerified'] == true,
-            ));
-            Navigator.of(context).pop();
-          },
-          child: const Text('Skip seller verification and continue as a buyer'),
-        ),
       ],
     );
   }
