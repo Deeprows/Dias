@@ -13,13 +13,13 @@ import 'image_upload.dart';
 
 const Color _orange = Color(0xFFFF6600);
 const Color _orangeDeep = Color(0xFFF25C00);
-const Color _ink = Color(0xFF172033);
-const Color _body = Color(0xFF334155);
-const Color _muted = Color(0xFF64748B);
+const Color _ink = Color(0xFF17191F);
+const Color _body = Color(0xFF3D4149);
+const Color _muted = Color(0xFF73777F);
 const Color _hint = Color(0xFF94A3B8);
-const Color _line = Color(0xFFE2E8F0);
-const Color _fieldFill = Color(0xFFF7F9FC);
-const Color _fieldLine = Color(0xFFCBD5E1);
+const Color _line = Color(0xFFECE7E0);
+const Color _fieldFill = Color(0xFFF8F6F2);
+const Color _fieldLine = Color(0xFFE6DFD6);
 const Color _danger = Color(0xFFDC2626);
 
 class DiasporaAuthResult {
@@ -381,7 +381,7 @@ class _AuthFlowState extends State<_AuthFlow> {
   Widget build(BuildContext context) {
     final insets = MediaQuery.of(context).viewInsets.bottom;
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F3EF),
+      backgroundColor: const Color(0xFFF7F5F1),
       body: AnimatedPadding(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOut,
@@ -462,7 +462,7 @@ class _AuthFlowState extends State<_AuthFlow> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFFF7A1A), _orange, _orangeDeep],
+          colors: [Color(0xFF252932), Color(0xFF17191F), Color(0xFF101216)],
         ),
       ),
       child: Stack(
@@ -496,11 +496,11 @@ class _AuthFlowState extends State<_AuthFlow> {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.20),
+                    color: _orange.withOpacity(0.18),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.white.withOpacity(0.35)),
+                    border: Border.all(color: _orange.withOpacity(0.45)),
                   ),
-                  child: const Icon(Icons.shield_outlined, color: Colors.white, size: 26),
+                  child: const Icon(Icons.storefront_rounded, color: _orange, size: 26),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
