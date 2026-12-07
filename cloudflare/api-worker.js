@@ -974,10 +974,14 @@ async function marketplaceRoutes(request, env, url) {
     const campaigns=user?.role==="admin"
       ? await env.DB.prepare("SELECT * FROM ad_campaigns ORDER BY created_at DESC LIMIT 100").all()
       : await env.DB.prepare("SELECT * FROM ad_campaigns WHERE status='active' AND start_date<=? AND end_date>=? ORDER BY created_at DESC LIMIT 50").bind(new Date().toISOString().slice(0,10),new Date().toISOString().slice(0,10)).all();
+    const diasDealRevenue=user?.role==="admin"
+      ? await env.DB.prepare("SELECT COALESCE(SUM(service_fee_minor),0) AS service_fee_minor,COUNT(*) AS paid_checkouts FROM order_payments WHERE status='success'").first()
+      : null;
     return response(request,env,{
       sellerPlans:saved.seller_plans||null,
       promotionPackages:saved.promotion_packages||null,
       diasDealFees:saved.dias_deal_fees||{buyerFeePercent:0,buyerFeeFixedMinor:0},
+      diasDealRevenue:diasDealRevenue?{serviceFeeMinor:Number(diasDealRevenue.service_fee_minor||0),paidCheckouts:Number(diasDealRevenue.paid_checkouts||0)}:null,
       adCampaigns:campaigns.results.map(row=>({
         id:row.id,title:row.title,advertiserName:row.advertiser_name,imageUrl:row.image_url,targetUrl:row.target_url,
         placement:row.placement,startDate:row.start_date,endDate:row.end_date,status:row.status,
