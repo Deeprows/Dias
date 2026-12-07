@@ -756,12 +756,13 @@ export default function App() {
     }
   };
 
-  const handleReviewSellerPayout = async (payoutId: string, action: 'approve' | 'reject' | 'finalize', value = '') => {
+  const handleReviewSellerPayout = async (payoutId: string, action: 'approve' | 'reject' | 'finalize' | 'verify', value = '') => {
     try {
       const result = await reviewAdminSellerPayout(payoutId, action, value);
       if (action === 'approve') alert(result.status === 'otp' ? 'Paystack requires an OTP to continue this payout. Complete the OTP step in the admin payout queue.' : 'Payout initiated. Dias will update the status when Paystack confirms the transfer.');
       if (action === 'reject') alert('Payout request rejected and the seller balance has been returned to available funds.');
       if (action === 'finalize') alert('Paystack OTP submitted. The transfer is now awaiting its final status.');
+      if (action === 'verify') alert('Paystack transfer status refreshed: ' + result.status + '.');
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Payout action could not be completed.');
     }
