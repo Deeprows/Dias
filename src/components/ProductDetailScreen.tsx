@@ -562,12 +562,12 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
                 <span className="text-xs font-extrabold text-[#0A3D2E]">2. Dias Deal</span>
                 <span className="rounded-full bg-[#0A3D2E]/10 px-2 py-0.5 text-[10px] font-bold text-[#0A3D2E]">Dias checkout</span>
               </div>
-              <p className="text-[11px] leading-relaxed text-slate-700">Place your order through Dias and pay online. Dias records the payment and order so the transaction can be managed in your Orders page.</p>
+              <p className="text-[11px] leading-relaxed text-slate-700">Place your order through Dias and pay online. The seller updates delivery, then you get 24 hours to inspect the item and report a problem in your Orders page.</p>
               <button onClick={() => void onAddToCart(product.id)} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#0A3D2E] py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#104C3B]">
                 <ShoppingCart className="h-4 w-4" />
                 <span>Choose Dias Deal · {product.priceFormatted || product.price}</span>
               </button>
-              <p className="text-[10px] leading-relaxed text-slate-500">Important: Dias checkout currently collects payment into the marketplace merchant account. Escrow-style holding, buyer inspection release and automated seller payouts are not active yet.</p>
+              <p className="text-[10px] leading-relaxed text-slate-500">Important: Dias currently collects payment into its merchant account; this is not escrow and seller payouts are not automated yet.</p>
             </div>
           </div>
 
