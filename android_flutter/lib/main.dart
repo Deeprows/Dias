@@ -2725,6 +2725,60 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   // TAB 4: PROFILE & SELLER MONETIZATION
   Widget _buildProfileTab() {
+    if (!_isLoggedIn) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(18, 28, 18, 28),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0xFFECE7E0)),
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.035), blurRadius: 18, offset: const Offset(0, 7))],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(color: const Color(0xFFFFE8D9), borderRadius: BorderRadius.circular(20)),
+                  child: const Icon(Icons.person_outline_rounded, color: Color(0xFFFF6600), size: 34),
+                ),
+                const SizedBox(height: 18),
+                const Text('YOUR DIAS ACCOUNT', style: TextStyle(color: Color(0xFFFF6600), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+                const SizedBox(height: 8),
+                const Text('Welcome to Diaspora Mall', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF17191F), fontSize: 21, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 9),
+                const Text(
+                  'Sign in to set up your profile, add a profile photo, manage your storefront, showcase your skills and connect with other members.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Color(0xFF73777F), fontSize: 13, height: 1.5),
+                ),
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () => _showAuthModal(initialRegister: false),
+                    icon: const Icon(Icons.login_rounded, size: 19),
+                    label: const Text('Continue with Gmail', style: TextStyle(fontWeight: FontWeight.w800)),
+                    style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 15)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'New members complete their account details after Google sign-in. Identity documents are private and reviewed by authorised admins.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Color(0xFF8A8F98), fontSize: 10.5, height: 1.45),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
     final verificationStatus = (_currentUser['sellerVerificationStatus'] ?? 'not_submitted').toString();
     final accountBadge = _isAdmin
         ? 'Dias admin'
