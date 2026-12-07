@@ -1414,7 +1414,46 @@ export default function App() {
                   </div>
                 )}
 
-                <MySalesAnalytics data={sellerAnalytics} loading={isAnalyticsLoading} />
+                {/* Unified account overview: buyer activity and seller storefront at a glance. */}
+                <section className="space-y-2">
+                  <div className="flex items-center justify-between px-1">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-slate-900">Your marketplace dashboard</h3>
+                      <p className="text-[11px] text-slate-500">Manage your shopping activity and selling account in one place.</p>
+                    </div>
+                    <span className="text-[10px] font-bold text-slate-400">DIAS ACCOUNT</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      onClick={() => setActiveTab('orders')}
+                      className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 text-left hover:border-orange-300 hover:bg-orange-50/40 transition-colors"
+                    >
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><Package className="h-4 w-4" /></span>
+                      <strong className="mt-2 block text-xl font-black tabular-nums text-slate-900">{orders.length}</strong>
+                      <span className="text-[10px] font-semibold text-slate-500">Orders</span>
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('saved')}
+                      className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 text-left hover:border-orange-300 hover:bg-orange-50/40 transition-colors"
+                    >
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><Bookmark className="h-4 w-4" /></span>
+                      <strong className="mt-2 block text-xl font-black tabular-nums text-slate-900">{savedProducts.length}</strong>
+                      <span className="text-[10px] font-semibold text-slate-500">Saved items</span>
+                    </button>
+                    <button
+                      onClick={() => setIsEditingProfile(true)}
+                      className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 text-left hover:border-orange-300 hover:bg-orange-50/40 transition-colors"
+                    >
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-50 text-[#FF6600]"><Package className="h-4 w-4" /></span>
+                      <strong className="mt-2 block text-xl font-black tabular-nums text-slate-900">{products.filter((p) => p.seller.id === accountProfile?.uid).length}</strong>
+                      <span className="text-[10px] font-semibold text-slate-500">My listings</span>
+                    </button>
+                  </div>
+                </section>
+
+                {(products.some((p) => p.seller.id === accountProfile?.uid) || accountProfile?.sellerVerificationStatus) && (
+                  <MySalesAnalytics data={sellerAnalytics} loading={isAnalyticsLoading} />
+                )}
 
                 {isAdmin && (
                   <div 
