@@ -839,7 +839,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       </div>
                       <div className="flex flex-wrap gap-3 text-xs">
                         {submission.profileImage && <a href={submission.profileImage} target="_blank" rel="noreferrer" className="text-orange-700 underline">Open profile photo</a>}
-                        {submission.documentKey && <a href={diasApiUrl(`/api/admin/seller-verifications/${encodeURIComponent(submission.id)}/document`)} target="_blank" rel="noreferrer" className="text-orange-700 underline">Open private ID document (admin only)</a>}
+                        {submission.hasDocument && <a href={diasApiUrl(`/api/admin/seller-verifications/${encodeURIComponent(submission.id)}/document`)} target="_blank" rel="noreferrer" className="text-orange-700 underline">Open private ID document (admin only)</a>}
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <button onClick={() => onReviewSellerVerification(submission, 'approved')} className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white">Approve seller</button>
