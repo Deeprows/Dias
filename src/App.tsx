@@ -934,7 +934,7 @@ export default function App() {
           <div className="bg-amber-500 text-slate-950 px-4 py-2 text-xs font-bold flex items-center justify-between shadow-inner">
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 animate-spin shrink-0" />
-              <span>Account Under Review (Selling restricted until approved)</span>
+              <span>Seller verification pending — buying and browsing remain available.</span>
             </div>
 
           </div>
@@ -1496,7 +1496,7 @@ export default function App() {
                         ? 'text-orange-800 bg-orange-50 border-orange-200' 
                         : 'text-amber-800 bg-amber-50 border-amber-200'
                     }`}>
-                      {accountStatus === 'approved' ? 'Verified & Approved to Sell' : 'Account Under Review'}
+                      {accountStatus === 'approved' ? 'Seller access approved' : 'Seller verification pending'}
                     </span>
                   </div>
                   <button
@@ -1727,7 +1727,7 @@ export default function App() {
 
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                       <p className="font-semibold text-slate-700">{t.validIdSubmission}</p>
-                      <p className="mt-1 text-[11px] text-slate-600">Seller verification status: <strong>{accountProfile?.sellerVerificationStatus?.replace('_', ' ') || 'Not submitted'}</strong></p>
+                      <p className="mt-1 text-[11px] text-slate-600">Seller access status: <strong>{accountProfile?.sellerVerificationStatus?.replace('_', ' ') || 'Not submitted'}</strong></p>
                       <p className="mt-1 text-[10px] text-slate-500">Identity documents are uploaded privately and reviewed by Dias administrators. They cannot be edited here.</p>
                     </div>
 
