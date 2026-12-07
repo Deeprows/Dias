@@ -33,6 +33,7 @@ export interface PublicUser {
   avatar: string;
   banner?: string;
   bio?: string;
+  profession?: string;
   role: UserRole;
   locationText: string;
   memberSince: string;
@@ -84,6 +85,8 @@ export interface AccountProfileData {
   isIdVerified: boolean;
   address: string;
   profileImage: string;
+  profession?: string;
+  bio?: string;
 }
 
 /** Builds the signed-in user's own profile (buyer, seller, or both). */
@@ -99,7 +102,8 @@ export const userFromAccount = (
     id: userId,
     name: account.name,
     avatar: account.profileImage,
-    bio: mine?.description || 'Diaspora Mall member.',
+    bio: account.bio || mine?.description || 'Diaspora Mall member.',
+    profession: account.profession || undefined,
     role: ownProducts.length > 0 ? 'both' : 'buyer',
     locationText: location,
     memberSince,
@@ -362,6 +366,12 @@ export const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
               </span>
             </div>
             {user.bio && <p className="text-[13px] text-slate-600 leading-relaxed mt-3">{user.bio}</p>}
+            {user.profession && user.profession.toLowerCase() !== 'not specified' && (
+              <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-bold text-orange-900">
+                <Briefcase className="w-3.5 h-3.5 text-[#FF6600]" />
+                <span>{user.profession}</span>
+              </div>
+            )}
           </div>
         </div>
       </div>
