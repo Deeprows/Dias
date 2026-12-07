@@ -801,7 +801,12 @@ async function marketplaceRoutes(request, env, url) {
       env.DB.prepare("SELECT id,amount_minor,currency,status,reference,admin_note,failure_message,requested_at,processed_at,updated_at FROM seller_payout_requests WHERE seller_id=? ORDER BY requested_at DESC LIMIT 50").bind(auth.user.id).all(),
       env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN status='available' THEN net_amount_minor ELSE 0 END),0) AS available,COALESCE(SUM(CASE WHEN status='payout_pending' THEN net_amount_minor ELSE 0 END),0) AS pending,COALESCE(SUM(CASE WHEN status='paid' THEN net_amount_minor ELSE 0 END),0) AS paid FROM seller_settlements WHERE seller_id=?").bind(auth.user.id).first()
     ]);
-    return response(request, env, { account: account || null, settlements: settlements.results, payoutRequests: requests.results, totals: { availableMinor: Number(totals?.available || 0), pendingMinor: Number(totals?.pending || 0), paidMinor: Number(totals?.paid || 0) } });
+    return response(request, env, {
+      account: account ? { bankCode: account.bank_code, bankName: account.bank_name, accountName: account.account_name, maskedAccountNumber: account.masked_account_number, currency: account.currency, status: account.status, verifiedAt: account.verified_at } : null,
+      settlements: settlements.results,
+      payoutRequests: requests.results,
+      totals: { availableMinor: Number(totals?.available || 0), pendingMinor: Number(totals?.pending || 0), paidMinor: Number(totals?.paid || 0) }
+    });
   }
 
   if (path === "/api/seller/payout-requests" && request.method === "POST") {
