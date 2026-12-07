@@ -248,7 +248,7 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
 
     const productUrl = `${window.location.origin}/?product=${encodeURIComponent(product.id)}`;
     const formattedPrice = product.priceFormatted || `₦${product.price.toLocaleString()}`;
-    const message = `Hello ${product.seller.storeName || 'Seller'}, I am interested in purchasing "${product.title}" (${formattedPrice}) listed on Diaspora Mall.\n\nProduct Link: ${productUrl}\n\nIs this still available for Hub inspection?`;
+    const message = `Hello ${product.seller.storeName || 'Seller'}, I am interested in purchasing "${product.title}" (${formattedPrice}) listed on Diaspora Mall.\n\nProduct Link: ${productUrl}\n\nCan we discuss availability, delivery or collection, and payment arrangements?`;
 
     return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
   };
