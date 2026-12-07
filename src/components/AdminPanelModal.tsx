@@ -31,6 +31,7 @@ import {
   PromotionPackage,
   AdBannerCampaign,
   MonetizationTransaction,
+  DiasDealFeeConfig,
 } from '../types';
 
 interface AdminPanelModalProps {
@@ -44,6 +45,8 @@ interface AdminPanelModalProps {
   onUpdateSellerPlans: (plans: SellerPlanConfig[]) => void;
   promotionPackages: PromotionPackage[];
   onUpdatePromotionPackages: (packages: PromotionPackage[]) => void;
+  diasDealFees: DiasDealFeeConfig;
+  onUpdateDiasDealFees: (fees: DiasDealFeeConfig) => void;
   adCampaigns: AdBannerCampaign[];
   onUpdateAdCampaigns: (campaigns: AdBannerCampaign[]) => void;
   transactions: MonetizationTransaction[];
@@ -57,7 +60,7 @@ interface AdminPanelModalProps {
   onReviewSellerPayout: (payoutId: string, action: 'approve' | 'reject' | 'finalize' | 'verify', value?: string) => void;
 }
 
-type AdminTab = 'queue' | 'verification' | 'payments' | 'disputes' | 'payouts' | 'plans' | 'promotions' | 'ads' | 'revenue';
+type AdminTab = 'queue' | 'verification' | 'payments' | 'disputes' | 'payouts' | 'plans' | 'promotions' | 'fees' | 'ads' | 'revenue';
 
 const inputCls =
   'w-full px-3 py-2.5 bg-white rounded-xl border border-slate-300 text-slate-900 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#FF6600] focus:border-transparent';
@@ -93,6 +96,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   onUpdateSellerPlans,
   promotionPackages,
   onUpdatePromotionPackages,
+  diasDealFees,
+  onUpdateDiasDealFees,
   adCampaigns,
   onUpdateAdCampaigns,
   transactions,
@@ -118,6 +123,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     price: 0,
     durationDays: 0,
   });
+  const [feeForm, setFeeForm] = useState<DiasDealFeeConfig>(diasDealFees);
+  useEffect(() => setFeeForm(diasDealFees), [diasDealFees]);
 
   // Moderation queue helpers
   const [queueSearch, setQueueSearch] = useState('');
@@ -254,6 +261,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     { id: 'payouts', label: `Seller Payouts (${sellerPayouts.filter((item) => ['pending','otp','processing'].includes(item.status)).length})`, icon: <Banknote className="w-5 h-5" /> },
     { id: 'plans', label: `Seller Plans (${sellerPlans.length})`, icon: <Layers className="w-5 h-5" /> },
     { id: 'promotions', label: `Promotions (${promotionPackages.length})`, icon: <Rocket className="w-5 h-5" /> },
+    { id: 'fees', label: 'Dias Deal Fees', icon: <Banknote className="w-5 h-5" /> },
     { id: 'ads', label: `Ad Banners (${adCampaigns.length})`, icon: <ImageIcon className="w-5 h-5" /> },
     { id: 'revenue', label: 'Revenue & Transactions', icon: <TrendingUp className="w-5 h-5" /> },
   ];
@@ -618,6 +626,62 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         </div>
                       );
                     })}
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'fees' && (
+                <div className="space-y-4">
+                  <SectionHeader
+                    icon={<Banknote className="w-5 h-5 text-[#FF6600] shrink-0" />}
+                    title="Dias Deal Service Fee"
+                    subtitle="Configure the optional buyer fee for platform-managed checkout"
+                  />
+                  <div className={`${cardCls} p-4 sm:p-5 space-y-4`}>
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
+                      <p className="font-bold text-sm">Jiji-style classifieds model</p>
+                      <p className="text-xs mt-1 leading-relaxed">Direct Deals stay free of transaction commission. Dias earns from seller subscriptions and paid listing promotions. These fee settings apply only when a buyer chooses Dias Deal checkout.</p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className={labelCls}>Buyer service fee (%)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="20"
+                          step="0.1"
+                          value={feeForm.buyerFeePercent}
+                          onChange={(e) => setFeeForm({ ...feeForm, buyerFeePercent: Math.max(0, Math.min(20, Number(e.target.value) || 0)) })}
+                          className={inputCls}
+                        />
+                        <p className="text-[11px] text-slate-500 mt-1">Calculated from the item subtotal. Maximum 20%.</p>
+                      </div>
+                      <div>
+                        <label className={labelCls}>Fixed buyer service fee (₦)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="10000"
+                          step="1"
+                          value={feeForm.buyerFeeFixedMinor / 100}
+                          onChange={(e) => setFeeForm({ ...feeForm, buyerFeeFixedMinor: Math.round(Math.max(0, Math.min(10000, Number(e.target.value) || 0)) * 100) })}
+                          className={inputCls}
+                        />
+                        <p className="text-[11px] text-slate-500 mt-1">Optional flat fee added to Dias Deal checkout.</p>
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600">
+                      Example: a ₦10,000 Dias Deal subtotal will show the exact service fee and final amount before the buyer is redirected to Paystack. The fee is locked when checkout is created; later setting changes do not alter an existing payment.
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-xs text-slate-500">Set both values to zero to keep Dias Deal checkout fee-free.</p>
+                      <button
+                        onClick={() => onUpdateDiasDealFees(feeForm)}
+                        className="px-4 py-2.5 rounded-xl bg-[#0A3D2E] text-white font-bold text-sm hover:bg-[#104C3B] cursor-pointer"
+                      >
+                        Save Dias Deal Fees
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
