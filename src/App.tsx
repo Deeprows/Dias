@@ -80,7 +80,8 @@ import {
   ChevronRight,
   Info,
   User,
-  UploadCloud
+  UploadCloud,
+  Package
 } from 'lucide-react';
 
 export default function App() {
