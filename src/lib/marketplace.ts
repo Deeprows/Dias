@@ -196,6 +196,12 @@ export async function openDiasOrderDispute(orderId: string, reason: string, deta
 export async function getAdminDiasOrderDisputes(status = 'pending') {
   return diasApi<{ disputes: any[] }>(`/api/admin/order-disputes?status=${encodeURIComponent(status)}`);
 }
+export function subscribeAdminDiasOrderDisputes(onChange: (disputes: any[]) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(async () => {
+    const result = await getAdminDiasOrderDisputes('all');
+    return result.disputes;
+  }, onChange, onError, 10000);
+}
 export async function reviewDiasOrderDispute(disputeId: string, status: 'reviewing' | 'resolved_buyer' | 'resolved_seller', resolutionNote = '', adminNote = '') {
   await diasApi(`/api/admin/order-disputes/${encodeURIComponent(disputeId)}`, {
     method: "PATCH", body: jsonBody({ status, resolutionNote, adminNote }),
