@@ -1908,7 +1908,7 @@ export default function App() {
                     <span className="text-slate-400">{savedProducts.length}</span>
                   </button>
                   <button 
-                    onClick={() => alert('Marketplace safety: verify the seller and item independently, agree delivery and inspection details before payment, and never send money under pressure. Dias does not currently provide escrow or guaranteed physical inspection.')}
+                    onClick={() => alert('Marketplace safety: Direct Deals are paid to the seller directly and arranged between buyer and seller. Dias Deals are paid through Dias and include a 24-hour online inspection/dispute window after delivery is marked. Dias checkout is not escrow yet, and seller payouts are not automated. Verify the seller and item before paying.')}
                     className="w-full p-3.5 flex justify-between items-center text-left hover:bg-slate-50 text-orange-700 font-bold cursor-pointer"
                   >
                     <span>{t.trustInspectionPolicy}</span>
