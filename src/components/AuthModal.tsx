@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { loginWithEmail, loginWithGoogle, registerWithEmail, sendPasswordReset, resendDiasVerification } from '../lib/auth';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, ShoppingBag, UserRound, Globe2, CheckCircle2 } from 'lucide-react';
 
@@ -20,6 +20,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [resendMessage, setResendMessage] = useState('');
+
+  useEffect(() => {
+    const syncMode = () => setIsRegister(window.location.pathname === '/sign-up');
+    window.addEventListener('popstate', syncMode);
+    return () => window.removeEventListener('popstate', syncMode);
+  }, []);
 
   if (!isOpen) return null;
 
