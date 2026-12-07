@@ -708,8 +708,20 @@ async function syncSellerSettlements(env, sellerId) {
 
 async function settlePayoutStatus(env, payout, status, transferData = {}) {
   const current = await env.DB.prepare("SELECT status FROM seller_payout_requests WHERE id=?").bind(payout.id).first();
-  if (!current || current.status === status) return;
+  if (!current) return;
   const stamp = nowIso();
+  // A transfer API response may already have written the final status before
+  // this helper is called. Always reconcile the linked ledger idempotently.
+  if (current.status === status) {
+    if (status === "success") {
+      await env.DB.prepare("UPDATE seller_settlements SET status='paid',paid_at=COALESCE(paid_at,?) WHERE payout_request_id=?")
+        .bind(stamp, payout.id).run();
+    } else if (["failed","reversed"].includes(status)) {
+      await env.DB.prepare("UPDATE seller_settlements SET status='available',payout_request_id=NULL WHERE payout_request_id=? AND status='payout_pending'")
+        .bind(payout.id).run();
+    }
+    return;
+  }
   if (status === "success") {
     await env.DB.batch([
       env.DB.prepare("UPDATE seller_payout_requests SET status='success',paystack_transfer_id=COALESCE(NULLIF(? ,''),paystack_transfer_id),transfer_code=COALESCE(NULLIF(? ,''),transfer_code),processed_at=?,updated_at=?,failure_message=NULL WHERE id=?")
@@ -895,7 +907,8 @@ async function marketplaceRoutes(request, env, url) {
       }
       const transferData = payload.data;
       const status = String(transferData.status || "pending").toLowerCase();
-      const requestedStatus = status === "otp" ? "otp" : status === "success" ? "success" : "processing";
+      // Keep the request non-final until settlePayoutStatus reconciles its ledger.
+      const requestedStatus = status === "otp" ? "otp" : "processing";
       await env.DB.prepare("UPDATE seller_payout_requests SET status=CASE WHEN status IN ('success','failed','reversed') THEN status ELSE ? END,transfer_code=COALESCE(NULLIF(? ,''),transfer_code),paystack_transfer_id=COALESCE(NULLIF(? ,''),paystack_transfer_id),updated_at=? WHERE id=?")
         .bind(requestedStatus, String(transferData.transfer_code || ""), String(transferData.id || ""), nowIso(), payout.id).run();
       if (status === "success") await settlePayoutStatus(env, payout, "success", transferData);
@@ -936,7 +949,7 @@ async function marketplaceRoutes(request, env, url) {
       const transferData = payload.data;
       const status = String(transferData.status || "pending").toLowerCase();
       await env.DB.prepare("UPDATE seller_payout_requests SET status=CASE WHEN status IN ('success','failed','reversed') THEN status ELSE ? END,paystack_transfer_id=COALESCE(NULLIF(? ,''),paystack_transfer_id),updated_at=? WHERE id=?")
-        .bind(status === "success" ? "success" : "processing", String(transferData.id || ""), nowIso(), payout.id).run();
+        .bind("processing", String(transferData.id || ""), nowIso(), payout.id).run();
       if (status === "success") await settlePayoutStatus(env, payout, "success", transferData);
       await audit(env, admin.user.id, "seller.payout.otp_finalized", "seller_payout", payout.id);
       return response(request, env, { ok: true, status: status === "success" ? "success" : "processing" });
