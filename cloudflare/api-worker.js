@@ -580,8 +580,10 @@ async function paystackWebhook(request, env) {
     if (!payout && transferCode) payout = await env.DB.prepare("SELECT * FROM seller_payout_requests WHERE transfer_code=?").bind(transferCode).first();
     if (payout) {
       const transferStatus = event.event === "transfer.success" ? "success" : event.event === "transfer.reversed" ? "reversed" : "failed";
-      await settlePayoutStatus(env, payout, transferStatus, data);
-      await audit(env, null, "seller.payout." + transferStatus, "seller_payout", payout.id, { reference, transferCode });
+      if (payout.status !== transferStatus) {
+        await settlePayoutStatus(env, payout, transferStatus, data);
+        await audit(env, null, "seller.payout." + transferStatus, "seller_payout", payout.id, { reference, transferCode });
+      }
     }
     return response(request, env, { received: true });
   }
@@ -705,6 +707,7 @@ async function syncSellerSettlements(env, sellerId) {
 }
 
 async function settlePayoutStatus(env, payout, status, transferData = {}) {
+  if (payout.status === status) return;
   const stamp = nowIso();
   if (status === "success") {
     await env.DB.batch([
