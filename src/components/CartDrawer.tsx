@@ -88,8 +88,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             <ShoppingBag className="w-5 h-5 text-[#0A3D2E]" />
             <h2 className="text-base font-bold text-slate-900">
               {checkoutStep === 'cart' && `Shopping Bag (${cartItems.length})`}
-              {checkoutStep === 'checkout' && 'Verification & Checkout'}
-              {checkoutStep === 'success' && 'Order Request Sent'}
+              {checkoutStep === 'checkout' && 'Secure Checkout'}
+              {checkoutStep === 'success' && 'Opening Secure Payment'}
             </h2>
           </div>
           <button
@@ -172,10 +172,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <div className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-orange-950 space-y-1.5">
                 <div className="flex items-center gap-1.5 font-bold">
                   <ShieldCheck className="h-4 w-4 text-[#FF6600]" />
-                  <span>Review your order request</span>
+                  <span>Review your order</span>
                 </div>
                 <p className="text-[11px] leading-relaxed">
-                  This sends a request to each seller. No card payment, escrow deposit, delivery fee or inspection fee is collected at this stage. Sellers will contact you to confirm availability and agree the next steps.
+                  Your payment will be collected securely by Paystack. Dias creates the seller order requests only after payment is confirmed. Delivery and any inspection arrangements are then coordinated with the seller.
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -196,7 +196,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <div className="w-14 h-14 bg-emerald-100 text-[#0A3D2E] rounded-full flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-8 h-8 text-emerald-600" />
               </div>
-              <h3 className="text-base font-bold text-slate-900">Order request sent!</h3>
+              <h3 className="text-base font-bold text-slate-900">Secure payment opened</h3>
               <p className="text-xs text-slate-500 font-mono">Reference: {orderRef}</p>
               <p className="text-xs text-slate-600 leading-relaxed max-w-xs mx-auto">
                 A verification case has been created. The seller has been notified to present the item for hub inspection. 
@@ -230,7 +230,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <span className="tabular-numbers font-medium text-slate-800">Agreed with seller</span>
                 </div>
                 <div className="flex justify-between text-sm font-extrabold text-slate-900 pt-2 border-t border-slate-200">
-                  <span>Item subtotal (no payment collected):</span>
+                  <span>Total to pay:</span>
                   <span className="text-[#0A3D2E] tabular-numbers">
                     {currencySymbol}{convertedTotal.toLocaleString()}
                   </span>
@@ -261,7 +261,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   disabled={submitting}
                   className="w-2/3 py-2.5 bg-[#0A3D2E] hover:bg-[#104C3B] active:scale-98 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
                 >
-                  <span>{submitting ? 'Sending…' : 'Send order request'}</span>
+                  <span>{submitting ? 'Opening Paystack…' : 'Pay securely with Paystack'}</span>
                 </button>
               </div>
             )}
@@ -271,7 +271,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 onClick={handleFinish}
                 className="w-full py-3 bg-[#0A3D2E] hover:bg-[#104C3B] text-white font-bold text-xs sm:text-sm rounded-xl transition-colors cursor-pointer"
               >
-                Done / Back to Marketplace
+                Back to Marketplace
               </button>
             )}
           </div>
