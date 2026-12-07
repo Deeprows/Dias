@@ -337,7 +337,7 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
     } else if (selectedCategoryId && selectedCategoryId !== 'trending' && selectedCategoryId !== 'skills-portfolios' && selectedCategoryId !== 'post-ad') {
       list = list.filter(s => s.categoryId === selectedCategoryId);
     }
-    if (isFullPageOpen && directorySearch.trim()) {
+    if ((isFullPageOpen || selectedCategoryId === 'skills-portfolios') && directorySearch.trim()) {
       const query = directorySearch.trim().toLowerCase();
       list = list.filter(skill => [skill.name, skill.profession, skill.bio, skill.location.city, skill.location.country]
         .some(value => value.toLowerCase().includes(query)));
@@ -806,7 +806,7 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
                         <span className="font-extrabold text-slate-900 text-xs">Skill Level Accreditation: {modalBadge.badgeTitle}</span>
                       </div>
                       <span className="text-[10px] font-extrabold px-2 py-0.5 bg-white/90 rounded-full border border-slate-200 text-slate-700 shadow-2xs">
-                        Lvl {modalBadge.levelNumber} Verified
+                        {selectedProfile.isVerified ? `Level ${modalBadge.levelNumber} · Verified` : 'Awaiting Dias review'}
                       </span>
                     </div>
 
