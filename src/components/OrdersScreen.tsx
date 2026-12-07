@@ -66,7 +66,10 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ orders, userId, load
                   </>
                 )}
                 {isSeller && status === 'accepted' && (
-                  <button onClick={() => void onUpdateStatus(order.id, 'completed')} className="w-full rounded-xl bg-slate-900 px-3 py-2.5 text-xs font-bold text-white">Mark transaction completed</button>
+                  <p className="w-full rounded-xl bg-blue-50 px-3 py-2.5 text-center text-xs font-semibold text-blue-800">Waiting for the buyer to confirm receipt</p>
+                )}
+                {!isSeller && status === 'accepted' && (
+                  <button onClick={() => void onUpdateStatus(order.id, 'completed')} className="w-full rounded-xl bg-emerald-700 px-3 py-2.5 text-xs font-bold text-white">Confirm item received</button>
                 )}
                 {!isSeller && status === 'pending' && (
                   <button onClick={() => void onUpdateStatus(order.id, 'cancelled')} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-bold text-slate-700">Cancel request</button>
