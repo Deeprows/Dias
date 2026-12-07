@@ -275,7 +275,7 @@ async function authRoutes(request, env, url) {
   }
   if (path === "/api/auth/me" && request.method === "GET") {
     const user = await currentUser(request, env);
-    return user ? response(request, env, { user: publicUser(user) }) : fail("Not signed in.", 401);
+    return user ? response(request, env, { user: { ...publicUser(user), address: user.address } }) : fail("Not signed in.", 401);
   }
   if (path === "/api/auth/logout" && request.method === "POST") {
     const bearer = (request.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i)?.[1];
@@ -570,7 +570,7 @@ async function marketplaceRoutes(request, env, url) {
 
   if (path === "/api/profile" && request.method === "GET") {
     const auth = await requireUser(request,env); if(auth.error)return auth.error;
-    return response(request,env,{user:publicUser(auth.user)});
+    return response(request,env,{user:{...publicUser(auth.user),address:auth.user.address}});
   }
   if (path === "/api/profile" && request.method === "PATCH") {
     const auth = await requireUser(request,env); if(auth.error)return auth.error;
@@ -597,7 +597,7 @@ async function marketplaceRoutes(request, env, url) {
       await env.DB.prepare(`UPDATE users SET ${fields.join(",")} WHERE id=?`).bind(...values).run();
     }
     const user=await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(auth.user.id).first();
-    return response(request,env,{user:publicUser(user)});
+    return response(request,env,{user:{...publicUser(user),address:user.address}});
   }
 
   if (path === "/api/conversations" && request.method === "GET") {
