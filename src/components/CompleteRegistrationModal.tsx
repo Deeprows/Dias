@@ -23,7 +23,6 @@ interface CompleteRegistrationModalProps {
 
 export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps> = ({
   isOpen,
-  onClose,
   userEmail,
   onCompleteSubmission,
 }) => {
