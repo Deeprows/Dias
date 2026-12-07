@@ -30,7 +30,7 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [countryCode, setCountryCode] = useState('NG');
-  const [profession, setProfession] = useState('Tailor & Fashion Designer');
+  const [profession, setProfession] = useState('Not specified');
   const [portfolioBio, setPortfolioBio] = useState('');
   const [idType, setIdType] = useState('National Identification Number (NIN)');
   const [idNumber, setIdNumber] = useState('');
@@ -42,7 +42,6 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
   
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [agreedPrivacy, setAgreedPrivacy] = useState(false);
-  const [agreedCommission, setAgreedCommission] = useState(false);
 
   const [submittedForReview, setSubmittedForReview] = useState(false);
 
@@ -50,8 +49,8 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!agreedTerms || !agreedPrivacy || !agreedCommission) {
-      alert('Please agree to the Terms of Use, Privacy Policy, and 5% Seller Commission policy.');
+    if (!agreedTerms || !agreedPrivacy) {
+      alert('Please agree to the Terms of Use and Privacy Policy.');
       return;
     }
     if (!profileImage) {
@@ -120,8 +119,8 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-bold">Complete Your Verified Profile</h3>
-              <p className="text-[11px] text-orange-100">Required for selling on Diaspora Mall</p>
+              <h3 className="text-sm sm:text-base font-bold">Complete Your Dias Profile</h3>
+              <p className="text-[11px] text-orange-100">Required before buying or selling on Dias</p>
             </div>
           </div>
           <span className="text-[11px] font-semibold text-orange-100">STEP 2 · PROFILE SETUP</span>
@@ -155,7 +154,7 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
               <div className="p-3 bg-orange-50 border border-orange-200 rounded-xl text-orange-900 flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-[#FF6600] shrink-0" />
                 <span className="text-[11px] font-medium leading-tight">
-                  Logged in via Gmail ({userEmail}). Please provide your full verification details to unlock selling privileges.
+                  Logged in via Gmail ({userEmail}). Please complete your personal details and identity check before buying or selling.
                 </span>
               </div>
 
@@ -176,12 +175,13 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Your Profession / Skill & Portfolio Specialty *</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Skills & Portfolio (Optional)</label>
                   <select
                     value={profession}
                     onChange={(e) => setProfession(e.target.value)}
                     className="w-full p-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 mb-1.5"
                   >
+                    <option value="Not specified">I am not showcasing skills yet</option>
                     <option value="Tailor & Fashion Designer">Tailor & Fashion Designer (Fashion)</option>
                     <option value="Auto Mechanic & Engineer">Auto Mechanic & Engineer (Vehicles)</option>
                     <option value="Software & Tech Expert">Software & Tech Expert (Electronics)</option>
@@ -196,7 +196,6 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
                     onChange={(e) => setPortfolioBio(e.target.value)}
                     placeholder="Short description of your skills for diaspora clients..."
                     className="w-full p-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
-                    required
                   />
                 </div>
 
@@ -295,19 +294,6 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
                   <label className="flex items-start gap-2.5 cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={agreedCommission}
-                      onChange={(e) => setAgreedCommission(e.target.checked)}
-                      className="mt-0.5 accent-[#FF6600]"
-                      required
-                    />
-                    <span className="text-[11px] text-slate-700 leading-tight">
-                      <strong>5% Seller Commission Agreement:</strong> I agree that Diaspora Mall management charges a 5% platform service fee on each successful sale made on the platform.
-                    </span>
-                  </label>
-
-                  <label className="flex items-start gap-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
                       checked={agreedPrivacy}
                       onChange={(e) => setAgreedPrivacy(e.target.checked)}
                       className="mt-0.5 accent-[#FF6600]"
@@ -336,7 +322,7 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
                   type="submit"
                   className="w-full py-3 bg-[#FF6600] hover:bg-[#E05A00] text-white font-bold rounded-xl shadow-md transition-colors cursor-pointer text-xs mt-2"
                 >
-                  Submit Profile & Request Verification
+                  Save Profile & Submit ID for Review
                 </button>
               </div>
             </form>
