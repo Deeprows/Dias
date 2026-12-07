@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS seller_payout_requests (
 );
 CREATE INDEX IF NOT EXISTS idx_seller_payout_requests_seller ON seller_payout_requests(seller_id,requested_at DESC);
 CREATE INDEX IF NOT EXISTS idx_seller_payout_requests_status ON seller_payout_requests(status,requested_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_seller_one_open_payout ON seller_payout_requests(seller_id) WHERE status IN ('pending','processing','otp');
 
 CREATE TABLE IF NOT EXISTS seller_settlements (
   id TEXT PRIMARY KEY,
