@@ -677,12 +677,11 @@ async function syncSellerSettlements(env, sellerId) {
   const eligible = await env.DB.prepare(`
     SELECT o.* FROM orders o
     JOIN order_payments p ON p.reference=json_extract(o.delivery_details_json,'$.paymentReference') AND p.status='success'
-    WHERE o.seller_id=? AND (
-      o.status='completed' OR (
-        o.status='accepted' AND o.fulfillment_status IN ('delivered','collected')
-        AND o.inspection_deadline IS NOT NULL AND o.inspection_deadline<=?
-      )
-    )
+    WHERE o.seller_id=?
+      AND o.status IN ('accepted','completed')
+      AND o.fulfillment_status IN ('delivered','collected')
+      AND o.inspection_deadline IS NOT NULL
+      AND o.inspection_deadline<=?
     AND NOT EXISTS (
       SELECT 1 FROM order_disputes d WHERE d.order_id=o.id
       AND d.status IN ('pending','reviewing','resolved_buyer')
@@ -1562,6 +1561,7 @@ async function marketplaceRoutes(request, env, url) {
     if(["accepted","rejected"].includes(status) && order.status!=="pending")return fail("Only pending orders can be accepted or declined.",409);
     if(status==="cancelled" && order.status!=="pending")return fail("Only pending orders can be cancelled.",409);
     if(status==="completed"&&order.status!=="accepted")return fail("Only an accepted order can be completed.",409);
+    if(status==="completed"&&auth.user.id===order.buyer_id&&(!["delivered","collected"].includes(order.fulfillment_status)||!order.inspection_deadline||Date.now()<new Date(order.inspection_deadline).getTime()))return fail("Please complete the full 24-hour inspection period after delivery before confirming this order.",409);
     if(status==="completed"&&await env.DB.prepare("SELECT id FROM order_disputes WHERE order_id=? AND status IN ('pending','reviewing')").bind(order.id).first())return fail("This order has an open dispute. Dias Support must resolve it before completion.",409);
     if(status==="rejected"||status==="cancelled"){
       try {
