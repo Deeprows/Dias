@@ -927,7 +927,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     isLabelVisible: _unreadCount > 0,
                     label: Text('$_unreadCount'),
                     backgroundColor: Colors.red,
-                    child: const Icon(Icons.notifications_none, color: Colors.white, size: 21),
+                    child: const Icon(Icons.notifications_none, color: Color(0xFF33363D), size: 21),
                   ),
                 ),
               ),
@@ -939,10 +939,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.22),
+                      color: const Color(0xFFF4F1EC),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.admin_panel_settings, color: Colors.amber, size: 20),
+                    child: const Icon(Icons.admin_panel_settings, color: Color(0xFFB84B00), size: 20),
                   ),
                 ),
               ],
@@ -960,8 +960,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: const Color(0xFFF7F5F1),
                     borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFE8E2D9)),
                   ),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 104),
@@ -1118,8 +1119,13 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
           // 4-Column Category Grid
           Container(
-            color: Colors.white,
-            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFECE7E0)),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1165,11 +1171,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       child: Column(
                         children: [
                           Container(
-                            height: 50,
-                            width: 50,
+                            height: 54,
+                            width: 54,
                             decoration: BoxDecoration(
-                              color: isSelected ? const Color(0xFFFF6600) : const Color(0xFFF3F4F6),
-                              borderRadius: BorderRadius.circular(16),
+                              color: isSelected ? const Color(0xFFFF6600) : const Color(0xFFFFF4EB),
+                              borderRadius: BorderRadius.circular(17),
+                              border: Border.all(color: isSelected ? const Color(0xFFFF6600) : const Color(0xFFF1E4D8)),
                               border: isSelected ? Border.all(color: const Color(0xFFE05A00), width: 2) : null,
                             ),
                             child: Icon(
