@@ -554,7 +554,7 @@ async function paystackWebhook(request, env) {
   let valid = false;
 
   if (modernSignature && env.PAYSTACK_WEBHOOK_SECRET) {
-    const parts = modernSignature.split(",");
+    const parts = modernSignature.split(",").map(part => part.trim());
     const timestamp = parts.find(part => part.startsWith("t="))?.slice(2) || "";
     const signatures = parts.filter(part => part.startsWith("v1=")).map(part => part.slice(3).split(":").pop());
     const age = Math.abs(Date.now() / 1000 - Number(timestamp));
@@ -1093,8 +1093,10 @@ async function marketplaceRoutes(request, env, url) {
   }
   if(path==="/api/orders" && request.method==="GET"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
-    const rows=await env.DB.prepare(`SELECT o.*,b.display_name AS buyer_name,s.display_name AS seller_name
+    const rows=await env.DB.prepare(`SELECT o.*,b.display_name AS buyer_name,s.display_name AS seller_name,
+      p.status AS payment_status,p.reference AS payment_reference
       FROM orders o JOIN users b ON b.id=o.buyer_id JOIN users s ON s.id=o.seller_id
+      LEFT JOIN order_payments p ON p.reference=json_extract(o.delivery_details_json,'$.paymentReference')
       WHERE o.buyer_id=? OR o.seller_id=? ORDER BY o.created_at DESC LIMIT 200`).bind(auth.user.id,auth.user.id).all();
     const ids=rows.results.map(row=>row.id);
     let items=[];
