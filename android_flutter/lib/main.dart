@@ -1176,8 +1176,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             decoration: BoxDecoration(
                               color: isSelected ? const Color(0xFFFF6600) : const Color(0xFFFFF4EB),
                               borderRadius: BorderRadius.circular(17),
-                              border: Border.all(color: isSelected ? const Color(0xFFFF6600) : const Color(0xFFF1E4D8)),
-                              border: isSelected ? Border.all(color: const Color(0xFFE05A00), width: 2) : null,
+                              border: Border.all(
+                                color: isSelected ? const Color(0xFFE05A00) : const Color(0xFFF1E4D8),
+                                width: isSelected ? 2 : 1,
+                              ),
                             ),
                             child: Icon(
                               cat['icon'] as IconData,
