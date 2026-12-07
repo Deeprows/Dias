@@ -1,4 +1,5 @@
 import React from 'react';
+import heroImage from '../assets/images/hero_diaspora_marketplace_1795697666753.jpg';
 import { ShieldCheck, Truck, ArrowRight, Sparkles, Building2 } from 'lucide-react';
 
 interface HeroProps {
@@ -26,9 +27,9 @@ export const Hero: React.FC<HeroProps> = ({
             {/* Editorial Lead-in (No pill badge, clean typography with subtle separator) */}
             <div className="flex items-center gap-2 text-xs font-semibold text-orange-300 tracking-wide uppercase mb-3">
               <ShieldCheck className="w-4 h-4 text-orange-300" />
-              <span>Verified Commerce Network</span>
+              <span>AFRICAN FINDS. GLOBAL CONNECTIONS</span>
               <span aria-hidden="true">·</span>
-              <span>Hubs in {activeCity} & Worldwide</span>
+              <span>Local finds in {activeCity} and beyond</span>
             </div>
 
             {/* Headline with balanced wrap */}
@@ -90,7 +91,7 @@ export const Hero: React.FC<HeroProps> = ({
           <div className="lg:col-span-5 relative">
             <div className="relative rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-black group">
               <img
-                src="/src/assets/images/hero_diaspora_marketplace_1795697666753.jpg"
+                src={heroImage}
                 alt="Diaspora Mall authentic artisan textiles, leathercraft, and gourmet spices"
                 className="w-full h-[320px] sm:h-[400px] object-cover group-hover:scale-102 transition-transform duration-500"
                 referrerPolicy="no-referrer"
@@ -103,7 +104,7 @@ export const Hero: React.FC<HeroProps> = ({
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-orange-300">
                     <ShieldCheck className="w-4 h-4 text-[#D4AF37]" />
-                    <span>Certified Diaspora Artisan Collective</span>
+                    <span>Dias Marketplace Finds</span>
                   </div>
                   <span className="text-[10px] text-slate-300 font-mono">ID: DM-HUB-VERIFIED</span>
                 </div>
