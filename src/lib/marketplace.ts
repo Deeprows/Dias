@@ -193,6 +193,87 @@ export async function openDiasOrderDispute(orderId: string, reason: string, deta
     method: "POST", body: jsonBody({ reason, details }),
   });
 }
+
+export interface SellerPayoutBank {
+  name: string;
+  code: string;
+}
+export interface SellerPayoutAccount {
+  bankCode: string;
+  bankName: string;
+  accountName: string;
+  maskedAccountNumber: string;
+  currency: string;
+  status: string;
+  verifiedAt?: string;
+}
+export interface SellerSettlement {
+  id: string;
+  order_id: string;
+  gross_amount_minor: number;
+  platform_fee_minor: number;
+  net_amount_minor: number;
+  currency: string;
+  status: string;
+  available_at: string;
+}
+export interface SellerPayoutRequest {
+  id: string;
+  seller_id?: string;
+  seller_email?: string;
+  seller_name?: string;
+  amount_minor: number;
+  currency: string;
+  status: string;
+  reference: string;
+  bank_name?: string;
+  account_name?: string;
+  masked_account_number?: string;
+  admin_note?: string;
+  failure_message?: string;
+  requested_at: string;
+  processed_at?: string;
+}
+export interface SellerSettlementSummary {
+  account: SellerPayoutAccount | null;
+  settlements: SellerSettlement[];
+  payoutRequests: SellerPayoutRequest[];
+  totals: { availableMinor: number; pendingMinor: number; paidMinor: number };
+}
+export async function getSellerPayoutBanks() {
+  return diasApi<{ banks: SellerPayoutBank[] }>("/api/payout/banks");
+}
+export async function resolveSellerPayoutBankAccount(accountNumber: string, bankCode: string) {
+  return diasApi<{ verified: boolean; accountName: string; accountNumber: string; bankCode: string }>("/api/seller/payout-account/resolve", {
+    method: "POST", body: jsonBody({ accountNumber, bankCode }),
+  });
+}
+export async function saveSellerPayoutBankAccount(accountNumber: string, bankCode: string) {
+  return diasApi<{ ok: boolean; account: SellerPayoutAccount }>("/api/seller/payout-account", {
+    method: "POST", body: jsonBody({ accountNumber, bankCode }),
+  });
+}
+export async function getSellerSettlements() {
+  return diasApi<SellerSettlementSummary>("/api/seller/settlements");
+}
+export async function requestSellerPayout() {
+  return diasApi<{ ok: boolean; id: string; reference: string; amountMinor: number; status: string }>("/api/seller/payout-requests", {
+    method: "POST", body: jsonBody({}),
+  });
+}
+export async function getAdminSellerPayouts(status = "all") {
+  return diasApi<{ payouts: SellerPayoutRequest[] }>(`/api/admin/seller-payouts?status=${encodeURIComponent(status)}`);
+}
+export function subscribeAdminSellerPayouts(onChange: (payouts: SellerPayoutRequest[]) => void, onError: (error: Error) => void): Unsubscribe {
+  return subscribeByPolling(async () => (await getAdminSellerPayouts("all")).payouts, onChange, onError, 10000);
+}
+export async function reviewAdminSellerPayout(payoutId: string, action: "approve" | "reject" | "finalize", value = "") {
+  const body = action === "finalize" ? { otp: value } : action === "reject" ? { note: value } : {};
+  return diasApi<{ ok: boolean; status: string }>(`/api/admin/seller-payouts/${encodeURIComponent(payoutId)}/${action}`, {
+    method: "POST", body: jsonBody(body),
+  });
+}
+
 export async function getAdminDiasOrderDisputes(status = 'pending') {
   return diasApi<{ disputes: any[] }>(`/api/admin/order-disputes?status=${encodeURIComponent(status)}`);
 }
