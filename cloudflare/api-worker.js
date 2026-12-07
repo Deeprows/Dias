@@ -959,7 +959,7 @@ async function marketplaceRoutes(request, env, url) {
   }
 
   if(path==="/api/marketplace/config" && request.method==="GET"){
-    const rows=await env.DB.prepare("SELECT key,value_json FROM settings WHERE key IN ('seller_plans','promotion_packages')").all();
+    const rows=await env.DB.prepare("SELECT key,value_json FROM settings WHERE key IN ('seller_plans','promotion_packages','dias_deal_fees')").all();
     const saved=Object.fromEntries(rows.results.map(row=>[row.key,JSON.parse(row.value_json)]));
     const user=await currentUser(request,env);
     const campaigns=user?.role==="admin"
@@ -968,6 +968,7 @@ async function marketplaceRoutes(request, env, url) {
     return response(request,env,{
       sellerPlans:saved.seller_plans||null,
       promotionPackages:saved.promotion_packages||null,
+      diasDealFees:saved.dias_deal_fees||{buyerFeePercent:0,buyerFeeFixedMinor:0},
       adCampaigns:campaigns.results.map(row=>({
         id:row.id,title:row.title,advertiserName:row.advertiser_name,imageUrl:row.image_url,targetUrl:row.target_url,
         placement:row.placement,startDate:row.start_date,endDate:row.end_date,status:row.status,
@@ -994,6 +995,16 @@ async function marketplaceRoutes(request, env, url) {
       }
       statements.push(env.DB.prepare("INSERT INTO settings (key,value_json,updated_by,updated_at) VALUES ('promotion_packages',?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
         .bind(JSON.stringify(body.promotionPackages),admin.user.id,nowIso()));
+    }
+    if("diasDealFees" in body){
+      const fees=body.diasDealFees||{};
+      const buyerFeePercent=Number(fees.buyerFeePercent);
+      const buyerFeeFixedMinor=Number(fees.buyerFeeFixedMinor);
+      if(!Number.isFinite(buyerFeePercent)||buyerFeePercent<0||buyerFeePercent>20||
+         !Number.isSafeInteger(buyerFeeFixedMinor)||buyerFeeFixedMinor<0||buyerFeeFixedMinor>1000000)
+        return fail("Dias Deal fee settings are invalid. Percentage must be 0–20 and fixed fee cannot exceed ₦10,000.");
+      statements.push(env.DB.prepare("INSERT INTO settings (key,value_json,updated_by,updated_at) VALUES ('dias_deal_fees',?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
+        .bind(JSON.stringify({buyerFeePercent,buyerFeeFixedMinor}),admin.user.id,nowIso()));
     }
     if(!statements.length)return fail("No marketplace settings were provided.");
     await env.DB.batch(statements);
@@ -1409,9 +1420,9 @@ async function marketplaceRoutes(request, env, url) {
     if(!auth.user.email_verified)return fail("Verify your email before checkout.",403);
     if(!env.PAYSTACK_SECRET_KEY)return fail("Secure card and bank checkout is being configured. Please try again later.",503);
     if(!env.APP_ORIGIN)return fail("The marketplace return URL is not configured.",503);
-    const pendingPayment=await env.DB.prepare("SELECT reference,authorization_url,amount_minor,currency,created_at FROM order_payments WHERE buyer_id=? AND status='pending' ORDER BY created_at DESC LIMIT 1").bind(auth.user.id).first();
+    const pendingPayment=await env.DB.prepare("SELECT reference,authorization_url,amount_minor,service_fee_minor,currency,created_at FROM order_payments WHERE buyer_id=? AND status='pending' ORDER BY created_at DESC LIMIT 1").bind(auth.user.id).first();
     if(pendingPayment && pendingPayment.authorization_url && Date.now()-new Date(pendingPayment.created_at).getTime()<30*60*1000){
-      return response(request,env,{ok:true,reference:pendingPayment.reference,authorizationUrl:pendingPayment.authorization_url,amountMinor:Number(pendingPayment.amount_minor),currency:pendingPayment.currency,reused:true});
+      return response(request,env,{ok:true,reference:pendingPayment.reference,authorizationUrl:pendingPayment.authorization_url,amountMinor:Number(pendingPayment.amount_minor),serviceFeeMinor:Number(pendingPayment.service_fee_minor||0),currency:pendingPayment.currency,reused:true});
     }
     if(pendingPayment){
       await env.DB.prepare("UPDATE order_payments SET status='failed',updated_at=? WHERE reference=? AND status='pending'")
@@ -1422,12 +1433,18 @@ async function marketplaceRoutes(request, env, url) {
     if(!cart.results.length)return fail("Your cart is empty.");
     if(cart.results.some(item=>item.status!=="approved"||item.owner_id===auth.user.id))return fail("A cart item is no longer available.");
     if(cart.results.some(item=>String(item.currency||"NGN").toUpperCase()!=="NGN"))return fail("This checkout currently supports Nigerian naira listings only.");
-    const amount=cart.results.reduce((sum,item)=>sum+Number(item.price_minor)*Number(item.quantity),0);
-    if(!Number.isSafeInteger(amount)||amount<=0)return fail("The checkout total is invalid.");
+    const subtotal=cart.results.reduce((sum,item)=>sum+Number(item.price_minor)*Number(item.quantity),0);
+    if(!Number.isSafeInteger(subtotal)||subtotal<=0)return fail("The checkout subtotal is invalid.");
+    const feeRow=await env.DB.prepare("SELECT value_json FROM settings WHERE key='dias_deal_fees'").first();
+    let feeConfig={buyerFeePercent:0,buyerFeeFixedMinor:0};
+    if(feeRow){try{const saved=JSON.parse(feeRow.value_json);feeConfig={buyerFeePercent:Number(saved.buyerFeePercent)||0,buyerFeeFixedMinor:Number(saved.buyerFeeFixedMinor)||0};}catch{}}
+    const serviceFeeMinor=Math.round(subtotal*feeConfig.buyerFeePercent/100)+feeConfig.buyerFeeFixedMinor;
+    const amount=subtotal+serviceFeeMinor;
+    if(!Number.isSafeInteger(serviceFeeMinor)||serviceFeeMinor<0||!Number.isSafeInteger(amount)||amount<=0)return fail("The checkout total is invalid.");
     const paymentId=uuid(), reference="DIAS-"+paymentId.replace(/-/g,"").toUpperCase();
     const snapshot=cart.results.map(item=>({listing_id:item.listing_id,seller_id:item.owner_id,title:item.title,price_minor:Number(item.price_minor),quantity:Number(item.quantity)}));
-    await env.DB.prepare("INSERT INTO order_payments (id,buyer_id,reference,amount_minor,currency,status,cart_snapshot_json) VALUES (?,?,?,?,'NGN','pending',?)")
-      .bind(paymentId,auth.user.id,reference,amount,JSON.stringify(snapshot)).run();
+    await env.DB.prepare("INSERT INTO order_payments (id,buyer_id,reference,amount_minor,service_fee_minor,currency,status,cart_snapshot_json) VALUES (?,?,?,?,?,'NGN','pending',?)")
+      .bind(paymentId,auth.user.id,reference,amount,serviceFeeMinor,JSON.stringify(snapshot)).run();
     try {
       const initialized=await fetch("https://api.paystack.co/transaction/initialize",{
         method:"POST",
@@ -1438,7 +1455,7 @@ async function marketplaceRoutes(request, env, url) {
       if(!initialized.ok||payload.status!==true||!payload.data?.authorization_url)throw new Error(payload.message||"Paystack could not start checkout.");
       await env.DB.prepare("UPDATE order_payments SET authorization_url=?,updated_at=? WHERE id=?")
         .bind(payload.data.authorization_url,nowIso(),paymentId).run();
-      return response(request,env,{ok:true,reference,authorizationUrl:payload.data.authorization_url,amountMinor:amount,currency:"NGN"});
+      return response(request,env,{ok:true,reference,authorizationUrl:payload.data.authorization_url,amountMinor:amount,serviceFeeMinor,currency:"NGN"});
     } catch(error) {
       await env.DB.prepare("UPDATE order_payments SET status='failed',updated_at=? WHERE id=?").bind(nowIso(),paymentId).run();
       return fail(error instanceof Error?error.message:"Secure checkout could not be started.",502);
