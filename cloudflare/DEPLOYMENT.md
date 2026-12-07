@@ -100,7 +100,7 @@ After deploying, check:
 4. Listing and profile images upload to the public R2 bucket and return URLs on the configured media domain.
 5. Seller documents and transfer receipts upload to the private R2 bucket and are not publicly accessible.
 6. A seller verification submission appears in the admin queue; approval changes the account's seller role in D1.
-7. Apply migrations `0004_paystack_order_payments.sql`, `0005_order_refunds.sql` and `0006_dias_delivery_inspection_disputes.sql` before enabling Dias Deal checkout and dispute handling.
+7. Apply migrations `0004_paystack_order_payments.sql`, `0005_order_refunds.sql` and `0006_dias_delivery_inspection_disputes.sql` and `0007_seller_payouts_and_settlements.sql` before enabling Dias Deal checkout and dispute handling.
 8. Configure the Paystack webhook URL as `https://YOUR_API_HOST/api/webhooks/paystack` in the Paystack Dashboard.
 9. Complete a test checkout. Confirm that Paystack redirects to `/payment/callback`, the Worker verifies the transaction server-side, and only then creates orders and clears the buyer's cart.
 10. Confirm that a valid `charge.success` webhook is accepted and duplicate webhook deliveries do not create duplicate orders.
@@ -122,6 +122,25 @@ The two models are optional per purchase. A buyer can use Direct Deal for one li
 ## Payment and seller settlement
 
 Paystack checkout now collects the buyer's payment into the configured Dias merchant account. This is **not yet an automatic seller-payout/escrow system**: do not advertise seller payouts as automated or enable live trading until seller beneficiary onboarding, platform fees, payout approval, transfer execution and transfer webhooks have been implemented and tested. Refunds are initiated through Paystack and tracked in Dias, but the team must monitor `needs-attention` or failed refunds and resolve them in Paystack. Keep the Paystack account in test mode until the full buyer-payment and seller-settlement lifecycle has passed end-to-end testing.
+
+## Seller payout and settlement configuration
+
+Seller payout accounts are verified through Paystack's Resolve Account Number API and registered as Paystack transfer recipients. Dias stores the Paystack recipient code and a masked account number; the full bank account number is not stored in the Dias D1 database.
+
+The seller settlement ledger only creates available balances for successful Dias Deal orders that have been marked completed, or whose 24-hour inspection period has expired, with no open/buyer-favour dispute and no refund record. Direct Deals are excluded. The current settlement calculation has no platform fee deduction configured; do not assume a commission is being withheld.
+
+**Transfers are disabled by default.** The Worker variable `PAYSTACK_TRANSFER_ENABLED` is set to `false`. Keep it false until Paystack has enabled transfers for the Dias business account, the account meets Paystack's business eligibility requirements, and the transfer process has passed test-mode checks. Paystack transfers debit the merchant's Paystack balance, including applicable transfer fees; a successful API response may still be pending or require the business-owner OTP.
+
+After approval and test verification, set `PAYSTACK_TRANSFER_ENABLED=true` in the Cloudflare Worker environment. The admin Seller Payouts tab can then approve a seller's request, initiate the transfer, enter a Paystack OTP when required, and refresh the transfer status. The verified Paystack webhook at `/api/webhooks/paystack` records `transfer.success`, `transfer.failed`, and `transfer.reversed`; a payout is only recorded as paid on a confirmed success event or verification response.
+
+Before enabling live transfers:
+1. Confirm the Paystack business account is eligible for Transfers and has sufficient available balance.
+2. Apply migration `0007_seller_payouts_and_settlements.sql`.
+3. Test bank list retrieval, account resolution, recipient creation and masked beneficiary display using Paystack test keys.
+4. Test payout request locking, admin rejection, OTP-required transfer, successful transfer, failed transfer and reversed transfer.
+5. Confirm failed/reversed transfers return their linked settlements to the seller's available balance without creating duplicate transfers.
+6. Confirm the Paystack webhook is configured to call the same API webhook URL and that its signature is verified.
+7. Keep transfers disabled if Paystack requires additional business verification or approval.
 
 ## Important
 
