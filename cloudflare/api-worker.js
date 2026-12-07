@@ -562,7 +562,8 @@ async function paystackWebhook(request, env) {
       const expected = await hmacSha512Hex(env.PAYSTACK_WEBHOOK_SECRET, timestamp + "." + raw);
       valid = signatures.some(signature => safeEqual(signature, expected));
     }
-  } else if (legacySignature) {
+  }
+  if (!valid && legacySignature) {
     const expected = await hmacSha512Hex(env.PAYSTACK_SECRET_KEY, raw);
     valid = safeEqual(legacySignature, expected);
   }
@@ -575,7 +576,14 @@ async function paystackWebhook(request, env) {
   const payment = await env.DB.prepare("SELECT * FROM order_payments WHERE reference=?").bind(reference).first();
   if (!payment) return response(request, env, { received: true });
   if (event.event === "charge.success") {
-    await finalizePaystackPayment(env, payment, event.data);
+    const verifiedResponse = await fetch("https://api.paystack.co/transaction/verify/" + encodeURIComponent(reference), {
+      headers: { "Authorization": "Bearer " + env.PAYSTACK_SECRET_KEY }
+    });
+    const verifiedPayload = await verifiedResponse.json().catch(() => ({}));
+    if (!verifiedResponse.ok || verifiedPayload.status !== true || verifiedPayload.data?.status !== "success") {
+      return fail("Paystack payment verification is temporarily unavailable.", 502);
+    }
+    await finalizePaystackPayment(env, payment, verifiedPayload.data);
   } else if (event.event === "charge.failed" && payment.status === "pending") {
     await env.DB.prepare("UPDATE order_payments SET status='failed',updated_at=? WHERE id=? AND status='pending'")
       .bind(nowIso(), payment.id).run();
