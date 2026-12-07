@@ -243,7 +243,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 onClick={() => setCheckoutStep('checkout')}
                 className="w-full py-3 bg-[#0A3D2E] hover:bg-[#104C3B] active:scale-98 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
-                <span>Review order request</span>
+                <span>Review order</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             )}
