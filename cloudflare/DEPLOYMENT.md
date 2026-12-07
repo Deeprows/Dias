@@ -100,13 +100,24 @@ After deploying, check:
 4. Listing and profile images upload to the public R2 bucket and return URLs on the configured media domain.
 5. Seller documents and transfer receipts upload to the private R2 bucket and are not publicly accessible.
 6. A seller verification submission appears in the admin queue; approval changes the account's seller role in D1.
-7. Apply migrations `0004_paystack_order_payments.sql` and `0005_order_refunds.sql` before enabling checkout.
+7. Apply migrations `0004_paystack_order_payments.sql`, `0005_order_refunds.sql` and `0006_dias_delivery_inspection_disputes.sql` before enabling Dias Deal checkout and dispute handling.
 8. Configure the Paystack webhook URL as `https://YOUR_API_HOST/api/webhooks/paystack` in the Paystack Dashboard.
 9. Complete a test checkout. Confirm that Paystack redirects to `/payment/callback`, the Worker verifies the transaction server-side, and only then creates orders and clears the buyer's cart.
 10. Confirm that a valid `charge.success` webhook is accepted and duplicate webhook deliveries do not create duplicate orders.
 11. Confirm that invalid signatures, mismatched amounts, and failed transactions do not create orders.
 12. Cancel a paid order and decline a paid order in test mode; confirm that Paystack queues a partial refund for the seller-specific amount and that refund webhooks update the order history.
 13. Buyer/seller messages, paid orders, refunds, reviews, notifications and saved listings persist in D1 across sessions.
+
+## Optional transaction models
+
+Dias supports two distinct ways to buy:
+
+- **Direct Deal:** the buyer contacts the seller and independently negotiates, pays, and arranges delivery or collection. Dias does not collect the payment, create a Dias paid order, hold funds, or adjudicate a private direct transaction. WhatsApp and in-app messaging remain available for this route.
+- **Dias Deal:** the buyer chooses Dias checkout. Paystack payment confirmation creates a Dias order. The seller can update preparation and delivery status. When the seller marks an item delivered or collected, the buyer receives a 24-hour inspection window to confirm receipt or open a dispute. Dias administrators can review disputes; a buyer-favour decision requests a Paystack refund.
+
+The two models are optional per purchase. A buyer can use Direct Deal for one listing and Dias Deal for another. Direct Deals do not appear in the Dias Orders page because Dias is not a party to those private transactions.
+
+**Important settlement limitation:** Dias Deal currently collects funds into the configured Dias merchant account. The inspection/dispute workflow does not itself create legal escrow or automatically release funds to sellers. Seller payouts, payout approval, reconciliation, platform fees and the compliant safeguarded-funds arrangement remain a separate launch requirement. Do not market this as escrow or automated seller settlement until those arrangements are implemented, approved by the payment provider, and tested end to end.
 
 ## Payment and seller settlement
 
