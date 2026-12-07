@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { CategoryGrid } from './components/CategoryGrid';
+import { CategoryLandingPage } from './components/CategoryLandingPage';
 import { ProductCard } from './components/ProductCard';
 import { ProductDetailScreen } from './components/ProductDetailScreen';
 import { BottomNav } from './components/BottomNav';
@@ -92,6 +93,7 @@ export default function App() {
   const [activeCity, setActiveCity] = useState<string>('All Nigeria');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
+  const [selectedSubcategory, setSelectedSubcategory] = useState<string>('');
   const [isListView, setIsListView] = useState<boolean>(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [initialConversationId, setInitialConversationId] = useState<string | null>(null);
@@ -594,7 +596,7 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
-  const isFrontPage = !selectedCategoryId || selectedCategoryId === 'trending';
+  const isFrontPage = !selectedCategoryId;
 
   // Extract unique paid promoted advertisers whose profiles get showcased at the top of the front page
   const paidPromotedAdvertisers = useMemo(() => {
@@ -641,15 +643,17 @@ export default function App() {
         if (!matchesTitle && !matchesDesc && !matchesCat) return false;
       }
 
-      if (selectedCategoryId && selectedCategoryId !== 'trending' && selectedCategoryId !== 'post-ad') {
-        // In category view: show all ads belonging to this category
+      if (selectedCategoryId === 'trending') {
+        // Trending is a dedicated discovery feed, not the paid-only homepage showcase.
+      } else if (selectedCategoryId && selectedCategoryId !== 'post-ad') {
         if (item.categoryId !== selectedCategoryId) return false;
       } else {
-        // On Front Page: STRICTLY paid promotional advertisements only!
-        // Free user advertisements are kept in their respective categories.
+        // The homepage showcase is reserved for paid promotions.
         const isPaid = item.isPromoted || item.isPaidPromotion;
         if (!isPaid) return false;
       }
+
+      if (selectedSubcategory && item.subcategory?.toLowerCase() !== selectedSubcategory.toLowerCase()) return false;
 
       if (item.price < minPrice || item.price > maxPrice) {
         return false;
@@ -657,12 +661,16 @@ export default function App() {
 
       return true;
     }).sort((a, b) => {
-      // Prioritize promoted items at top
+      if (selectedCategoryId === 'trending') {
+        const aTrend = (a.isTrending ? 1000000 : 0) + (a.viewsCount || 0) + (a.likesCount || 0) * 3;
+        const bTrend = (b.isTrending ? 1000000 : 0) + (b.viewsCount || 0) + (b.likesCount || 0) * 3;
+        return bTrend - aTrend;
+      }
       const aScore = (a.isPromoted || a.isPaidPromotion) ? 1 : 0;
       const bScore = (b.isPromoted || b.isPaidPromotion) ? 1 : 0;
       return bScore - aScore;
     });
-  }, [products, searchQuery, selectedCategoryId, minPrice, maxPrice]);
+  }, [products, searchQuery, selectedCategoryId, selectedSubcategory, minPrice, maxPrice]);
 
   const handleTogglePriceAlert = async (listingId: string) => {
     if (!accountProfile?.uid) {
@@ -1139,7 +1147,7 @@ export default function App() {
               onApplyJob={() => setSelectedCategoryId('services')}
               onHowToBuy={() => alert('Choose Direct Deal to arrange payment with the seller, or Dias Deal to check out through Dias. Review the payment and delivery terms shown before you proceed.')}
               onNavigateTab={(tab) => { setActiveTab(tab); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-              onSelectCategory={(categoryId) => { setSelectedCategoryId(categoryId); setActiveTab('home'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+              onSelectCategory={(categoryId) => { setSelectedCategoryId(categoryId); setSelectedSubcategory(''); setActiveTab('home'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
               currentLanguage={currentLanguage}
               onLanguageChange={setCurrentLanguage}
               searchPlaceholder={t.searchPlaceholder}
@@ -1294,20 +1302,37 @@ export default function App() {
                   </div>
                 )}
 
-                <CategoryGrid
-                  categories={CATEGORIES}
-                  selectedCategoryId={selectedCategoryId}
-                  onSelectCategory={(id) => setSelectedCategoryId(id)}
-                  onOpenPostAd={() => {
-                    handleOpenPostAd();
-                  }}
-                />
+                {isFrontPage && (
+                  <CategoryGrid
+                    categories={CATEGORIES}
+                    selectedCategoryId={selectedCategoryId}
+                    onSelectCategory={(id) => { setSelectedCategoryId(id); setSelectedSubcategory(''); }}
+                    onOpenPostAd={() => handleOpenPostAd()}
+                  />
+                )}
 
-                <SkillsPortfolioSection
-                  selectedCategoryId={selectedCategoryId}
-                  categoryName={CATEGORIES.find(c => c.id === selectedCategoryId)?.name || ''}
-                  isAdmin={isAdmin}
-                />
+                {!isFrontPage && selectedCategoryId !== 'post-ad' && (
+                  <CategoryLandingPage
+                    category={CATEGORIES.find(c => c.id === selectedCategoryId) || CATEGORIES[1]}
+                    listingCount={selectedCategoryId === 'skills-portfolios'
+                      ? 0
+                      : selectedCategoryId === 'trending'
+                        ? filteredProducts.length
+                        : filteredProducts.length}
+                    selectedSubcategory={selectedSubcategory}
+                    onSelectSubcategory={setSelectedSubcategory}
+                    onBack={() => { setSelectedCategoryId(''); setSelectedSubcategory(''); }}
+                    isTrending={selectedCategoryId === 'trending'}
+                  />
+                )}
+
+                {(isFrontPage || selectedCategoryId === 'skills-portfolios') && (
+                  <SkillsPortfolioSection
+                    selectedCategoryId={selectedCategoryId}
+                    categoryName={CATEGORIES.find(c => c.id === selectedCategoryId)?.name || ''}
+                    isAdmin={isAdmin}
+                  />
+                )}
 
                 {/* Third-Party Sponsored Ad Banner (Prompt 6) */}
                 {adCampaigns.length > 0 && adCampaigns[0].status === 'active' && (
@@ -1319,6 +1344,7 @@ export default function App() {
                   </div>
                 )}
 
+                {selectedCategoryId !== 'skills-portfolios' && <>
                 <div id="marketplace-listings" className="px-3.5 py-4 flex items-center justify-between scroll-mt-24">
                   <div className="flex items-center gap-2">
                     <h2 className="text-base font-extrabold text-slate-900 tracking-tight flex items-center gap-1.5">
@@ -1425,6 +1451,7 @@ export default function App() {
                     </div>
                   )}
                 </div>
+                </>}
               </>
             )}
 
