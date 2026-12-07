@@ -36,7 +36,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { subscribeToDiasAccount, updateDiasAccountProfile, verifyDiasEmail, type DiasporaAccountProfile } from './lib/auth';
 import { uploadDiasFile } from './lib/api';
-import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, verifyDiasPayment, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, subscribeSellerAnalytics, subscribeDiasOrders, subscribeMyTransactions, updateDiasOrder, updateMarketplaceListing, deleteMarketplaceListing, selectFreeSellerPlan, subscribeMarketplaceConfig, saveMarketplaceConfig, saveMarketplaceAdCampaigns, recordMarketplaceAdEvent, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
+import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, verifyDiasPayment, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, subscribeSellerAnalytics, subscribeDiasOrders, subscribeMyTransactions, updateDiasOrder, updateDiasOrderDelivery, openDiasOrderDispute, updateMarketplaceListing, deleteMarketplaceListing, selectFreeSellerPlan, subscribeMarketplaceConfig, saveMarketplaceConfig, saveMarketplaceAdCampaigns, recordMarketplaceAdEvent, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -700,6 +700,23 @@ export default function App() {
       await updateDiasOrder(orderId, status);
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Order status could not be updated.');
+    }
+  };
+  const handleUpdateOrderDelivery = async (orderId: string, status: 'preparing' | 'shipped' | 'delivered' | 'collected') => {
+    try {
+      await updateDiasOrderDelivery(orderId, status);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Delivery update could not be saved.');
+    }
+  };
+
+  const handleOpenOrderDispute = async (orderId: string, reason: string, details: string) => {
+    try {
+      await openDiasOrderDispute(orderId, reason, details);
+      alert('Your dispute has been submitted to Dias Support. The order cannot be completed while it is under review.');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Your dispute could not be submitted.');
+      throw error;
     }
   };
 
@@ -1412,6 +1429,8 @@ export default function App() {
             userId={accountProfile?.uid || ''}
             loading={ordersLoading}
             onUpdateStatus={handleUpdateOrder}
+            onUpdateDelivery={handleUpdateOrderDelivery}
+            onOpenDispute={handleOpenOrderDispute}
           />
         )}
 
