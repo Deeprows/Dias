@@ -36,7 +36,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { subscribeToDiasAccount, updateDiasAccountProfile, verifyDiasEmail, type DiasporaAccountProfile } from './lib/auth';
 import { uploadDiasFile } from './lib/api';
-import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, subscribeSellerAnalytics, subscribeDiasOrders, subscribeMyTransactions, updateDiasOrder, updateMarketplaceListing, deleteMarketplaceListing, selectFreeSellerPlan, subscribeMarketplaceConfig, saveMarketplaceConfig, saveMarketplaceAdCampaigns, recordMarketplaceAdEvent, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
+import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, verifyDiasPayment, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, subscribeSellerAnalytics, subscribeDiasOrders, subscribeMyTransactions, updateDiasOrder, updateMarketplaceListing, deleteMarketplaceListing, selectFreeSellerPlan, subscribeMarketplaceConfig, saveMarketplaceConfig, saveMarketplaceAdCampaigns, recordMarketplaceAdEvent, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -116,6 +116,30 @@ export default function App() {
         .finally(() => window.history.replaceState({}, '', '/'));
     } else if (url.pathname.endsWith('/reset-password') && token) {
       setResetPasswordToken(token);
+    } else if (url.pathname === '/payment/callback') {
+      const reference = url.searchParams.get('reference') || url.searchParams.get('trxref');
+      if (reference) {
+        verifyDiasPayment(reference)
+          .then((result) => {
+            window.history.replaceState({}, '', '/');
+            if (result.status === 'success') {
+              setCartItems([]);
+              setIsCartOpen(false);
+              setActiveTab('orders');
+              alert('Payment confirmed. Your order has been sent to the seller.');
+            } else {
+              setIsCartOpen(true);
+              alert('Payment is not yet confirmed. Your cart is still available; you can retry checkout.');
+            }
+          })
+          .catch((error) => {
+            window.history.replaceState({}, '', '/');
+            setIsCartOpen(true);
+            alert(error instanceof Error ? error.message : 'We could not verify your payment yet. Your cart has been kept.');
+          });
+      } else {
+        window.history.replaceState({}, '', '/');
+      }
     }
   }, []);
 
@@ -691,8 +715,11 @@ export default function App() {
       throw new Error('Complete your Dias profile before placing an order.');
     }
     const result = await createDiasOrder();
-    setCartItems([]);
-    return result.orderIds.join(', ');
+    if (!result.authorizationUrl || !result.reference) {
+      throw new Error('Secure checkout could not be opened. Your cart has not been cleared.');
+    }
+    window.location.assign(result.authorizationUrl);
+    return result.reference;
   };
 
   const toggleBookmark = async (id: string) => {
