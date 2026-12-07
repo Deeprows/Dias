@@ -1022,7 +1022,7 @@ export default function App() {
                 setIsCartOpen(true);
               }}
               onOpenNotifications={() => setIsNotificationsOpen(true)}
-              onOpenAuth={() => setIsAuthOpen(true)}
+              onOpenAuth={() => { window.history.pushState({}, '', '/sign-in'); setIsAuthOpen(true); }}
             />
 
             <div 
