@@ -21,6 +21,7 @@ import {
 } from './components/UserProfileScreen';
 import { PriceRangeFilter } from './components/PriceRangeFilter';
 import { MySalesAnalytics } from './components/MySalesAnalytics';
+import { SellerPayoutsPanel } from './components/SellerPayoutsPanel';
 import { NotificationsModal } from './components/NotificationsModal';
 import { CartDrawer } from './components/CartDrawer';
 import { OrdersScreen } from './components/OrdersScreen';
@@ -36,7 +37,7 @@ import { AdBannerCard } from './components/AdBannerCard';
 import { detectBrowserLanguage, getTranslations, LanguageCode } from './utils/i18n';
 import { subscribeToDiasAccount, updateDiasAccountProfile, verifyDiasEmail, type DiasporaAccountProfile } from './lib/auth';
 import { uploadDiasFile } from './lib/api';
-import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, verifyDiasPayment, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, subscribeSellerAnalytics, subscribeDiasOrders, subscribeAdminDiasOrderDisputes, subscribeMyTransactions, updateDiasOrder, updateDiasOrderDelivery, openDiasOrderDispute, reviewDiasOrderDispute, updateMarketplaceListing, deleteMarketplaceListing, selectFreeSellerPlan, subscribeMarketplaceConfig, saveMarketplaceConfig, saveMarketplaceAdCampaigns, recordMarketplaceAdEvent, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
+import { activatePromotionWithSellerCredit, approveManualPaymentRequest, createMarketplaceListing, moderateMarketplaceListing, openMarketplaceConversation, sendMarketplaceMessage, reviewManualPaymentRequest, reviewSellerVerification, submitSellerVerification, subscribeMarketplaceListings, subscribePendingPaymentRequests, subscribePendingSellerVerifications, subscribePlatformTransactions, subscribeSellerSubscription, subscribeSavedListingIds, setSavedListing, subscribeDiasNotifications, markAllDiasNotificationsRead, subscribeCart, addListingToCart, removeCartListing, clearDiasCart, createDiasOrder, verifyDiasPayment, subscribePriceAlertIds, setListingPriceAlert, reportMarketplaceListing, refreshMarketplaceListings, subscribeSellerAnalytics, subscribeDiasOrders, subscribeAdminDiasOrderDisputes, subscribeAdminSellerPayouts, reviewAdminSellerPayout, subscribeMyTransactions, updateDiasOrder, updateDiasOrderDelivery, openDiasOrderDispute, reviewDiasOrderDispute, updateMarketplaceListing, deleteMarketplaceListing, selectFreeSellerPlan, subscribeMarketplaceConfig, saveMarketplaceConfig, saveMarketplaceAdCampaigns, recordMarketplaceAdEvent, type ManualPaymentRequest, type SellerVerificationSubmission } from './lib/marketplace';
 
 import { 
   SUPPORTED_COUNTRIES, 
@@ -165,6 +166,7 @@ export default function App() {
   const [orders, setOrders] = useState<any[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [adminOrderDisputes, setAdminOrderDisputes] = useState<any[]>([]);
+  const [adminSellerPayouts, setAdminSellerPayouts] = useState<any[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
 
   // Admin role & panel state
@@ -299,6 +301,16 @@ export default function App() {
     }
     return subscribeAdminDiasOrderDisputes(setAdminOrderDisputes, (error) => {
       console.error('Dias order disputes could not be loaded:', error);
+    });
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setAdminSellerPayouts([]);
+      return;
+    }
+    return subscribeAdminSellerPayouts(setAdminSellerPayouts, (error) => {
+      console.error('Seller payout queue could not be loaded:', error);
     });
   }, [isAdmin]);
 
@@ -741,6 +753,17 @@ export default function App() {
       await reviewDiasOrderDispute(disputeId, status, resolutionNote);
     } catch (error) {
       alert(error instanceof Error ? error.message : 'The dispute decision could not be saved.');
+    }
+  };
+
+  const handleReviewSellerPayout = async (payoutId: string, action: 'approve' | 'reject' | 'finalize', value = '') => {
+    try {
+      const result = await reviewAdminSellerPayout(payoutId, action, value);
+      if (action === 'approve') alert(result.status === 'otp' ? 'Paystack requires an OTP to continue this payout. Complete the OTP step in the admin payout queue.' : 'Payout initiated. Dias will update the status when Paystack confirms the transfer.');
+      if (action === 'reject') alert('Payout request rejected and the seller balance has been returned to available funds.');
+      if (action === 'finalize') alert('Paystack OTP submitted. The transfer is now awaiting its final status.');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Payout action could not be completed.');
     }
   };
 
@@ -1532,6 +1555,10 @@ export default function App() {
                   <MySalesAnalytics data={sellerAnalytics} loading={isAnalyticsLoading} />
                 )}
 
+                {accountProfile?.role === 'seller' && accountProfile?.sellerVerificationStatus === 'approved' && (
+                  <SellerPayoutsPanel />
+                )}
+
                 {isAdmin && (
                   <div 
                     onClick={() => setIsAdminModalOpen(true)}
@@ -2059,6 +2086,8 @@ export default function App() {
           onReviewPaymentRequest={handleReviewPaymentRequest}
           orderDisputes={adminOrderDisputes}
           onReviewOrderDispute={handleReviewOrderDispute}
+          sellerPayouts={adminSellerPayouts}
+          onReviewSellerPayout={handleReviewSellerPayout}
         />
 
         <PromoteListingModal
