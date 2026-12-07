@@ -107,9 +107,9 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
   };
 
   return (
-    <div className="fixed inset-0 z-[110] min-h-screen w-full overflow-y-auto flex items-center justify-center px-3 py-8 sm:px-6 bg-[#f6f3ef]">
+    <div className="min-h-screen w-full overflow-y-auto flex items-start justify-center px-0 sm:px-6 py-0 sm:py-8 bg-[#f6f3ef]">
       <div 
-        className="relative w-full max-w-2xl bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden my-auto min-h-[80vh] flex flex-col"
+        className="relative w-full max-w-3xl bg-white sm:rounded-3xl sm:border sm:border-slate-200 sm:shadow-xl overflow-hidden min-h-screen sm:min-h-[80vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -120,10 +120,10 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
             </div>
             <div>
               <h3 className="text-sm sm:text-base font-bold">Complete Your Dias Profile</h3>
-              <p className="text-[11px] text-orange-100">Required before buying or selling on Dias</p>
+              <p className="text-[11px] text-orange-100">Complete your member profile and private identity check</p>
             </div>
           </div>
-          <span className="text-[11px] font-semibold text-orange-100">STEP 2 · PROFILE SETUP</span>
+          <span className="text-[11px] font-semibold text-orange-100">PROFILE SETUP</span>
         </div>
 
         {/* Body */}
