@@ -707,7 +707,8 @@ async function syncSellerSettlements(env, sellerId) {
 }
 
 async function settlePayoutStatus(env, payout, status, transferData = {}) {
-  if (payout.status === status) return;
+  const current = await env.DB.prepare("SELECT status FROM seller_payout_requests WHERE id=?").bind(payout.id).first();
+  if (!current || current.status === status) return;
   const stamp = nowIso();
   if (status === "success") {
     await env.DB.batch([
@@ -867,7 +868,8 @@ async function marketplaceRoutes(request, env, url) {
       await audit(env, admin.user.id, "seller.payout.rejected", "seller_payout", payout.id);
       return response(request, env, { ok: true, status: "rejected" });
     }
-    if (!env.PAYSTACK_SECRET_KEY || env.PAYSTACK_TRANSFER_ENABLED !== "true") return fail("Paystack transfers are not enabled. Configure and test seller disbursements before approving payouts.", 503);
+    if (!env.PAYSTACK_SECRET_KEY) return fail("Paystack transfers are not configured.", 503);
+    if (action === "approve" && env.PAYSTACK_TRANSFER_ENABLED !== "true") return fail("Paystack transfers are not enabled. Configure and test seller disbursements before approving payouts.", 503);
     if (action === "approve") {
       if (payout.status !== "pending") return fail("This payout request has already been reviewed.", 409);
       const claim = await env.DB.prepare("UPDATE seller_payout_requests SET status='processing',reviewed_by=?,reviewed_at=?,updated_at=? WHERE id=? AND status='pending'")
@@ -889,12 +891,15 @@ async function marketplaceRoutes(request, env, url) {
       }
       const transferData = payload.data;
       const status = String(transferData.status || "pending").toLowerCase();
-      await env.DB.prepare("UPDATE seller_payout_requests SET status=?,transfer_code=?,paystack_transfer_id=?,updated_at=? WHERE id=?")
-        .bind(status === "otp" ? "otp" : status === "success" ? "success" : "processing", String(transferData.transfer_code || ""), String(transferData.id || ""), nowIso(), payout.id).run();
+      const requestedStatus = status === "otp" ? "otp" : status === "success" ? "success" : "processing";
+      await env.DB.prepare("UPDATE seller_payout_requests SET status=CASE WHEN status IN ('success','failed','reversed') THEN status ELSE ? END,transfer_code=COALESCE(NULLIF(? ,''),transfer_code),paystack_transfer_id=COALESCE(NULLIF(? ,''),paystack_transfer_id),updated_at=? WHERE id=?")
+        .bind(requestedStatus, String(transferData.transfer_code || ""), String(transferData.id || ""), nowIso(), payout.id).run();
       if (status === "success") await settlePayoutStatus(env, payout, "success", transferData);
+      const latest = await env.DB.prepare("SELECT status FROM seller_payout_requests WHERE id=?").bind(payout.id).first();
       await audit(env, admin.user.id, "seller.payout.approved", "seller_payout", payout.id, { paystackStatus: status });
-      await createNotification(env, payout.seller_id, "payment", status === "otp" ? "Payout awaiting Paystack OTP" : "Payout initiated", status === "otp" ? "Dias initiated your payout; the Paystack account owner must complete the OTP approval." : "Dias approved your payout and Paystack is processing the transfer.", { payoutRequestId: payout.id, reference: payout.reference });
-      return response(request, env, { ok: true, status: status === "otp" ? "otp" : status === "success" ? "success" : "processing" });
+      if (latest?.status === "otp") await createNotification(env, payout.seller_id, "payment", "Payout awaiting Paystack OTP", "Dias initiated your payout; the Paystack account owner must complete the OTP approval.", { payoutRequestId: payout.id, reference: payout.reference });
+      else if (latest?.status === "processing") await createNotification(env, payout.seller_id, "payment", "Payout initiated", "Dias approved your payout and Paystack is processing the transfer.", { payoutRequestId: payout.id, reference: payout.reference });
+      return response(request, env, { ok: true, status: latest?.status || requestedStatus });
     }
     if (action === "verify") {
       if (!["processing","otp"].includes(payout.status)) return fail("Only an active Paystack transfer can be checked.", 409);
@@ -926,7 +931,7 @@ async function marketplaceRoutes(request, env, url) {
       if (!finalized.ok || payload.status !== true || !payload.data) return fail(payload.message || "Paystack could not finalize this transfer.", 502);
       const transferData = payload.data;
       const status = String(transferData.status || "pending").toLowerCase();
-      await env.DB.prepare("UPDATE seller_payout_requests SET status=?,paystack_transfer_id=COALESCE(NULLIF(? ,''),paystack_transfer_id),updated_at=? WHERE id=?")
+      await env.DB.prepare("UPDATE seller_payout_requests SET status=CASE WHEN status IN ('success','failed','reversed') THEN status ELSE ? END,paystack_transfer_id=COALESCE(NULLIF(? ,''),paystack_transfer_id),updated_at=? WHERE id=?")
         .bind(status === "success" ? "success" : "processing", String(transferData.id || ""), nowIso(), payout.id).run();
       if (status === "success") await settlePayoutStatus(env, payout, "success", transferData);
       await audit(env, admin.user.id, "seller.payout.otp_finalized", "seller_payout", payout.id);
