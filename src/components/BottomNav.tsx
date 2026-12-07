@@ -32,10 +32,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] px-2 max-w-[430px] mx-auto"
+      className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200/90 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] px-2 w-full"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
-      <div className="grid grid-cols-5 items-center h-[68px]">
+      <div className="grid grid-cols-5 items-center h-[72px]">
         {/* Home */}
         <button onClick={() => onTabChange('home')} className={itemClass('home')}>
           <Home className={`w-6 h-6 ${activeTab === 'home' ? 'stroke-[2.4]' : 'stroke-2'}`} />
@@ -59,9 +59,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           className="flex flex-col items-center justify-end h-full -mt-9 cursor-pointer group"
           aria-label="Sell an item"
         >
-          <span className="flex items-center justify-center w-[72px] h-[72px] rounded-full bg-white shadow-[0_6px_18px_rgba(255,102,0,0.35)] group-active:scale-95 transition-transform">
-            <span className="flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-b from-[#FF7A1F] to-[#FF6600] text-white">
-              <PlusCircle className="w-9 h-9 stroke-[2]" />
+          <span className="flex items-center justify-center w-[58px] h-[58px] rounded-2xl bg-white shadow-[0_6px_18px_rgba(255,102,0,0.35)] group-active:scale-95 transition-transform">
+            <span className="flex items-center justify-center w-[50px] h-[50px] rounded-xl bg-gradient-to-b from-[#FF7A1F] to-[#FF6600] text-white">
+              <PlusCircle className="w-7 h-7 stroke-[2]" />
             </span>
           </span>
           <span className="text-xs font-extrabold text-[#FF6600] leading-none mt-1.5 mb-2">SELL</span>
