@@ -158,8 +158,19 @@ export interface FilterState {
   sortBy: 'recommended' | 'newest' | 'price_asc' | 'price_desc' | 'popular';
 }
 
+export interface ProfessionalPortfolioProject {
+  id?: string;
+  title: string;
+  description: string;
+  images: string[];
+}
+
 export interface ProfessionalSkill {
   id: string;
+  userId?: string;
+  status?: 'pending_review' | 'approved' | 'rejected';
+  adminNote?: string;
+  projects?: ProfessionalPortfolioProject[];
   name: string;
   profession: string;
   categoryId: string;
