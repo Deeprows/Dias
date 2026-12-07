@@ -384,6 +384,7 @@ export interface MarketplaceConfigData {
   promotionPackages: PromotionPackage[] | null;
   adCampaigns: AdBannerCampaign[];
   diasDealFees: DiasDealFeeConfig;
+  diasDealRevenue?: { serviceFeeMinor: number; paidCheckouts: number } | null;
 }
 export function subscribeMarketplaceConfig(onChange: (config: MarketplaceConfigData) => void, onError: (error: Error) => void): Unsubscribe {
   return subscribeByPolling(() => diasApi<MarketplaceConfigData>("/api/marketplace/config"), onChange, onError, 30000);
