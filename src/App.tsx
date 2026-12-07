@@ -453,6 +453,7 @@ export default function App() {
   const [sellerPlans, setSellerPlans] = useState<SellerPlanConfig[]>(DEFAULT_SELLER_PLANS);
   const [promotionPackages, setPromotionPackages] = useState<PromotionPackage[]>(DEFAULT_PROMOTION_PACKAGES);
   const [diasDealFees, setDiasDealFees] = useState<DiasDealFeeConfig>({ buyerFeePercent: 0, buyerFeeFixedMinor: 0 });
+  const [diasDealRevenue, setDiasDealRevenue] = useState<{ serviceFeeMinor: number; paidCheckouts: number } | null>(null);
   const [adCampaigns, setAdCampaigns] = useState<AdBannerCampaign[]>([]);
   const [transactions, setTransactions] = useState<MonetizationTransaction[]>([]);
   const [sellerTransactions, setSellerTransactions] = useState<MonetizationTransaction[]>([]);
@@ -515,6 +516,7 @@ export default function App() {
       if (Array.isArray(config.sellerPlans) && config.sellerPlans.length) setSellerPlans(config.sellerPlans);
       if (Array.isArray(config.promotionPackages) && config.promotionPackages.length) setPromotionPackages(config.promotionPackages);
       if (config.diasDealFees) setDiasDealFees(config.diasDealFees);
+      setDiasDealRevenue(config.diasDealRevenue || null);
       setAdCampaigns(Array.isArray(config.adCampaigns) ? config.adCampaigns : []);
     }, (error) => {
       console.error('Marketplace configuration could not be loaded:', error);
@@ -2088,6 +2090,7 @@ export default function App() {
           onUpdatePromotionPackages={handleUpdatePromotionPackages}
           diasDealFees={diasDealFees}
           onUpdateDiasDealFees={handleUpdateDiasDealFees}
+          diasDealRevenue={diasDealRevenue}
           adCampaigns={adCampaigns}
           onUpdateAdCampaigns={handleUpdateAdCampaigns}
           transactions={transactions}
