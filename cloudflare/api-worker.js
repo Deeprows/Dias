@@ -410,6 +410,7 @@ async function listingsRoute(request, env, url) {
   if (url.pathname === "/api/listings" && request.method === "POST") {
     const auth = await requireUser(request, env);
     if (auth.error) return auth.error;
+    if (!auth.user.profile_completed) return fail("Complete your Dias profile and identity submission before posting a listing.", 403);
     if (!auth.user.email_verified) return fail("Verify your email before posting a listing.", 403);
     if (auth.user.role !== "seller" && auth.user.role !== "admin") return fail("Complete seller verification and wait for approval before posting listings.", 403);
     const subscription = await env.DB.prepare("SELECT listing_limit,status,expires_at FROM seller_subscriptions WHERE user_id=?").bind(auth.user.id).first();
@@ -616,6 +617,7 @@ async function marketplaceRoutes(request, env, url) {
   }
   if (path === "/api/conversations" && request.method === "POST") {
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    if(!auth.user.profile_completed)return fail("Complete your Dias profile before messaging sellers.",403);
     const body=await parseJson(request), listingId=String(body.listingId||"");
     const listing=await env.DB.prepare("SELECT id,owner_id,status FROM listings WHERE id=?").bind(listingId).first();
     if(!listing||listing.status!=="approved")return fail("This listing is no longer available.",404);
@@ -685,7 +687,7 @@ async function marketplaceRoutes(request, env, url) {
     await env.DB.batch([
       env.DB.prepare("INSERT INTO seller_verification_submissions (id,user_id,legal_name,phone,country_code,address,profession,id_type,id_number,document_r2_key,document_url) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
         .bind(id,auth.user.id,String(body.legalName),String(body.phone),String(body.countryCode||"NG"),String(body.address),String(body.profession),String(body.idType),String(body.idNumber),key,""),
-      env.DB.prepare("UPDATE users SET display_name=?,phone=?,country_code=?,address=?,profession=?,bio=?,photo_url=COALESCE(?,photo_url),seller_verification_status='pending_review',updated_at=? WHERE id=?")
+      env.DB.prepare("UPDATE users SET display_name=?,phone=?,country_code=?,address=?,profession=?,bio=?,photo_url=COALESCE(?,photo_url),profile_completed=1,seller_verification_status='pending_review',updated_at=? WHERE id=?")
         .bind(String(body.legalName),String(body.phone),String(body.countryCode||"NG"),String(body.address),String(body.profession),String(body.bio||""),photoUrl,nowIso(),auth.user.id)
     ]);
     await audit(env,auth.user.id,"seller.verification.submitted","seller_verification",id);
@@ -809,6 +811,7 @@ async function marketplaceRoutes(request, env, url) {
     if(!key || key.includes("..") || key.startsWith("/"))return fail("Invalid file key.");
     const object=await env.PRIVATE_FILES.get(key);
     if(!object)return fail("File not found.",404);
+    if(object.customMetadata?.purpose==="verification" && auth.user.role!=="admin")return fail("Identity documents are restricted to authorised administrators.",403);
     if(object.customMetadata?.ownerId!==auth.user.id && auth.user.role!=="admin")return fail("You cannot access this file.",403);
     const headers=new Headers({"content-type":object.httpMetadata?.contentType||"application/octet-stream","cache-control":"private, no-store","x-content-type-options":"nosniff"});
     return new Response(object.body,{status:200,headers});
@@ -891,6 +894,7 @@ async function marketplaceRoutes(request, env, url) {
   }
   if(path==="/api/cart" && request.method==="POST"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    if(!auth.user.profile_completed)return fail("Complete your Dias profile before adding items to your cart.",403);
     const body=await parseJson(request), listingId=String(body.listingId||"");
     const listing=await env.DB.prepare("SELECT id,owner_id,status FROM listings WHERE id=?").bind(listingId).first();
     if(!listing||listing.status!=="approved")return fail("This listing is no longer available.",404);
@@ -917,6 +921,7 @@ async function marketplaceRoutes(request, env, url) {
   }
   if(path==="/api/orders" && request.method==="POST"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    if(!auth.user.profile_completed)return fail("Complete your Dias profile before placing an order.",403);
     if(!auth.user.email_verified)return fail("Verify your email before placing an order.",403);
     const cart=await env.DB.prepare(`SELECT c.listing_id,c.quantity,l.owner_id,l.title,l.price_minor,l.currency,l.status
       FROM cart_items c JOIN listings l ON l.id=c.listing_id WHERE c.user_id=?`).bind(auth.user.id).all();
