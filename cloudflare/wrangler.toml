@@ -27,6 +27,8 @@ ALLOWED_ORIGINS = ""
 PUBLIC_MEDIA_BASE_URL = ""
 FIREBASE_PROJECT_ID = ""
 MAIL_FROM = ""
+# Seller disbursements stay disabled until Paystack transfer capability is approved and tested.
+PAYSTACK_TRANSFER_ENABLED = "false"
 
 [triggers]
 crons = ["0 3 * * *"]
