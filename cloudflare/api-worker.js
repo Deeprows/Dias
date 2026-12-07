@@ -786,6 +786,8 @@ async function marketplaceRoutes(request, env, url) {
     if (!recipientResponse.ok || recipientPayload.status !== true || !recipientPayload.data?.recipient_code) return fail(recipientPayload.message || "Paystack could not register this payout beneficiary.", 502);
     const recipient = recipientPayload.data;
     const accountName = String(recipient.details?.account_name || resolvedPayload.data.account_name);
+    const payoutStarted = await env.DB.prepare("SELECT id FROM seller_payout_requests WHERE seller_id=? AND status IN ('pending','processing','otp')").bind(auth.user.id).first();
+    if (payoutStarted) return fail("A payout request was opened while the bank account was being verified. Refresh before changing the beneficiary.", 409);
     const stamp = nowIso();
     const masked = "••••••" + accountNumber.slice(-4);
     await env.DB.prepare(`
