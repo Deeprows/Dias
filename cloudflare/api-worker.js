@@ -982,8 +982,8 @@ async function marketplaceRoutes(request, env, url) {
     const body=await parseJson(request), order=await env.DB.prepare("SELECT * FROM orders WHERE id=?").bind(orderMatch[1]).first();
     if(!order)return fail("Order not found.",404);
     const status=String(body.status||"");
-    const sellerAction=auth.user.id===order.seller_id&&["accepted","rejected","completed"].includes(status);
-    const buyerAction=auth.user.id===order.buyer_id&&status==="cancelled";
+    const sellerAction=auth.user.id===order.seller_id&&["accepted","rejected"].includes(status);
+    const buyerAction=auth.user.id===order.buyer_id&&((status==="cancelled"&&order.status==="pending")||(status==="completed"&&order.status==="accepted"));
     if(auth.user.role!=="admin"&&!sellerAction&&!buyerAction)return fail("You cannot update this order.",403);
     if(!["accepted","rejected","cancelled","completed"].includes(status))return fail("Invalid order status.");
     if(["accepted","rejected"].includes(status) && order.status!=="pending")return fail("Only pending orders can be accepted or declined.",409);
