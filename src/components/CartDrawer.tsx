@@ -204,14 +204,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     {formatNGN(subtotalNGN)}
                   </span>
                 </div>
-                {convertedHubInspection > 0 && (
-                  <div className="flex justify-between text-emerald-800">
-                    <span>Hub Physical Inspection:</span>
-                    <span className="tabular-numbers font-semibold">
-                      +{formatNGN(0)}
-                    </span>
-                  </div>
-                )}
                 <div className="flex justify-between">
                   <span>Delivery / inspection:</span>
                   <span className="tabular-numbers font-medium text-slate-800">Agreed with seller</span>
