@@ -189,6 +189,32 @@ async function notifyAdmins(env, type, title, body, data = {}) {
 
 async function authRoutes(request, env, url) {
   const path = url.pathname;
+  // Email links can point directly to the Worker until the public Pages site exists.
+  if (path === "/verify-email" && request.method === "GET") {
+    const rawToken = String(url.searchParams.get("token") || "");
+    const tokenHash = await sha256(rawToken);
+    const token = rawToken
+      ? await env.DB.prepare("SELECT * FROM auth_tokens WHERE token_hash=? AND purpose='email_verify' AND used_at IS NULL AND expires_at>?")
+          .bind(tokenHash, nowIso()).first()
+      : null;
+    let status = 200;
+    let heading = "Email address verified";
+    let message = "Your Dias account email has been verified. You can return to the Dias app and sign in.";
+    if (!token) {
+      status = 400;
+      heading = "Verification link unavailable";
+      message = "This verification link is invalid, expired, or has already been used. Return to the Dias app and request another verification email.";
+    } else {
+      await env.DB.batch([
+        env.DB.prepare("UPDATE users SET email_verified=1,updated_at=? WHERE id=?").bind(nowIso(), token.user_id),
+        env.DB.prepare("UPDATE auth_tokens SET used_at=? WHERE id=?").bind(nowIso(), token.id),
+      ]);
+    }
+    return new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading} - Dias</title><body style="margin:0;background:#f6f3ef;font-family:Arial,sans-serif;display:grid;min-height:100vh;place-items:center;color:#172033"><main style="box-sizing:border-box;background:#fff;max-width:440px;margin:24px;padding:32px;border-radius:20px;text-align:center;box-shadow:0 12px 40px #17203318"><div style="font-size:42px;color:${status === 200 ? "#16a34a" : "#dc2626"}">${status === 200 ? "✓" : "!"}</div><h1>${heading}</h1><p style="line-height:1.6;color:#475569">${message}</p></main></body></html>`, {
+      status,
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
   if (path === "/api/auth/register" && request.method === "POST") {
     const body = await parseJson(request);
     const name = String(body.name || "").trim();
