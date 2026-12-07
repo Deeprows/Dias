@@ -40,20 +40,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   if (!isOpen) return null;
 
-  // Calculate Subtotals
-  const subtotalUSD = cartItems.reduce(
-    (acc, item) => acc + item.product.price * item.quantity,
-    0
-  );
-
-  const hubInspectionUSD = 0;
-  const shippingEstimateUSD = 0;
-  const totalUSD = subtotalUSD + hubInspectionUSD + shippingEstimateUSD;
-
-  const convertedSubtotal = Math.round(subtotalUSD * currencyRate);
-  const convertedHubInspection = Math.round(hubInspectionUSD * currencyRate);
-  const convertedShipping = Math.round(shippingEstimateUSD * currencyRate);
-  const convertedTotal = Math.round(totalUSD * currencyRate);
+  // Listings are stored and charged in NGN minor units; display the same currency Paystack will collect.
+  const subtotalNGN = cartItems.reduce((total, item) => total + item.product.price * item.quantity, 0);
+  const formatNGN = (amount: number) => '₦' + amount.toLocaleString('en-NG', { maximumFractionDigits: 2 });
 
   const handleCompleteOrder = async () => {
     if (submitting) return;
@@ -71,7 +60,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   };
 
   const handleFinish = () => {
-    onClearCart();
     setCheckoutStep('cart');
     onClose();
   };
@@ -121,7 +109,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               ) : (
                 <div className="space-y-3">
                   {cartItems.map((item) => {
-                    const itemConvertedPrice = Math.round(item.product.price * currencyRate);
+                    const itemConvertedPrice = item.product.price;
 
                     return (
                       <div
@@ -142,7 +130,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                               Seller: {item.product.seller.storeName}
                             </p>
                             <span className="text-xs font-extrabold text-[#0A3D2E] tabular-numbers mt-1 block">
-                              {currencySymbol}{itemConvertedPrice.toLocaleString()}
+                              {formatNGN(itemConvertedPrice)}
                             </span>
                           </div>
 
@@ -175,7 +163,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <span>Review your order</span>
                 </div>
                 <p className="text-[11px] leading-relaxed">
-                  Your payment will be collected securely by Paystack. Dias creates the seller order requests only after payment is confirmed. Delivery and any inspection arrangements are then coordinated with the seller.
+                  Pay securely with Paystack. Dias creates seller orders only after payment is confirmed. Delivery and any inspection arrangements are agreed with the seller and are not included in this item total.
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -183,7 +171,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 {cartItems.map(item => (
                   <div key={item.product.id} className="flex justify-between gap-3 py-1.5">
                     <span className="min-w-0 truncate text-slate-600">{item.product.title}</span>
-                    <strong className="shrink-0 text-slate-900">{currencySymbol}{Math.round(item.product.price * currencyRate).toLocaleString()}</strong>
+                    <strong className="shrink-0 text-slate-900">{formatNGN(item.product.price)}</strong>
                   </div>
                 ))}
               </div>
@@ -199,8 +187,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <h3 className="text-base font-bold text-slate-900">Secure payment opened</h3>
               <p className="text-xs text-slate-500 font-mono">Reference: {orderRef}</p>
               <p className="text-xs text-slate-600 leading-relaxed max-w-xs mx-auto">
-                A verification case has been created. The seller has been notified to present the item for hub inspection. 
-                You can track every stage directly in your Orders tab.
+                You are being redirected to Paystack to complete payment. Keep this reference if you need help. Your order will appear in the Orders tab after Dias confirms payment.
               </p>
             </div>
           )}
@@ -214,14 +201,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <div className="flex justify-between">
                   <span>Subtotal:</span>
                   <span className="tabular-numbers font-medium text-slate-800">
-                    {currencySymbol}{convertedSubtotal.toLocaleString()}
+                    {formatNGN(subtotalNGN)}
                   </span>
                 </div>
                 {convertedHubInspection > 0 && (
                   <div className="flex justify-between text-emerald-800">
                     <span>Hub Physical Inspection:</span>
                     <span className="tabular-numbers font-semibold">
-                      +{currencySymbol}{convertedHubInspection.toLocaleString()}
+                      +{formatNGN(0)}
                     </span>
                   </div>
                 )}
@@ -230,9 +217,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <span className="tabular-numbers font-medium text-slate-800">Agreed with seller</span>
                 </div>
                 <div className="flex justify-between text-sm font-extrabold text-slate-900 pt-2 border-t border-slate-200">
-                  <span>Total to pay:</span>
+                  <span>Items total to pay now:</span>
                   <span className="text-[#0A3D2E] tabular-numbers">
-                    {currencySymbol}{convertedTotal.toLocaleString()}
+                    {formatNGN(subtotalNGN)}
                   </span>
                 </div>
               </div>
