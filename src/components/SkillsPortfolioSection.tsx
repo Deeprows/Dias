@@ -33,6 +33,14 @@ export interface SkillLevelInfo {
 }
 
 export function getSkillLevelBadge(skill: ProfessionalSkill): SkillLevelInfo {
+  if (!skill.isVerified) {
+    return {
+      badgeTitle: 'Profile Submitted', levelName: 'Verification pending', levelNumber: 0,
+      colorClass: 'text-slate-700', bgClass: 'bg-slate-100', borderClass: 'border-slate-300',
+      tagColor: 'bg-slate-500', reviewSummary: 'This profile has not yet been verified by Dias.',
+    };
+  }
+
   if (skill.skillBadge && skill.skillLevel) {
     return {
       badgeTitle: skill.skillBadge,
@@ -302,6 +310,8 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
   const [isFullPageOpen, setIsFullPageOpen] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<ProfessionalSkill | null>(null);
   const [activeFilter, setActiveFilter] = useState<string>('all');
+  const [directorySearch, setDirectorySearch] = useState('');
+  const [directorySort, setDirectorySort] = useState<'recommended' | 'rating' | 'jobs' | 'name'>('recommended');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const ITEMS_PER_PAGE = 10;
 
@@ -327,7 +337,17 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
     } else if (selectedCategoryId && selectedCategoryId !== 'trending' && selectedCategoryId !== 'skills-portfolios' && selectedCategoryId !== 'post-ad') {
       list = list.filter(s => s.categoryId === selectedCategoryId);
     }
-    return list;
+    if (isFullPageOpen && directorySearch.trim()) {
+      const query = directorySearch.trim().toLowerCase();
+      list = list.filter(skill => [skill.name, skill.profession, skill.bio, skill.location.city, skill.location.country]
+        .some(value => value.toLowerCase().includes(query)));
+    }
+    return [...list].sort((a, b) => {
+      if (directorySort === 'rating') return b.rating - a.rating;
+      if (directorySort === 'jobs') return b.completedJobs - a.completedJobs;
+      if (directorySort === 'name') return a.name.localeCompare(b.name);
+      return Number(b.isVerified) - Number(a.isVerified) || b.completedJobs - a.completedJobs;
+    });
   };
 
   const filteredSkills = getFilteredSkills();
@@ -338,19 +358,7 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
     e.preventDefault();
     if (!newName.trim() || !newProfession.trim()) return;
 
-    const categoryBadgeMap: Record<string, { badge: string; level: string }> = {
-      fashion: { badge: 'Top Rated Tailor', level: 'Master Bespoke Artisan (Level 5)' },
-      vehicles: { badge: 'Verified Auto Tech', level: 'Master Diagnostic Tech (Level 5)' },
-      electronics: { badge: 'Top Rated Tech Pro', level: 'Lead Software Architect (Level 5)' },
-      home: { badge: 'Top Rated Interior Decorator', level: 'Master Interior Artisan (Level 5)' },
-      services: { badge: 'Top Rated Consultant', level: 'Senior Legal & Trade Consultant (Level 5)' },
-    };
-
-    const assignedBadge = categoryBadgeMap[newCategory] || {
-      badge: 'Verified Professional',
-      level: 'Senior Specialist (Level 4)',
-    };
-
+    // New submissions remain unverified until reviewed by Dias.
     const newSkillEntry: ProfessionalSkill = {
       id: 'skill-' + Date.now(),
       name: newName.trim(),
@@ -358,17 +366,15 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
       categoryId: newCategory,
       location: { country: 'Nigeria', countryCode: 'NG', city: 'Lagos Hub', flag: '🇳🇬' },
       bio: newBio.trim() || 'Skilled diaspora artisan and professional service provider.',
-      rating: 5.0,
-      completedJobs: 1,
+      rating: 0,
+      completedJobs: 0,
       avatar: newAvatar,
       portfolioImages: [newPortfolioImg],
       phone: newPhone.trim() || '+234 803 000 0000',
       whatsapp: '2348030000000',
-      isVerified: true,
-      yearsExperience: '5+ Years Experience',
+      isVerified: false,
+      yearsExperience: 'Experience not yet specified',
       linkedinUrl: newLinkedin.trim() || undefined,
-      skillBadge: assignedBadge.badge,
-      skillLevel: assignedBadge.level,
     };
 
     setSkillsList(prev => [newSkillEntry, ...prev]);
@@ -592,6 +598,29 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
             ))}
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-[1fr_190px] gap-2">
+            <div className="relative">
+              <Filter className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input type="search" value={directorySearch}
+                onChange={(e) => { setDirectorySearch(e.target.value); setCurrentPage(1); }}
+                placeholder="Search professionals, skills or locations"
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-400" />
+            </div>
+            <select value={directorySort}
+              onChange={(e) => { setDirectorySort(e.target.value as typeof directorySort); setCurrentPage(1); }}
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700"
+              aria-label="Sort professionals">
+              <option value="recommended">Recommended</option>
+              <option value="rating">Highest rated</option>
+              <option value="jobs">Most completed jobs</option>
+              <option value="name">Name A–Z</option>
+            </select>
+          </div>
+          <div className="flex items-center justify-between text-[11px] text-slate-500">
+            <span>{filteredSkills.length} professional{filteredSkills.length === 1 ? '' : 's'} found</span>
+            {directorySearch && <button onClick={() => { setDirectorySearch(''); setCurrentPage(1); }} className="font-bold text-[#FF6600]">Clear search</button>}
+          </div>
+
           {/* Grid of 10 items per page */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
             {paginatedSkills.map((skill) => {
@@ -674,6 +703,14 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
               );
             })}
           </div>
+
+          {filteredSkills.length === 0 && (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center">
+              <Briefcase className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+              <h3 className="text-sm font-extrabold text-slate-800">No professionals found</h3>
+              <p className="text-xs text-slate-500 mt-1">Try another search term or choose a different skill category.</p>
+            </div>
+          )}
 
           {/* Pagination Controls (10 posts per page) */}
           {totalPages > 1 && (
@@ -780,7 +817,7 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
                     {/* Review stats breakdown */}
                     <div className="grid grid-cols-3 gap-2 pt-1">
                       <div className="bg-white/90 p-2 rounded-lg border border-slate-200/90 text-center shadow-2xs">
-                        <div className="text-[10px] text-slate-500 font-bold">Client Reviews</div>
+                        <div className="text-[10px] text-slate-500 font-bold">Completed Jobs</div>
                         <div className="text-xs font-black text-amber-600 flex items-center justify-center gap-0.5 mt-0.5">
                           <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
                           <span>{selectedProfile.rating} / 5.0</span>
@@ -796,7 +833,7 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
                         <div className="text-[10px] text-slate-500 font-bold">Trust Rating</div>
                         <div className="text-xs font-black text-emerald-700 mt-0.5 flex items-center justify-center gap-0.5">
                           <Zap className="w-3 h-3 fill-emerald-600 text-emerald-600" />
-                          <span>Top 1% Tier</span>
+                          <span>{selectedProfile.isVerified ? 'Verified' : 'Pending'}</span>
                         </div>
                       </div>
                     </div>
