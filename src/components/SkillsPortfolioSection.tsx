@@ -504,7 +504,7 @@ export const SkillsPortfolioSection: React.FC<SkillsPortfolioSectionProps> = ({
                   )}
                   {isAdmin && skill.status !== 'pending_review' && (
                     <button
-                      onClick={(e) => handleDeletePost(skill.id, e)
+                      onClick={(e) => handleDeletePost(skill.id, e)}
                       className="absolute top-3 right-3 p-1.5 bg-red-100 hover:bg-red-200 text-red-600 rounded-lg cursor-pointer transition-colors z-20"
                       title="Admin: Remove Post"
                     >
