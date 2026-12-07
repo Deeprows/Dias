@@ -580,8 +580,10 @@ async function paystackWebhook(request, env) {
     if (!payout && transferCode) payout = await env.DB.prepare("SELECT * FROM seller_payout_requests WHERE transfer_code=?").bind(transferCode).first();
     if (payout) {
       const transferStatus = event.event === "transfer.success" ? "success" : event.event === "transfer.reversed" ? "reversed" : "failed";
+      // Reconcile the ledger even when the payout status already matches.
+      // Duplicate Paystack webhooks must remain safe and repair any interrupted ledger update.
+      await settlePayoutStatus(env, payout, transferStatus, data);
       if (payout.status !== transferStatus) {
-        await settlePayoutStatus(env, payout, transferStatus, data);
         await audit(env, null, "seller.payout." + transferStatus, "seller_payout", payout.id, { reference, transferCode });
       }
     }
