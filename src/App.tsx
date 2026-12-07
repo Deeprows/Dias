@@ -889,33 +889,13 @@ export default function App() {
   };
 
   return (
-    <div className={isNativeApk ? 'min-h-screen bg-[#FAF8F5] selection:bg-[#FF6600] selection:text-white' : 'min-h-screen bg-slate-900 flex justify-center selection:bg-[#FF6600] selection:text-white'}>
+    <div className={isNativeApk ? 'min-h-screen bg-[#F7F7F5] selection:bg-[#FF6600] selection:text-white' : 'min-h-screen bg-[#F7F7F5] selection:bg-[#FF6600] selection:text-white'}>
       <div 
         dir={isRtl ? 'rtl' : 'ltr'}
         className={isNativeApk
-          ? 'w-full bg-[#FAF8F5] min-h-screen flex flex-col relative'
-          : 'w-full max-w-[430px] bg-[#FAF8F5] min-h-screen flex flex-col shadow-2xl relative border-x border-slate-800'}
+          ? 'w-full bg-[#F7F7F5] min-h-screen flex flex-col relative'
+          : 'w-full max-w-none bg-[#F7F7F5] min-h-screen flex flex-col relative'}
       >
-        {!isNativeApk && (
-          <div className="bg-[#FF6600] text-white px-4 pt-1.5 pb-1 flex items-center justify-between text-[11px] font-semibold tracking-tight select-none">
-          <div className="flex items-center gap-1.5">
-            <span>{currentTime}</span>
-            <span className="text-[10px] opacity-80">P</span>
-            <span className="text-[10px] opacity-80">✈</span>
-          </div>
-
-          <div className="flex items-center gap-2 text-[10px]">
-            <span className="opacity-90">16.0 KB/s</span>
-            <Wifi className="w-3.5 h-3.5" />
-            <Signal className="w-3.5 h-3.5" />
-            <div className="flex items-center gap-0.5">
-              <span>35</span>
-              <Battery className="w-3.5 h-3.5" />
-            </div>
-          </div>
-          </div>
-        )}
-
         {/* Account Status Review Banner */}
         {accountStatus === 'pending_review' && (
           <div className="bg-amber-500 text-slate-950 px-4 py-2 text-xs font-bold flex items-center justify-between shadow-inner">
