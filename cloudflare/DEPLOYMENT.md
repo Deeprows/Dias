@@ -117,6 +117,10 @@ Dias supports two distinct ways to buy:
 
 The two models are optional per purchase. A buyer can use Direct Deal for one listing and Dias Deal for another. Direct Deals do not appear in the Dias Orders page because Dias is not a party to those private transactions.
 
+**Buyer-choice requirement (preserve this behaviour):** the product page must present both routes side by side and let the buyer decide. The seller must not be able to force every buyer into Dias checkout, and Dias must not silently convert a Direct Deal into a paid Dias order. Choosing Direct Deal opens seller contact/messaging and does not create a cart order or Paystack payment. Choosing Dias Deal adds the listing to the Dias cart and requires an explicit checkout/payment confirmation. The buyer may choose a different route for each listing or purchase.
+
+Before release, test both routes with separate buyer accounts: (a) Direct Deal opens WhatsApp or in-app seller messaging, creates no paid order, and triggers no Dias checkout; (b) Dias Deal shows the configured fee and final amount before Paystack, creates an order only after verified payment, and appears in Orders; (c) changing the route on another listing does not alter an existing order or silently change the first listing's route.
+
 ## Jiji-style marketplace monetization
 
 Dias follows a classifieds-first model: basic listings are available within the free seller allowance, and platform revenue primarily comes from optional paid seller services such as listing boosts, top/featured placements, promotional packages and seller plans. Direct Deals carry no Dias transaction commission.
