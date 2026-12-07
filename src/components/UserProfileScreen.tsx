@@ -319,11 +319,17 @@ export const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
         />
         <div className="px-4 -mt-12">
           <div className="flex items-end justify-between">
-            <img
-              src={user.avatar}
-              alt={user.name}
-              className="w-24 h-24 rounded-full object-cover border-4 border-white shadow-md bg-white"
-            />
+            {user.avatar ? (
+              <img
+                src={user.avatar}
+                alt={user.name}
+                className="w-24 h-24 rounded-full object-cover border-4 border-white shadow-md bg-white"
+              />
+            ) : (
+              <div className="w-24 h-24 rounded-full border-4 border-white shadow-md bg-orange-100 text-[#FF6600] flex items-center justify-center text-3xl font-black">
+                {(user.name || 'D').trim().charAt(0).toUpperCase()}
+              </div>
+            )}
             {isOwnProfile && onEditProfile && (
               <button
                 onClick={onEditProfile}
@@ -481,7 +487,7 @@ export const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
               {user.phone && <p className="text-[13px] text-slate-700">Phone: {user.phone}</p>}
               {user.idType && (
                 <p className="text-[13px] text-slate-700">
-                  {user.idType}: {user.idNumber}
+                  Government ID: <span className="font-semibold tracking-widest">••••••••</span> (private)
                 </p>
               )}
               {user.address && <p className="text-[13px] text-slate-700">Address: {user.address}</p>}
