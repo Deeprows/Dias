@@ -820,7 +820,7 @@ async function marketplaceRoutes(request, env, url) {
     if (!Number.isSafeInteger(amount) || amount < 10000) return fail("Your available balance has not reached the minimum payout of ₦100.");
     const active = await env.DB.prepare("SELECT id FROM seller_payout_requests WHERE seller_id=? AND status IN ('pending','processing','otp')").bind(auth.user.id).first();
     if (active) return fail("You already have a payout request being processed.", 409);
-    const id = uuid(), reference = "DIASPAYOUT-" + id.replace(/-/g, "").toUpperCase();
+    const id = uuid(), reference = "diaspayout-" + id.replace(/-/g, "");
     try {
       await env.DB.batch([
         env.DB.prepare("INSERT INTO seller_payout_requests (id,seller_id,amount_minor,currency,status,reference,recipient_code) VALUES (?,?,?,'NGN','pending',?,?)")
@@ -846,7 +846,7 @@ async function marketplaceRoutes(request, env, url) {
     return response(request, env, { payouts: rows.results });
   }
 
-  const adminPayout = path.match(/^\/api\/admin\/seller-payouts\/([a-f0-9-]+)\/(approve|reject|finalize)$/i);
+  const adminPayout = path.match(/^\/api\/admin\/seller-payouts\/([a-f0-9-]+)\/(approve|reject|finalize|verify)$/i);
   if (adminPayout && request.method === "POST") {
     const admin = await requireAdmin(request, env); if (admin.error) return admin.error;
     const body = await parseJson(request);
@@ -892,6 +892,24 @@ async function marketplaceRoutes(request, env, url) {
       await audit(env, admin.user.id, "seller.payout.approved", "seller_payout", payout.id, { paystackStatus: status });
       await createNotification(env, payout.seller_id, "payment", status === "otp" ? "Payout awaiting Paystack OTP" : "Payout initiated", status === "otp" ? "Dias initiated your payout; the Paystack account owner must complete the OTP approval." : "Dias approved your payout and Paystack is processing the transfer.", { payoutRequestId: payout.id, reference: payout.reference });
       return response(request, env, { ok: true, status: status === "otp" ? "otp" : status === "success" ? "success" : "processing" });
+    }
+    if (action === "verify") {
+      if (!["processing","otp"].includes(payout.status)) return fail("Only an active Paystack transfer can be checked.", 409);
+      const checked = await fetch("https://api.paystack.co/transfer/verify/" + encodeURIComponent(payout.reference), {
+        headers: { "Authorization": "Bearer " + env.PAYSTACK_SECRET_KEY }
+      });
+      const checkedPayload = await checked.json().catch(() => ({}));
+      if (!checked.ok || checkedPayload.status !== true || !checkedPayload.data) return fail(checkedPayload.message || "Paystack could not verify this transfer.", 502);
+      const transferData = checkedPayload.data;
+      const transferStatus = String(transferData.status || "").toLowerCase();
+      if (["success","failed","reversed"].includes(transferStatus)) {
+        await settlePayoutStatus(env, payout, transferStatus, transferData);
+      } else if (transferStatus === "otp") {
+        await env.DB.prepare("UPDATE seller_payout_requests SET status='otp',transfer_code=COALESCE(NULLIF(? ,''),transfer_code),updated_at=? WHERE id=?")
+          .bind(String(transferData.transfer_code || ""), nowIso(), payout.id).run();
+      }
+      await audit(env, admin.user.id, "seller.payout.verified", "seller_payout", payout.id, { paystackStatus: transferStatus });
+      return response(request, env, { ok: true, status: transferStatus || payout.status });
     }
     if (action === "finalize") {
       if (payout.status !== "otp" || !payout.transfer_code) return fail("This payout is not waiting for OTP approval.", 409);
