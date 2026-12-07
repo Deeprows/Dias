@@ -127,7 +127,7 @@ Paystack checkout now collects the buyer's payment into the configured Dias merc
 
 Seller payout accounts are verified through Paystack's Resolve Account Number API and registered as Paystack transfer recipients. Dias stores the Paystack recipient code and a masked account number; the full bank account number is not stored in the Dias D1 database.
 
-The seller settlement ledger only creates available balances for successful Dias Deal orders that have been marked completed, or whose 24-hour inspection period has expired, with no open/buyer-favour dispute and no refund record. Direct Deals are excluded. The current settlement calculation has no platform fee deduction configured; do not assume a commission is being withheld.
+The seller settlement ledger only creates available balances for successful Dias Deal orders marked delivered or collected after the full 24-hour inspection deadline has expired, with no pending/reviewing/buyer-favour dispute and no refund record. Buyer confirmation cannot bypass the inspection deadline. Direct Deals are excluded. The current settlement calculation has no platform fee deduction configured; seller net is currently equal to the eligible order subtotal, so do not assume a commission is being withheld.
 
 **Transfers are disabled by default.** The Worker variable `PAYSTACK_TRANSFER_ENABLED` is set to `false`. Keep it false until Paystack has enabled transfers for the Dias business account, the account meets Paystack's business eligibility requirements, and the transfer process has passed test-mode checks. Paystack transfers debit the merchant's Paystack balance, including applicable transfer fees; a successful API response may still be pending or require the business-owner OTP.
 
