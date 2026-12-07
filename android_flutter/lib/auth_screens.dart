@@ -451,7 +451,7 @@ class _AuthFlowState extends State<_AuthFlow> {
     switch (_stage) {
       case _Stage.auth:
         title = 'Welcome to Diaspora Mall';
-        subtitle = 'Sign in or create your account with Google';
+        subtitle = 'Sign in or create your account with Gmail';
         break;
       case _Stage.profile:
       case _Stage.review:
@@ -585,7 +585,7 @@ class _AuthFlowState extends State<_AuthFlow> {
               SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Use your Google account to sign in or create your Dias account. New members complete their profile after authentication.',
+                  'Use your Gmail address to sign in or create your Dias account. New members complete their profile after authentication.',
                   style: TextStyle(color: _muted, fontSize: 12.5, height: 1.45),
                 ),
               ),
@@ -651,7 +651,7 @@ class _AuthFlowState extends State<_AuthFlow> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Google account: ${_email.text}. Upload your documents to apply for seller verification.',
+                  'Gmail account: ${_email.text}. Upload your documents to apply for seller verification.',
                   style: TextStyle(color: Color(0xFF7C2D12), fontSize: 14, height: 1.4, fontWeight: FontWeight.w500),
                 ),
               ),
