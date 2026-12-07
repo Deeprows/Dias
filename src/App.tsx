@@ -1574,17 +1574,12 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="p-4 bg-white rounded-2xl border border-slate-200 flex items-center justify-between">
+                <div className="p-4 bg-white rounded-2xl border border-slate-200 flex items-center justify-between gap-3">
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900">CloudFlare Secured Account</h4>
-                    <p className="text-[11px] text-slate-500">Email and password or Google sign-in. Seller ID checks are securely reviewed.</p>
+                    <h4 className="text-xs font-bold text-slate-900">Google account connected</h4>
+                    <p className="text-[11px] text-slate-500">Your Dias account is linked to your Google sign-in. Identity checks are handled privately by authorised admins.</p>
                   </div>
-                  <button
-                    onClick={() => setIsAuthOpen(true)}
-                    className="px-4 py-2 bg-[#FF6600] hover:bg-[#E05A00] text-white text-xs font-bold rounded-xl cursor-pointer"
-                  >
-                    Register / Login
-                  </button>
+                  <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[10px] font-bold text-emerald-700"><CheckCircle2 className="w-3.5 h-3.5"/> Connected</span>
                 </div>
 
                 {isEditingProfile ? (
@@ -1821,7 +1816,7 @@ export default function App() {
             setIsAuthOpen(false);
             if (window.location.pathname === '/sign-in' || window.location.pathname === '/sign-up') window.history.pushState({}, '', '/');
           }}
-          onLoginSuccess={(name) => alert(`Welcome back, ${name}!`)}
+          onLoginSuccess={(name) => setProfileSuccessMessage(`Welcome to Dias, ${name}.`)}
           onStartCompleteRegistration={(email) => {
             setCompleteRegEmail(email);
             setIsCompleteRegOpen(true);
