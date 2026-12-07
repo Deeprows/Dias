@@ -1331,6 +1331,7 @@ export default function App() {
                     selectedCategoryId={selectedCategoryId}
                     categoryName={CATEGORIES.find(c => c.id === selectedCategoryId)?.name || ''}
                     isAdmin={isAdmin}
+                    userId={accountProfile?.uid || null}
                   />
                 )}
 
