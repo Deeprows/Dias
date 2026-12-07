@@ -379,6 +379,17 @@ export default function App() {
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [isPostAdOpen, setIsPostAdOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+
+  // Dedicated authentication URLs can be opened directly or shared.
+  useEffect(() => {
+    const syncAuthRoute = () => {
+      const path = window.location.pathname;
+      setIsAuthOpen(path === '/sign-in' || path === '/sign-up');
+    };
+    syncAuthRoute();
+    window.addEventListener('popstate', syncAuthRoute);
+    return () => window.removeEventListener('popstate', syncAuthRoute);
+  }, []);
   const [isCompleteRegOpen, setIsCompleteRegOpen] = useState(false);
   const [completeRegEmail, setCompleteRegEmail] = useState('');
   const [resetPasswordToken, setResetPasswordToken] = useState<string | null>(null);
@@ -1797,7 +1808,10 @@ export default function App() {
 
         <AuthModal
           isOpen={isAuthOpen}
-          onClose={() => setIsAuthOpen(false)}
+          onClose={() => {
+            setIsAuthOpen(false);
+            if (window.location.pathname === '/sign-in' || window.location.pathname === '/sign-up') window.history.pushState({}, '', '/');
+          }}
           onLoginSuccess={(name) => alert(`Welcome back, ${name}!`)}
           onStartCompleteRegistration={(email) => {
             setCompleteRegEmail(email);
