@@ -2024,7 +2024,7 @@ export default function App() {
                 address: data.address,
                 photoURL: data.profileImage || previous.photoURL,
                 profession: data.profession,
-                bio: data.portfolioBio,
+                bio: data.bio,
                 profileCompleted: true,
                 sellerVerificationStatus: 'pending_review',
               } : previous);
