@@ -975,7 +975,7 @@ async function marketplaceRoutes(request, env, url) {
       ? await env.DB.prepare("SELECT * FROM ad_campaigns ORDER BY created_at DESC LIMIT 100").all()
       : await env.DB.prepare("SELECT * FROM ad_campaigns WHERE status='active' AND start_date<=? AND end_date>=? ORDER BY created_at DESC LIMIT 50").bind(new Date().toISOString().slice(0,10),new Date().toISOString().slice(0,10)).all();
     const diasDealRevenue=user?.role==="admin"
-      ? await env.DB.prepare("SELECT COALESCE(SUM(service_fee_minor),0) AS service_fee_minor,COUNT(*) AS paid_checkouts FROM order_payments WHERE status='success'").first()
+      ? await env.DB.prepare("SELECT COALESCE((SELECT SUM(service_fee_minor) FROM order_payments WHERE status='success'),0)-COALESCE((SELECT SUM(o.buyer_service_fee_minor) FROM order_refunds r JOIN orders o ON o.id=r.order_id WHERE r.status='processed'),0) AS service_fee_minor,(SELECT COUNT(*) FROM order_payments WHERE status='success') AS paid_checkouts").first()
       : null;
     return response(request,env,{
       sellerPlans:saved.seller_plans||null,
