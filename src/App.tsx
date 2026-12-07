@@ -1406,8 +1406,8 @@ export default function App() {
                     <div className="mx-auto w-16 h-16 rounded-2xl bg-orange-100 text-[#FF6600] flex items-center justify-center"><User className="w-8 h-8" /></div>
                     <p className="text-[10px] font-extrabold tracking-[0.18em] text-[#FF6600]">YOUR DIAS ACCOUNT</p>
                     <h2 className="text-xl font-black text-slate-900">Your profile starts here</h2>
-                    <p className="text-sm leading-relaxed text-slate-500">Sign in with Google to set up your profile, add a photo, manage your storefront, showcase your skills and connect with the Dias community.</p>
-                    <button onClick={() => { window.history.pushState({}, '', '/sign-in'); setIsAuthOpen(true); }} className="w-full py-3.5 rounded-xl bg-[#FF6600] hover:bg-[#E85D00] text-white font-bold text-sm">Continue with Google</button>
+                    <p className="text-sm leading-relaxed text-slate-500">Sign in with Gmail to set up your profile, add a photo, manage your storefront, showcase your skills and connect with the Dias community.</p>
+                    <button onClick={() => { window.history.pushState({}, '', '/sign-in'); setIsAuthOpen(true); }} className="w-full py-3.5 rounded-xl bg-[#FF6600] hover:bg-[#E85D00] text-white font-bold text-sm">Continue with Gmail</button>
                     <p className="text-[11px] text-slate-400">New members complete their account details after signing in.</p>
                   </div>
                 </div>
