@@ -24,7 +24,7 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ orders, userId, load
   const runAction = async (orderId: string, action: () => Promise<void>) => {
     if (busyOrderId) return;
     setBusyOrderId(orderId);
-    try { await action(); } finally { setBusyOrderId(null); }
+    try { await action(); } catch { /* The parent handler displays the failure message. */ } finally { setBusyOrderId(null); }
   };
 
   return (
