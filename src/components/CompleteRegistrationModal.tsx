@@ -23,6 +23,7 @@ interface CompleteRegistrationModalProps {
 
 export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps> = ({
   isOpen,
+  onClose,
   userEmail,
   onCompleteSubmission,
 }) => {
@@ -49,8 +50,25 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (fullName.trim().length < 2) {
+      setUploadError('Enter your full legal name.');
+      return;
+    }
+    const phoneDigits = phone.replace(/\\D/g, '');
+    if (phoneDigits.length < 7 || phoneDigits.length > 18) {
+      setUploadError('Enter a valid phone number with country code.');
+      return;
+    }
+    if (address.trim().length < 5) {
+      setUploadError('Enter your complete residential address.');
+      return;
+    }
+    if (idNumber.trim().length < 4) {
+      setUploadError('Enter a valid identity document number.');
+      return;
+    }
     if (!agreedTerms || !agreedPrivacy) {
-      alert('Please agree to the Terms of Use and Privacy Policy.');
+      setUploadError('Please agree to the Terms of Use and Privacy Policy.');
       return;
     }
     if (!profileImage) {
@@ -68,8 +86,8 @@ export const CompleteRegistrationModal: React.FC<CompleteRegistrationModalProps>
     setUploadError(null);
     try {
       await onCompleteSubmission({
-        fullName, phone, address, profileImage, idType, idNumber,
-        country: countryCode, profession, bio: portfolioBio, documentKey,
+        fullName: fullName.trim(), phone: phone.trim(), address: address.trim(), profileImage, idType, idNumber: idNumber.trim(),
+        country: countryCode, profession, bio: portfolioBio.trim(), documentKey,
       });
       setSubmittedForReview(true);
     } catch (error) {
