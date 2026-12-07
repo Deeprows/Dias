@@ -2838,7 +2838,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             const Icon(Icons.storefront_outlined, color: Color(0xFFFF6600)),
                             const SizedBox(height: 7),
                             Text('${_products.where((p) => p['mine'] == true).length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF17191F))),
-                            const Text('My listings', style: TextStyle(fontSize: 11, color: Color(0xFF73777F), fontWeight: FontWeight.w600)),
+                            const Text('Post listing', style: TextStyle(fontSize: 11, color: Color(0xFF73777F), fontWeight: FontWeight.w600)),
                           ],
                         ),
                       ),
