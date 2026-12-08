@@ -4632,7 +4632,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       const SizedBox(height: 5),
                       Text(secondary, style: const TextStyle(fontSize: 10, height: 1.4, color: Color(0xFF7B8493))),
                       if (kind == 'disputes') Padding(padding: const EdgeInsets.only(top: 8), child: Text((row['details'] ?? '').toString(), maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xFF475467)))),
-                      if (kind == 'verifications' && row['hasDocument'] == true) Padding(padding: const EdgeInsets.only(top: 8), child: _adminActionButton('View protected ID document', const Color(0xFF4778D8), () => _showAdminVerificationDocument(id, primary))),
+                      if (kind == 'verifications' && row['hasDocument'] == true) Padding(padding: const EdgeInsets.only(top: 8), child: _adminActionButton('View protected ID document', const Color(0xFF4778D8), () => _showAdminVerificationDocument((row['id'] ?? '').toString(), primary))),
                       if ((isPending || (kind == 'disputes' && status == 'reviewing')) && kind != 'revenue') ...[
                         const SizedBox(height: 11),
                         Wrap(spacing: 8, runSpacing: 7, children: [
@@ -4751,6 +4751,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             final plans = List<Map<String, dynamic>>.from(data['sellerPlans'] as List? ?? const []);
             final promos = List<Map<String, dynamic>>.from(data['promotionPackages'] as List? ?? const []);
             final ads = List<Map<String, dynamic>>.from(data['adCampaigns'] as List? ?? const []);
+            for (final plan in plans) { plan.putIfAbsent('featuresText', () => (plan['features'] as List? ?? const []).join(', ')); }
             final fees = Map<String, dynamic>.from(data['diasDealFees'] as Map? ?? const {'buyerFeePercent': 0, 'buyerFeeFixedMinor': 0});
             return StatefulBuilder(builder: (context, setSheetState) {
               Widget field(Map<String, dynamic> item, String key, String label, {bool numeric = false, int maxLines = 1}) => Padding(
@@ -4801,6 +4802,15 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       field(plan, 'featuresText', 'Features (comma separated)', maxLines: 2),
                     ]),
                   )),
+                  OutlinedButton.icon(
+                    onPressed: () => setSheetState(() => plans.add({
+                      'id': 'seller-plan-' + DateTime.now().microsecondsSinceEpoch.toString(),
+                      'tier': 'starter', 'name': 'New seller plan', 'badge': 'Starter', 'priceMonthly': 0,
+                      'priceAnnual': 0, 'currency': 'NGN', 'listingLimit': 5, 'monthlyBoosts': 0,
+                      'isPopular': false, 'features': <String>[], 'featuresText': '',
+                    })),
+                    icon: const Icon(Icons.add_rounded), label: const Text('Add seller plan'),
+                  ),
                   save('seller plans', () async {
                     final prepared = plans.map((p) {
                       final item = Map<String, dynamic>.from(p);
@@ -4823,6 +4833,14 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       field(pkg, 'description', 'Description', maxLines: 2),
                     ]),
                   )),
+                  OutlinedButton.icon(
+                    onPressed: () => setSheetState(() => promos.add({
+                      'id': 'promotion-' + DateTime.now().microsecondsSinceEpoch.toString(),
+                      'type': 'boosted', 'title': 'New promotion', 'price': 0, 'currency': 'NGN',
+                      'durationDays': 7, 'badgeLabel': 'BOOST', 'description': '', 'features': <String>[],
+                    })),
+                    icon: const Icon(Icons.add_rounded), label: const Text('Add promotion package'),
+                  ),
                   save('promotion packages', () async {
                     final prepared = promos.map((p) { final item = Map<String, dynamic>.from(p); item['price'] = num.tryParse(item['price'].toString()) ?? 0; item['durationDays'] = (num.tryParse(item['durationDays'].toString()) ?? 1).toInt(); return item; }).toList();
                     await DiasApi.updateAdminMarketplaceConfig({'promotionPackages': prepared});
