@@ -215,7 +215,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   String _tr(String key) => AppStrings.of(_lang, key);
   int get _unreadCount => _notifications.where((n) => !n.read).length;
-  bool get _isFrontPage => _selectedCategory == 'All' || _selectedCategory == 'trending';
+  bool get _isFrontPage => _selectedCategory == 'All';
 
   @override
   void initState() {
@@ -691,7 +691,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             (_selectedCategory == 'agriculture' && itemCategory == 'groceries');
         if (!categoryMatches) return false;
         if (_selectedSubcategory.isNotEmpty && item['subcategory'] != _selectedSubcategory) return false;
-      } else if (_searchQuery.trim().isEmpty && item['isPromoted'] != true) {
+      } else if (_selectedCategory == 'All' && _searchQuery.trim().isEmpty && item['isPromoted'] != true) {
         // Front page showcase is reserved for paid promotions;
         // free listings live in their categories (or appear in search).
         return false;
