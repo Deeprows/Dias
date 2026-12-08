@@ -267,6 +267,60 @@ class DiasApi {
     });
   }
 
+  static Future<Map<String, dynamic>> fetchAdminSellerVerifications({String status = 'pending_review'}) =>
+      _jsonRequest('/api/admin/seller-verifications?status=${Uri.encodeQueryComponent(status)}');
+
+  static Future<void> reviewAdminSellerVerification(String id, {required String status, String adminNote = ''}) async {
+    await _jsonRequest('/api/admin/seller-verifications/${Uri.encodeComponent(id)}', method: 'PATCH', body: {
+      'status': status,
+      'adminNote': adminNote,
+    });
+  }
+
+  static Future<Map<String, dynamic>> fetchAdminPaymentRequests() =>
+      _jsonRequest('/api/payment-requests?all=1');
+
+  static Future<void> reviewAdminPaymentRequest(String id, {required String status, String adminNote = '', String planId = '', String planName = '', int listingLimit = 5, int boostsRemaining = 0, String interval = 'monthly', int durationDays = 7}) async {
+    await _jsonRequest('/api/admin/payment-requests/${Uri.encodeComponent(id)}/review', method: 'POST', body: {
+      'status': status,
+      'adminNote': adminNote,
+      'planId': planId,
+      'planName': planName,
+      'listingLimit': listingLimit,
+      'boostsRemaining': boostsRemaining,
+      'interval': interval,
+      'durationDays': durationDays,
+    });
+  }
+
+  static Future<Map<String, dynamic>> fetchAdminPayouts({String status = 'all'}) =>
+      _jsonRequest('/api/admin/seller-payouts?status=${Uri.encodeQueryComponent(status)}');
+
+  static Future<void> reviewAdminPayout(String id, String action, {String note = '', String otp = ''}) async {
+    await _jsonRequest('/api/admin/seller-payouts/${Uri.encodeComponent(id)}/${Uri.encodeComponent(action)}', method: 'POST', body: {
+      'note': note,
+      'otp': otp,
+    });
+  }
+
+  static Future<Map<String, dynamic>> fetchAdminDisputes({String status = 'all'}) =>
+      _jsonRequest('/api/admin/order-disputes?status=${Uri.encodeQueryComponent(status)}');
+
+  static Future<void> reviewAdminDispute(String id, {required String status, String adminNote = '', String resolutionNote = ''}) async {
+    await _jsonRequest('/api/admin/order-disputes/${Uri.encodeComponent(id)}', method: 'PATCH', body: {
+      'status': status,
+      'adminNote': adminNote,
+      'resolutionNote': resolutionNote,
+    });
+  }
+
+  static Future<Map<String, dynamic>> fetchAdminTransactions() => _jsonRequest('/api/admin/transactions');
+
+  static Future<Map<String, dynamic>> updateAdminMarketplaceConfig(Map<String, dynamic> values) =>
+      _jsonRequest('/api/admin/marketplace/config', method: 'PUT', body: values);
+
+  static Future<Map<String, dynamic>> fetchAdminMarketplaceConfig() => _jsonRequest('/api/marketplace/config');
+
   static Future<Map<String, dynamic>> fetchNotifications() => _jsonRequest('/api/notifications');
 
   static Future<void> markNotificationRead(String id) async {
