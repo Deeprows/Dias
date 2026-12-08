@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show File;
 
 import 'package:flutter/material.dart';
@@ -355,6 +356,20 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         final ownerId = (row['owner_id'] ?? '').toString();
         final city = (row['city'] ?? '').toString();
         final countryCode = (row['country_code'] ?? 'NG').toString();
+        Map<String, dynamic> attributes = {};
+        final rawAttributes = row['attributes_json'] ?? row['attributes'];
+        if (rawAttributes is Map) {
+          attributes = Map<String, dynamic>.from(rawAttributes);
+        } else if (rawAttributes is String && rawAttributes.trim().isNotEmpty) {
+          try {
+            final decoded = jsonDecode(rawAttributes);
+            if (decoded is Map) attributes = Map<String, dynamic>.from(decoded);
+          } catch (_) {}
+        }
+        final rawSpecs = attributes['specs'];
+        final specs = rawSpecs is Map
+            ? Map<String, dynamic>.from(rawSpecs)
+            : attributes;
         byId[id] = {
           'id': id,
           'title': (row['title'] ?? '').toString(),
@@ -365,7 +380,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           'condition': (row['condition'] ?? 'Used').toString(),
           'location': [city, countryCode].where((value) => value.isNotEmpty).join(', '),
           'category': (row['category'] ?? 'other').toString(),
-          'subcategory': (row['subcategory'] ?? '').toString(),
+          'subcategory': (row['subcategory'] ?? attributes['subcategory'] ?? '').toString(),
+          'attributes': attributes,
+          'specs': specs.isEmpty ? null : specs,
           'seller': (seller['storeName'] ?? row['display_name'] ?? 'Dias Seller').toString(),
           'sellerUid': ownerId,
           'phone': (row['phone'] ?? '').toString(),
