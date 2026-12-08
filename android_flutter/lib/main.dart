@@ -658,6 +658,21 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   }
 
 
+  Widget _budgetPresetChip(String label, RangeValues range) => ActionChip(
+    label: Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+    visualDensity: VisualDensity.compact,
+    padding: const EdgeInsets.symmetric(horizontal: 3),
+    backgroundColor: _priceRange.start == range.start && _priceRange.end == range.end
+        ? const Color(0xFFFFF0E6)
+        : const Color(0xFFF3F5F4),
+    side: BorderSide(
+      color: _priceRange.start == range.start && _priceRange.end == range.end
+          ? const Color(0xFFFF6600)
+          : const Color(0xFFE1E6E3),
+    ),
+    onPressed: () => setState(() => _priceRange = range),
+  );
+
   List<Map<String, dynamic>> _applySort(List<Map<String, dynamic>> list) {
     final result = List<Map<String, dynamic>>.from(list);
     if (_sortBy == 'price_asc') {
@@ -1526,6 +1541,22 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       setState(() => _priceRange = values);
                     },
                   ),
+                  const SizedBox(height: 2),
+                  const Text('Quick budget presets', style: TextStyle(fontSize: 10, color: Colors.blueGrey, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 7),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      _budgetPresetChip('Under ₦1M', const RangeValues(0, 1000000)),
+                      _budgetPresetChip('₦1M–₦10M', const RangeValues(1000000, 10000000)),
+                      _budgetPresetChip('₦10M–₦25M', const RangeValues(10000000, 25000000)),
+                      _budgetPresetChip('₦25M+', const RangeValues(25000000, 70000000)),
+                      _budgetPresetChip('All prices', const RangeValues(0, 70000000)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text('${filtered.length} listings match this budget', style: const TextStyle(fontSize: 10, color: Colors.blueGrey, fontWeight: FontWeight.w600)),
                 ],
               ),
             ),
