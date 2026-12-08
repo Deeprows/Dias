@@ -565,51 +565,14 @@ class RetentionAlertsCard extends StatelessWidget {
 // CLOUDFLARE SECURED ACCOUNT
 // ---------------------------------------------------------------------------
 class SecureAccountCard extends StatelessWidget {
+  const SecureAccountCard({super.key, required this.isLoggedIn, this.userName, required this.onTap});
+
   final bool isLoggedIn;
   final String? userName;
   final VoidCallback onTap;
-  const SecureAccountCard({super.key, required this.isLoggedIn, this.userName, required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('CloudFlare Secured Account', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                const SizedBox(height: 2),
-                Text(
-                  isLoggedIn ? 'Signed in as ${userName ?? 'Diaspora member'}' : 'Register or login with Gmail & ID documents',
-                  style: const TextStyle(color: Colors.black54, fontSize: 11),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: kBrandOrange,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: onTap,
-            child: Text(isLoggedIn ? 'Manage' : 'Register /\nLogin',
-                textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 // ---------------------------------------------------------------------------
