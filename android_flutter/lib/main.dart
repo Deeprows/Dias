@@ -14,6 +14,7 @@ import 'i18n.dart';
 import 'image_upload.dart';
 import 'dias_api.dart';
 import 'profile_widgets.dart';
+import 'category_landing.dart';
 
 const Color kBrandOrange = Color(0xFFFF6600);
 const Color kBrandOrangeDark = Color(0xFFE85A00);
@@ -162,6 +163,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   String _selectedCity = 'Lagos 🇳🇬';
   String _searchQuery = '';
   String _selectedCategory = 'All';
+  String _selectedSubcategory = '';
   RangeValues _priceRange = const RangeValues(0, 70000000);
   bool _showPriceFilter = false;
   final Set<String> _savedProductIds = {};
@@ -305,6 +307,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           'condition': (row['condition'] ?? 'Used').toString(),
           'location': [city, countryCode].where((value) => value.isNotEmpty).join(', '),
           'category': (row['category'] ?? 'other').toString(),
+          'subcategory': (row['subcategory'] ?? '').toString(),
           'seller': (seller['storeName'] ?? row['display_name'] ?? 'Dias Seller').toString(),
           'sellerUid': ownerId,
           'phone': (row['phone'] ?? '').toString(),
@@ -620,6 +623,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
       if (_selectedCategory != 'All' && _selectedCategory != 'trending') {
         if (item['category'] != _selectedCategory) return false;
+        if (_selectedSubcategory.isNotEmpty && item['subcategory'] != _selectedSubcategory) return false;
       } else if (_searchQuery.trim().isEmpty && item['isPromoted'] != true) {
         // Front page showcase is reserved for paid promotions;
         // free listings live in their categories (or appear in search).
@@ -1132,6 +1136,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                         } else {
                           setState(() {
                             _selectedCategory = isSelected ? 'All' : cat['id'] as String;
+                          _selectedSubcategory = '';
                           });
                         }
                       },
@@ -1175,6 +1180,22 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               ],
             ),
           ),
+
+          if (!_isFrontPage && _selectedCategory != 'skills-portfolios')
+            NativeCategoryLanding(
+              categoryId: _selectedCategory,
+              title: (_categories.firstWhere(
+                (c) => c['id'] == _selectedCategory,
+                orElse: () => {'name': _selectedCategory},
+              )['name']) as String,
+              listingCount: filtered.length,
+              selectedSubcategory: _selectedSubcategory,
+              onSelectSubcategory: (value) => setState(() => _selectedSubcategory = value),
+              onBack: () => setState(() {
+                _selectedCategory = 'All';
+                _selectedSubcategory = '';
+              }),
+            ),
 
           // SPONSORED PARTNER BANNER (AfriCargo Logistics)
           Container(
