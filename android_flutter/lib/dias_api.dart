@@ -185,6 +185,7 @@ class DiasApi {
     required String countryCode,
     required String city,
     required List<String> imageUrls,
+    Map<String, dynamic> attributes = const {},
   }) async {
     final imageKeys = imageUrls.map((value) {
       final uri = Uri.tryParse(value);
@@ -202,6 +203,7 @@ class DiasApi {
       'city': city,
       'location': city,
       'imageKeys': imageKeys,
+      'attributes': attributes,
     });
   }
 
