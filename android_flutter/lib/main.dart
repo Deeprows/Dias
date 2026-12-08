@@ -4732,6 +4732,195 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     }
   }
 
+  Future<void> _showAdminMarketplaceSettings() async {
+    final loaded = DiasApi.fetchAdminMarketplaceConfig();
+    showModalBottomSheet<void>(
+      context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        height: MediaQuery.of(sheetContext).size.height * .92,
+        decoration: const BoxDecoration(color: Color(0xFFF5F7FA), borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
+        child: SafeArea(child: FutureBuilder<Map<String, dynamic>>(
+          future: loaded,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+            if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(snapshot.error.toString())));
+            final data = snapshot.data ?? {};
+            final plans = List<Map<String, dynamic>>.from(data['sellerPlans'] as List? ?? const []);
+            final promos = List<Map<String, dynamic>>.from(data['promotionPackages'] as List? ?? const []);
+            final ads = List<Map<String, dynamic>>.from(data['adCampaigns'] as List? ?? const []);
+            final fees = Map<String, dynamic>.from(data['diasDealFees'] as Map? ?? const {'buyerFeePercent': 0, 'buyerFeeFixedMinor': 0});
+            return StatefulBuilder(builder: (context, setSheetState) {
+              Widget field(Map<String, dynamic> item, String key, String label, {bool numeric = false, int maxLines = 1}) => Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: TextFormField(
+                  initialValue: (item[key] ?? '').toString(),
+                  keyboardType: numeric ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+                  maxLines: maxLines,
+                  onChanged: (value) => item[key] = numeric ? (num.tryParse(value) ?? 0) : value,
+                  decoration: InputDecoration(labelText: label, isDense: true, filled: true, fillColor: const Color(0xFFF8FAFC), border: OutlineInputBorder(borderRadius: BorderRadius.circular(11))),
+                ),
+              );
+              Widget heading(String title, String subtitle) => Padding(
+                padding: const EdgeInsets.only(top: 20, bottom: 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF172033))),
+                  const SizedBox(height: 2), Text(subtitle, style: const TextStyle(fontSize: 10, color: Color(0xFF7B8493))),
+                ]),
+              );
+              Widget save(String label, Future<void> Function() action) => SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    try { await action(); if (!mounted) return; ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(label + ' saved successfully.'))); }
+                    catch (error) { if (!mounted) return; ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Could not save ' + label + '.'))); }
+                  },
+                  icon: const Icon(Icons.save_rounded, size: 17), label: Text('Save ' + label),
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0B4D3B), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 13), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                ),
+              );
+              return Column(children: [
+                Padding(padding: const EdgeInsets.fromLTRB(17, 12, 12, 10), child: Row(children: [
+                  const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Marketplace configuration', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF172033))),
+                    Text('Plans, promotions, fees and sponsored ads', style: TextStyle(fontSize: 10, color: Color(0xFF7B8493))),
+                  ])),
+                  IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close_rounded)),
+                ])),
+                Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(15, 0, 15, 24), children: [
+                  heading('Seller plans', 'Subscription pricing, listing allowances and boosts'),
+                  if (plans.isEmpty) const Text('No seller plans are currently saved in API configuration.', style: TextStyle(fontSize: 11, color: Color(0xFF7B8493))),
+                  ...plans.map((plan) => Container(
+                    margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFE7EBF1))),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [Expanded(child: field(plan, 'name', 'Plan name')), const SizedBox(width: 8), Expanded(child: field(plan, 'priceMonthly', 'Monthly price (₦)', numeric: true))]),
+                      Row(children: [Expanded(child: field(plan, 'listingLimit', 'Listing limit', numeric: true)), const SizedBox(width: 8), Expanded(child: field(plan, 'monthlyBoosts', 'Monthly boosts', numeric: true))]),
+                      field(plan, 'featuresText', 'Features (comma separated)', maxLines: 2),
+                    ]),
+                  )),
+                  save('seller plans', () async {
+                    final prepared = plans.map((p) {
+                      final item = Map<String, dynamic>.from(p);
+                      if (item['featuresText'] != null) item['features'] = item.remove('featuresText').toString().split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+                      item['priceMonthly'] = num.tryParse(item['priceMonthly'].toString()) ?? 0;
+                      item['listingLimit'] = (num.tryParse(item['listingLimit'].toString()) ?? 1).toInt();
+                      item['monthlyBoosts'] = (num.tryParse(item['monthlyBoosts'].toString()) ?? 0).toInt();
+                      return item;
+                    }).toList();
+                    await DiasApi.updateAdminMarketplaceConfig({'sellerPlans': prepared});
+                  }),
+                  heading('Promotion packages', 'Paid listing promotion price and duration'),
+                  if (promos.isEmpty) const Text('No promotion packages are currently saved in API configuration.', style: TextStyle(fontSize: 11, color: Color(0xFF7B8493))),
+                  ...promos.map((pkg) => Container(
+                    margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFE7EBF1))),
+                    child: Column(children: [
+                      Row(children: [Expanded(child: field(pkg, 'title', 'Package title')), const SizedBox(width: 8), Expanded(child: field(pkg, 'price', 'Price (₦)', numeric: true))]),
+                      Row(children: [Expanded(child: field(pkg, 'durationDays', 'Duration (days)', numeric: true)), const SizedBox(width: 8), Expanded(child: field(pkg, 'badgeLabel', 'Badge label'))]),
+                      field(pkg, 'description', 'Description', maxLines: 2),
+                    ]),
+                  )),
+                  save('promotion packages', () async {
+                    final prepared = promos.map((p) { final item = Map<String, dynamic>.from(p); item['price'] = num.tryParse(item['price'].toString()) ?? 0; item['durationDays'] = (num.tryParse(item['durationDays'].toString()) ?? 1).toInt(); return item; }).toList();
+                    await DiasApi.updateAdminMarketplaceConfig({'promotionPackages': prepared});
+                  }),
+                  heading('Dias Deal fees', 'Optional buyer service fee on Dias Deal checkout'),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFE7EBF1))),
+                    child: Column(children: [
+                      TextFormField(initialValue: (fees['buyerFeePercent'] ?? 0).toString(), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Buyer fee percentage (0–20)'), onChanged: (v) => fees['buyerFeePercent'] = num.tryParse(v) ?? 0),
+                      TextFormField(initialValue: ((num.tryParse((fees['buyerFeeFixedMinor'] ?? 0).toString()) ?? 0) / 100).toStringAsFixed(2), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Fixed buyer fee (₦, max 10,000)'), onChanged: (v) => fees['buyerFeeFixedMinor'] = ((num.tryParse(v) ?? 0) * 100).round()),
+                      const SizedBox(height: 10),
+                      save('Dias Deal fees', () async => DiasApi.updateAdminMarketplaceConfig({'diasDealFees': {
+                        'buyerFeePercent': num.tryParse((fees['buyerFeePercent'] ?? 0).toString()) ?? 0,
+                        'buyerFeeFixedMinor': (num.tryParse((fees['buyerFeeFixedMinor'] ?? 0).toString()) ?? 0).round(),
+                      }})),
+                    ]),
+                  ),
+                  heading('Advertising campaigns', 'Manage sponsored banners, placements and schedules'),
+                  ...ads.map((ad) => Container(
+                    margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFE7EBF1))),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Expanded(child: field(ad, 'title', 'Campaign headline')),
+                        DropdownButton<String>(value: ['active','paused','scheduled','ended'].contains(ad['status']) ? ad['status'] as String : 'paused', items: const [
+                          DropdownMenuItem(value: 'active', child: Text('Active')), DropdownMenuItem(value: 'paused', child: Text('Paused')),
+                          DropdownMenuItem(value: 'scheduled', child: Text('Scheduled')), DropdownMenuItem(value: 'ended', child: Text('Ended')),
+                        ], onChanged: (v) => setSheetState(() => ad['status'] = v ?? 'paused')),
+                      ]),
+                      field(ad, 'advertiserName', 'Advertiser'), field(ad, 'imageUrl', 'HTTPS image URL'), field(ad, 'targetUrl', 'HTTPS destination URL'),
+                      DropdownButtonFormField<String>(
+                        value: ['homepage_banner','category_banner','search_sponsor','detail_sponsor'].contains(ad['placement']) ? ad['placement'] as String : 'homepage_banner',
+                        decoration: const InputDecoration(labelText: 'Placement'),
+                        items: const [
+                          DropdownMenuItem(value: 'homepage_banner', child: Text('Homepage banner')),
+                          DropdownMenuItem(value: 'category_banner', child: Text('Category banner')),
+                          DropdownMenuItem(value: 'search_sponsor', child: Text('Search sponsor')),
+                          DropdownMenuItem(value: 'detail_sponsor', child: Text('Detail sponsor')),
+                        ], onChanged: (v) => ad['placement'] = v ?? 'homepage_banner',
+                      ),
+                      Row(children: [Expanded(child: field(ad, 'startDate', 'Start date (YYYY-MM-DD)')), const SizedBox(width: 8), Expanded(child: field(ad, 'endDate', 'End date (YYYY-MM-DD)'))]),
+                      Text((ad['impressions'] ?? 0).toString() + ' impressions · ' + (ad['clicks'] ?? 0).toString() + ' clicks', style: const TextStyle(fontSize: 10, color: Color(0xFF7B8493))),
+                    ]),
+                  )),
+                  save('advertising campaigns', () async => DiasApi.saveAdminAdCampaigns(ads)),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      final now = DateTime.now();
+                      final date = now.toIso8601String().substring(0, 10);
+                      setSheetState(() => ads.insert(0, {
+                        'id': 'ad-' + now.microsecondsSinceEpoch.toString(), 'title': 'New Dias campaign', 'advertiserName': '',
+                        'imageUrl': '', 'targetUrl': '', 'placement': 'homepage_banner', 'startDate': date,
+                        'endDate': date, 'status': 'paused', 'impressions': 0, 'clicks': 0,
+                      }));
+                    }, icon: const Icon(Icons.add_rounded), label: const Text('Add campaign'),
+                  ),
+                ])),
+              ]);
+            });
+          },
+        )),
+      ),
+    );
+  }
+
+  Future<void> _showAdminVerificationDocument(String id, String title) async {
+    showDialog<void>(
+      context: context, barrierDismissible: true,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.all(18),
+        child: SizedBox(
+          height: MediaQuery.of(dialogContext).size.height * .78,
+          child: Column(children: [
+            Padding(padding: const EdgeInsets.fromLTRB(14, 8, 6, 8), child: Row(children: [
+              Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14))),
+              IconButton(onPressed: () => Navigator.pop(dialogContext), icon: const Icon(Icons.close_rounded)),
+            ])),
+            Expanded(child: FutureBuilder<http.Response>(
+              future: DiasApi.fetchAdminSellerVerificationDocument(id),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+                if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(snapshot.error.toString(), textAlign: TextAlign.center)));
+                final response = snapshot.data!;
+                final type = response.headers['content-type'] ?? '';
+                if (type.startsWith('image/')) return InteractiveViewer(child: Image.memory(response.bodyBytes, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Center(child: Text('This image could not be displayed.'))));
+                return Padding(padding: const EdgeInsets.all(22), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  const Icon(Icons.description_outlined, size: 48, color: Color(0xFF64748B)),
+                  const SizedBox(height: 12),
+                  Text('The protected file was retrieved securely, but this file type (' + type + ') cannot be previewed in this screen.', textAlign: TextAlign.center),
+                  const SizedBox(height: 8),
+                  const Text('Image identity documents can be previewed here. PDF preview still needs a dedicated viewer.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Color(0xFF7B8493))),
+                ]));
+              },
+            )),
+          ]),
+        ),
+      ),
+    );
+  }
+
   void _showAdminModal() {
     showModalBottomSheet<void>(
       context: context,
