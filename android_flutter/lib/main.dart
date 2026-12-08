@@ -4630,7 +4630,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       Text(secondary, style: const TextStyle(fontSize: 10, height: 1.4, color: Color(0xFF7B8493))),
                       if (kind == 'disputes') Padding(padding: const EdgeInsets.only(top: 8), child: Text((row['details'] ?? '').toString(), maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xFF475467)))),
                       if (kind == 'verifications' && row['hasDocument'] == true) const Padding(padding: EdgeInsets.only(top: 7), child: Text('Identity document attached. Open web admin to inspect the protected document.', style: TextStyle(fontSize: 9, color: Color(0xFF4778D8)))),
-                      if (isPending && kind != 'revenue') ...[
+                      if ((isPending || (kind == 'disputes' && status == 'reviewing')) && kind != 'revenue') ...[
                         const SizedBox(height: 11),
                         Wrap(spacing: 8, runSpacing: 7, children: [
                           if (kind == 'verifications') _adminActionButton('Approve seller', const Color(0xFF159B72), () => _runAdminRecordAction(kind, row, 'approved', sheetContext)),
@@ -4674,7 +4674,23 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')), ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Continue'))],
         ));
         if (approved != true) return;
-        await DiasApi.reviewAdminPaymentRequest(id, status: action, adminNote: action == 'rejected' ? 'Payment could not be verified.' : '', planId: (row['package_id'] ?? '').toString(), planName: (row['package_name'] ?? '').toString());
+        if (action == 'approved') {
+          final config = await DiasApi.fetchAdminMarketplaceConfig();
+          final purpose = (row['purpose'] ?? '').toString();
+          if (purpose == 'listing_promotion') {
+            final packages = List<Map<String, dynamic>>.from(config['promotionPackages'] as List? ?? const []);
+            final package = packages.where((item) => item['id'].toString() == (row['package_id'] ?? '').toString()).firstOrNull;
+            if (package == null) throw DiasApiException('The matching promotion package is missing. Update the package in the web admin before approving this payment.');
+            await DiasApi.reviewAdminPaymentRequest(id, status: action, planName: (row['package_name'] ?? '').toString(), durationDays: (package['durationDays'] as num? ?? 7).toInt());
+          } else {
+            final plans = List<Map<String, dynamic>>.from(config['sellerPlans'] as List? ?? const []);
+            final plan = plans.where((item) => item['id'].toString() == (row['package_id'] ?? '').toString()).firstOrNull;
+            if (plan == null) throw DiasApiException('The matching seller plan is missing. Update the plan in the web admin before approving this payment.');
+            await DiasApi.reviewAdminPaymentRequest(id, status: action, planId: (plan['id'] ?? '').toString(), planName: (plan['name'] ?? row['package_name'] ?? '').toString(), listingLimit: (plan['listingLimit'] as num? ?? 5).toInt(), boostsRemaining: (plan['monthlyBoosts'] as num? ?? 0).toInt());
+          }
+        } else {
+          await DiasApi.reviewAdminPaymentRequest(id, status: action, adminNote: 'Payment could not be verified.');
+        }
       } else if (kind == 'payouts') {
         if (action == 'finalize') {
           final controller = TextEditingController();
