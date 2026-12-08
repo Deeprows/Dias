@@ -709,7 +709,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             (_selectedCategory == 'groceries' && itemCategory == 'agriculture') ||
             (_selectedCategory == 'agriculture' && itemCategory == 'groceries');
         if (!categoryMatches) return false;
-        if (_selectedSubcategory.isNotEmpty && item['subcategory'] != _selectedSubcategory) return false;
+        if (_selectedSubcategory.isNotEmpty &&
+            (item['subcategory'] ?? '').toString().trim().toLowerCase() !=
+                _selectedSubcategory.trim().toLowerCase()) return false;
       } else if (_selectedCategory == 'All' && _searchQuery.trim().isEmpty && item['isPromoted'] != true) {
         // Front page showcase is reserved for paid promotions;
         // free listings live in their categories (or appear in search).
