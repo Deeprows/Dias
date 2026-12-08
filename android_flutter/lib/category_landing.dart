@@ -26,7 +26,7 @@ class NativeCategoryLanding extends StatelessWidget {
       'description': 'Meet skilled professionals, artisans and specialists. Review their experience, services and work samples before reaching out.',
       'promise': 'Discover people and the work they do',
       'highlights': ['Skilled professionals', 'Work portfolios', 'Direct enquiries'],
-      'subcategories': ['Technology', 'Design & Creative', 'Business & Finance', 'Education', 'Marketing', 'Trades & Artisans'],
+      'subcategories': ['Tailors & Fashion', 'Auto Mechanics & Engineers', 'Tech & Software', 'Interior & Decor', 'Construction & Trades'],
       'colors': [Color(0xFF064E3B), Color(0xFF0F766E)],
     },
     'trending': {
