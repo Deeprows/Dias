@@ -21,6 +21,14 @@ class NativeCategoryLanding extends StatelessWidget {
   });
 
   static const Map<String, Map<String, dynamic>> _content = {
+    'skills-portfolios': {
+      'eyebrow': 'TALENT ACROSS THE DIASPORA',
+      'description': 'Meet skilled professionals, artisans and specialists. Review their experience, services and work samples before reaching out.',
+      'promise': 'Discover people and the work they do',
+      'highlights': ['Skilled professionals', 'Work portfolios', 'Direct enquiries'],
+      'subcategories': ['Technology', 'Design & Creative', 'Business & Finance', 'Education', 'Marketing', 'Trades & Artisans'],
+      'colors': [Color(0xFF064E3B), Color(0xFF0F766E)],
+    },
     'trending': {
       'eyebrow': 'THE DIAS DISCOVERY EDIT',
       'description': 'See what the community is viewing, saving and talking about. Trending listings are ranked by engagement, not simply by paid placement.',
@@ -156,6 +164,17 @@ class NativeCategoryLanding extends StatelessWidget {
     final highlights = List<String>.from(data['highlights'] as List);
     final subcategories = List<String>.from(data['subcategories'] as List);
     final colors = List<Color>.from(data['colors'] as List);
+    final isSkills = categoryId == 'skills-portfolios';
+    final isTrending = categoryId == 'trending';
+    const displayTitles = <String, String>{
+      'home': 'Home, Furniture & Living',
+      'beauty': 'Beauty & Personal Care',
+      'groceries': 'Food & Agriculture',
+      'commercial': 'Commercial Equipment',
+      'repair': 'Repair & Construction',
+      'skills-portfolios': 'Skills & Portfolios',
+    };
+    final displayTitle = displayTitles[categoryId] ?? title;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
@@ -188,12 +207,12 @@ class NativeCategoryLanding extends StatelessWidget {
                       child: Text(data['eyebrow'] as String, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
                     ),
                     const SizedBox(height: 12),
-                    Text(title, style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900, height: 1.1)),
+                    Text(displayTitle, style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900, height: 1.1)),
                     const SizedBox(height: 8),
                     Text(data['description'] as String, style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.45)),
                     const SizedBox(height: 14),
                     Wrap(spacing: 7, runSpacing: 7, children: [
-                      _pill(Icons.grid_view_rounded, '$listingCount listings'),
+                      _pill(Icons.grid_view_rounded, isSkills ? 'Professional directory' : '$listingCount ${isTrending ? 'trending listings' : 'listings'}'),
                       _pill(Icons.public, 'Dias community'),
                     ]),
                   ],
@@ -221,12 +240,12 @@ class NativeCategoryLanding extends StatelessWidget {
               padding: const EdgeInsets.all(13),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB))),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Browse subcategories', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                Text('Browse ${isSkills ? 'specialisms' : 'subcategories'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 3),
                 const Text('Narrow your results to what you need', style: TextStyle(fontSize: 10, color: Colors.blueGrey)),
                 const SizedBox(height: 10),
                 Wrap(spacing: 7, runSpacing: 7, children: [
-                  _chip('All listings', selectedSubcategory.isEmpty, () => onSelectSubcategory('')),
+                  _chip(isSkills ? 'All talents' : 'All listings', selectedSubcategory.isEmpty, () => onSelectSubcategory('')),
                   ...subcategories.map((item) => _chip(item, selectedSubcategory == item, () => onSelectSubcategory(selectedSubcategory == item ? '' : item))),
                 ]),
               ]),
@@ -242,7 +261,7 @@ class NativeCategoryLanding extends StatelessWidget {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(data['promise'] as String, style: const TextStyle(color: _diasGreen, fontSize: 11, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 3),
-                const Text('Browse the listings below, compare options and contact sellers directly. Choose Dias Deal when you want to use the platform checkout.', style: TextStyle(color: Color(0xFF285D49), fontSize: 10, height: 1.35)),
+                Text(isSkills ? 'Explore professional profiles, review experience and work samples, then contact the right person directly.' : 'Browse the listings below, compare options and contact sellers directly. Choose Dias Deal when you want to use the platform checkout.', style: const TextStyle(color: Color(0xFF285D49), fontSize: 10, height: 1.35)),
               ])),
             ]),
           ),
