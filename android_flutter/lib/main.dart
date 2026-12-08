@@ -804,92 +804,167 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   Widget _buildTopBar() {
     final isHome = _currentIndex == 0;
+    final green = const Color(0xFF07543F);
+    final darkGreen = const Color(0xFF064735);
     return Material(
-      color: Colors.white,
+      color: green,
       elevation: 2,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
+        // Dias web and Android share the same green brand header.
         Container(
-          height: 58,
+          height: 62,
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: const BoxDecoration(gradient: LinearGradient(
-            colors: [Color(0xFF172B3A), Color(0xFF243F50)],
-            begin: Alignment.topLeft, end: Alignment.bottomRight,
-          )),
+          color: green,
           child: Row(children: [
             Builder(builder: (menuContext) => IconButton(
-              tooltip: 'Open menu', visualDensity: VisualDensity.compact,
+              tooltip: 'Open Dias menu',
+              visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 38, height: 42),
               onPressed: () => Scaffold.of(menuContext).openDrawer(),
               icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 27),
             )),
-            const SizedBox(width: 7),
-            Expanded(child: Row(children: [
-              Container(
-                width: 31, height: 31, alignment: Alignment.center,
-                decoration: BoxDecoration(color: const Color(0xFFFF8A32), borderRadius: BorderRadius.circular(9)),
-                child: const Text('D', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, height: 1)),
-              ),
-              const SizedBox(width: 7),
-              const Text('Dias', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: -0.8, height: 1)),
-            ])),
+            const SizedBox(width: 5),
+            Expanded(child: InkWell(
+              onTap: () => setState(() {
+                _currentIndex = 0;
+                _selectedCategory = 'All';
+                _isFullSkillsPageOpen = false;
+              }),
+              borderRadius: BorderRadius.circular(10),
+              child: Row(children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.10), blurRadius: 5, offset: const Offset(0, 2))],
+                  ),
+                  child: const Text('D', style: TextStyle(color: Color(0xFF07543F), fontSize: 25, fontWeight: FontWeight.w900, height: 1)),
+                ),
+                const SizedBox(width: 8),
+                RichText(text: const TextSpan(
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: -1.1, height: 1),
+                  children: [
+                    TextSpan(text: 'Dias', style: TextStyle(color: Colors.white)),
+                    TextSpan(text: '.', style: TextStyle(color: Color(0xFFFFBD79))),
+                  ],
+                )),
+              ]),
+            )),
             if (!_isLoggedIn)
               TextButton(
-                onPressed: () => _showAuthModal(),
-                style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                child: const Text('Sign in', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                onPressed: _showAuthModal,
+                style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                child: const Text('Sign in', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
               )
             else
-              TextButton(
+              IconButton(
+                tooltip: 'My profile',
+                visualDensity: VisualDensity.compact,
                 onPressed: () => setState(() => _currentIndex = 4),
-                style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 82),
-                  child: Text((_currentUser['name'] as String).split(' ').first, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                ),
+                icon: const Icon(Icons.account_circle_outlined, color: Colors.white, size: 24),
               ),
-            const SizedBox(width: 2),
             IconButton(
-              tooltip: 'Notifications', visualDensity: VisualDensity.compact,
+              tooltip: 'Notifications',
+              visualDensity: VisualDensity.compact,
               onPressed: _openNotifications,
-              icon: Badge(isLabelVisible: _unreadCount > 0, label: Text('$_unreadCount'), backgroundColor: const Color(0xFFFF6B35),
-                child: const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 24)),
+              icon: Badge(
+                isLabelVisible: _unreadCount > 0,
+                label: Text(_unreadCount > 9 ? '9+' : '$_unreadCount'),
+                backgroundColor: const Color(0xFFE53935),
+                child: const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 24),
+              ),
             ),
-            if (_isAdmin) IconButton(tooltip: 'Admin', visualDensity: VisualDensity.compact, onPressed: _showAdminModal, icon: const Icon(Icons.admin_panel_settings_outlined, color: Colors.white)),
+            if (_isAdmin)
+              IconButton(tooltip: 'Admin', visualDensity: VisualDensity.compact, onPressed: _showAdminModal, icon: const Icon(Icons.admin_panel_settings_outlined, color: Colors.white)),
           ]),
         ),
         Container(
-          color: const Color(0xFF243F50),
+          color: green,
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
           child: Container(
-            height: 43,
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(9), border: Border.all(color: const Color(0xFFFFA45E), width: 1.2)),
+            height: 46,
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(11), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 4, offset: const Offset(0, 1))]),
             child: Row(children: [
               Expanded(child: TextField(
                 onChanged: (value) => setState(() => _searchQuery = value),
                 textInputAction: TextInputAction.search,
-                decoration: InputDecoration(hintText: _tr('search'), hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF777777)), border: InputBorder.none, contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11), isDense: true),
+                decoration: InputDecoration(
+                  hintText: _tr('search'),
+                  hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF8A9298)),
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  isDense: true,
+                ),
               )),
-              Container(width: 45, height: 43, decoration: const BoxDecoration(color: Color(0xFFFFA45E), borderRadius: BorderRadius.horizontal(right: Radius.circular(8))),
-                child: const Icon(Icons.search_rounded, color: Color(0xFF253B49), size: 23)),
+              IconButton(
+                tooltip: 'Voice search',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _showInfo('Voice search', 'Use the search field to find products, services and sellers on Dias.'),
+                icon: const Icon(Icons.mic_none_rounded, color: Color(0xFF64716B), size: 21),
+              ),
+              Container(
+                width: 52,
+                height: 46,
+                decoration: const BoxDecoration(color: Color(0xFFF36B21), borderRadius: BorderRadius.horizontal(right: Radius.circular(11))),
+                child: const Icon(Icons.search_rounded, color: Colors.white, size: 25),
+              ),
             ]),
           ),
         ),
-        if (isHome) Container(
-          color: const Color(0xFFF7F5F1),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(children: [
-            const Icon(Icons.location_on_outlined, size: 16, color: Color(0xFF555555)),
-            const SizedBox(width: 4),
-            Expanded(child: GestureDetector(
-              onTap: _showLocationPicker,
-              child: Text("Deliver to ${_selectedCity.replaceAll(' 🇳🇬', '')}  ▾", maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11.5, color: Color(0xFF30343A), fontWeight: FontWeight.w600)),
-            )),
-            const Text('Shop by category', style: TextStyle(fontSize: 11, color: Color(0xFF666666))),
-          ]),
+        // Compact mobile version of the web marketplace navigation.
+        Container(
+          height: 39,
+          color: darkGreen,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              _buildHeaderLink('Deals & offers', () => setState(() { _currentIndex = 0; _selectedCategory = 'trending'; _isFullSkillsPageOpen = false; })),
+              _buildHeaderLink('Browse marketplace', () => setState(() { _currentIndex = 0; _selectedCategory = 'All'; _isFullSkillsPageOpen = false; })),
+              _buildHeaderLink('Jobs & services', () => setState(() { _currentIndex = 0; _selectedCategory = 'services'; _isFullSkillsPageOpen = false; })),
+              _buildHeaderLink('Sell on Dias', _showPostAdModal),
+              _buildHeaderLink('How to buy', () => _showInfo('How to buy', 'Browse listings, contact the seller, and agree on payment and delivery. Choose Dias Deal when you want to use the platform checkout.')),
+            ],
+          ),
         ),
+        if (isHome)
+          Material(
+            color: const Color(0xFF0D7255),
+            child: InkWell(
+              onTap: _showLocationPicker,
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 13),
+                child: Row(children: [
+                  const Icon(Icons.location_on_outlined, size: 17, color: Colors.white),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(
+                    "Deliver to ${_selectedCity.replaceAll(' 🇳🇬', '')}",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w700),
+                  )),
+                  const Icon(Icons.keyboard_arrow_down_rounded, size: 19, color: Colors.white70),
+                ]),
+              ),
+            ),
+          ),
       ]),
+    );
+  }
+
+  Widget _buildHeaderLink(String label, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        child: Center(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))),
+      ),
     );
   }
 
@@ -907,11 +982,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       child: SafeArea(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
           padding: const EdgeInsets.fromLTRB(20, 22, 16, 20),
-          decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF172B3A), Color(0xFF29495A)])),
+          decoration: const BoxDecoration(color: Color(0xFF07543F)),
           child: Row(children: [
             Container(width: 42, height: 42, alignment: Alignment.center,
-              decoration: BoxDecoration(color: const Color(0xFFFF8A32), borderRadius: BorderRadius.circular(12)),
-              child: const Text('D', style: TextStyle(color: Colors.white, fontSize: 29, fontWeight: FontWeight.w900))),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+              child: const Text('D', style: TextStyle(color: Color(0xFF07543F), fontSize: 29, fontWeight: FontWeight.w900))),
             const SizedBox(width: 11),
             const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Dias', style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900)),
