@@ -601,6 +601,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     {'id': 'services', 'name': 'Legal & Services', 'icon': Icons.business_center, 'color': Colors.blueGrey},
     {'id': 'repair', 'name': 'Repair & Construction', 'icon': Icons.construction, 'color': Colors.deepOrange},
     {'id': 'agriculture', 'name': 'Food & Agriculture', 'icon': Icons.shopping_basket, 'color': Colors.lightGreen},
+    {'id': 'beauty', 'name': 'Beauty & Personal Care', 'icon': Icons.spa, 'color': Colors.purple},
+    {'id': 'commercial', 'name': 'Commercial Equipment', 'icon': Icons.precision_manufacturing, 'color': Colors.blueGrey},
+    {'id': 'leisure', 'name': 'Sports, Leisure & Hobbies', 'icon': Icons.sports_soccer, 'color': Colors.green},
+    {'id': 'babies', 'name': 'Babies & Kids', 'icon': Icons.child_friendly, 'color': Colors.pink},
+    {'id': 'animals', 'name': 'Pets & Animals', 'icon': Icons.pets, 'color': Colors.brown},
   ];
 
   final List<Map<String, dynamic>> _products = [];
