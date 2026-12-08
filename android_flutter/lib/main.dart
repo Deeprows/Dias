@@ -168,6 +168,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   String _selectedSubcategory = '';
   RangeValues _priceRange = const RangeValues(0, 70000000);
   bool _showPriceFilter = false;
+  final Map<String, String> _specFilters = {};
   final Set<String> _savedProductIds = {};
   bool _isAdmin = false;
 
@@ -721,6 +722,27 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   final List<Map<String, dynamic>> _chatThreads = [];
 
+  Map<String, String> get _categoryFilterFields {
+    const fields = <String, Map<String, String>>{
+      'vehicles': {'make': 'Make', 'model': 'Model', 'year': 'Year', 'transmission': 'Transmission', 'fuelType': 'Fuel type'},
+      'property': {'propertyType': 'Property type', 'bedrooms': 'Bedrooms', 'bathrooms': 'Bathrooms', 'furnishing': 'Furnishing'},
+      'phones': {'brand': 'Brand', 'model': 'Model', 'storage': 'Storage', 'ram': 'RAM'},
+      'electronics': {'brand': 'Brand', 'model': 'Model', 'screenSize': 'Screen size', 'powerSource': 'Power source'},
+      'home': {'brand': 'Brand', 'material': 'Material', 'size': 'Size'},
+      'fashion': {'brand': 'Brand', 'size': 'Size', 'material': 'Material', 'ageGroup': 'Age group'},
+      'beauty': {'brand': 'Brand', 'material': 'Product type', 'quantity': 'Quantity'},
+      'services': {'serviceType': 'Service type', 'experience': 'Experience', 'availability': 'Availability'},
+      'repair': {'serviceType': 'Service type', 'experience': 'Experience'},
+      'commercial': {'brand': 'Manufacturer', 'model': 'Model', 'capacity': 'Capacity', 'powerSource': 'Power source'},
+      'leisure': {'brand': 'Brand', 'model': 'Model', 'size': 'Size'},
+      'babies': {'brand': 'Brand', 'ageGroup': 'Age group', 'material': 'Material'},
+      'groceries': {'brand': 'Brand / producer', 'quantity': 'Quantity', 'unit': 'Unit'},
+      'agriculture': {'brand': 'Brand / producer', 'quantity': 'Quantity', 'unit': 'Unit'},
+      'animals': {'animalType': 'Animal type', 'breed': 'Breed', 'ageGroup': 'Age', 'quantity': 'Quantity'},
+    };
+    return fields[_selectedCategory] ?? const {};
+  }
+
   List<Map<String, dynamic>> get _filteredProducts {
     final list = _products.where((item) {
       if (item['status'] != 'approved') return false;
@@ -757,6 +779,15 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         // Front page showcase is reserved for paid promotions;
         // free listings live in their categories (or appear in search).
         return false;
+      }
+
+      final rawSpecs = item['specs'];
+      final specs = rawSpecs is Map ? rawSpecs : <String, dynamic>{};
+      for (final filter in _specFilters.entries) {
+        final query = filter.value.trim().toLowerCase();
+        if (query.isEmpty) continue;
+        final value = (specs[filter.key] ?? '').toString().toLowerCase();
+        if (!value.contains(query)) return false;
       }
 
       final priceVal = item['priceValue'] as num;
@@ -1572,6 +1603,60 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               ),
             ),
 
+          // Category-specific buyer filters use the same attribute keys saved by sellers.
+          if (_selectedCategory != 'All' && _selectedCategory != 'trending' && _categoryFilterFields.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.filter_alt_outlined, size: 17, color: Color(0xFFFF6600)),
+                      const SizedBox(width: 6),
+                      const Expanded(child: Text('Refine by specifications', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                      TextButton(
+                        onPressed: () => setState(() => _specFilters.clear()),
+                        child: const Text('Clear', style: TextStyle(fontSize: 11, color: Colors.red)),
+                      ),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _categoryFilterFields.entries.map((field) {
+                      return SizedBox(
+                        width: (MediaQuery.of(context).size.width - 68) / 2,
+                        child: TextFormField(
+                          key: ValueKey('spec-filter-${_selectedCategory}-${field.key}'),
+                          initialValue: _specFilters[field.key] ?? '',
+                          onChanged: (value) => setState(() => _specFilters[field.key] = value),
+                          decoration: InputDecoration(
+                            labelText: field.value,
+                            hintText: 'Any',
+                            isDense: true,
+                            filled: true,
+                            fillColor: const Color(0xFFFAFAF9),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: BorderSide(color: Colors.grey.shade300)),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: BorderSide(color: Colors.grey.shade300)),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 7),
+                  Text('${filtered.length} matching listings', style: const TextStyle(fontSize: 10, color: Colors.blueGrey, fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
+
           // Products Grid
           if (filtered.isEmpty)
             Padding(
@@ -1587,6 +1672,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       setState(() {
                         _searchQuery = '';
                         _selectedCategory = 'All';
+                        _selectedSubcategory = '';
+                        _specFilters.clear();
                         _priceRange = const RangeValues(0, 70000000);
                       });
                     },
