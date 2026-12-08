@@ -26,7 +26,7 @@ class NativeCategoryLanding extends StatelessWidget {
       'description': 'See what the community is viewing, saving and talking about. Trending listings are ranked by engagement, not simply by paid placement.',
       'promise': 'Discover what is getting attention',
       'highlights': ['Popular finds', 'Rising listings', 'Community favourites'],
-      'subcategories': ['Popular finds', 'Rising listings', 'Community favourites'],
+      'subcategories': ['Cars', 'Phones', 'Houses', 'Fashion'],
       'colors': [Color(0xFFEA580C), Color(0xFFDB2777)],
     },
     'vehicles': {
@@ -34,7 +34,7 @@ class NativeCategoryLanding extends StatelessWidget {
       'description': 'Explore cars, motorcycles, buses, vehicle parts and heavy equipment from sellers across the community.',
       'promise': 'Vehicles and mobility',
       'highlights': ['Cars & SUVs', 'Motorcycles', 'Parts & accessories'],
-      'subcategories': ['Cars & SUVs', 'Motorcycles', 'Buses', 'Trucks & heavy equipment', 'Vehicle parts', 'Accessories'],
+      'subcategories': ['Cars', 'Buses & Microbuses', 'Heavy Equipment', 'Motorcycles', 'Vehicle Parts'],
       'colors': [Color(0xFF1D4ED8), Color(0xFF0891B2)],
     },
     'property': {
@@ -42,7 +42,7 @@ class NativeCategoryLanding extends StatelessWidget {
       'description': 'Browse homes, apartments, land and commercial property for rent or sale.',
       'promise': 'Spaces to live, work and invest',
       'highlights': ['For rent', 'For sale', 'Land & commercial'],
-      'subcategories': ['Apartments', 'Houses', 'Land', 'Commercial property', 'Short lets'],
+      'subcategories': ['Houses & Apartments for Rent', 'Houses & Apartments for Sale', 'Land & Plots', 'Commercial Property'],
       'colors': [Color(0xFFD97706), Color(0xFFEA580C)],
     },
     'phones': {
@@ -50,7 +50,7 @@ class NativeCategoryLanding extends StatelessWidget {
       'description': 'Find mobile phones, tablets, wearables and accessories for work and everyday life.',
       'promise': 'Stay connected',
       'highlights': ['Smartphones', 'Tablets', 'Accessories'],
-      'subcategories': ['Smartphones', 'Tablets', 'Smart watches', 'Phone accessories'],
+      'subcategories': ['Mobile Phones', 'Tablets', 'Accessories', 'Smart Watches'],
       'colors': [Color(0xFF4F46E5), Color(0xFF7C3AED)],
     },
     'electronics': {
@@ -58,7 +58,7 @@ class NativeCategoryLanding extends StatelessWidget {
       'description': 'Discover computers, TVs, audio equipment and useful electronics.',
       'promise': 'Technology for every space',
       'highlights': ['Computers', 'TV & audio', 'Accessories'],
-      'subcategories': ['Computers', 'Televisions', 'Audio equipment', 'Cameras', 'Accessories'],
+      'subcategories': ['Laptops & Computers', 'TV & DVD Equipment', 'Audio & Music Equipment', 'Security & Surveillance'],
       'colors': [Color(0xFF0284C7), Color(0xFF1D4ED8)],
     },
     'home': {
@@ -66,7 +66,7 @@ class NativeCategoryLanding extends StatelessWidget {
       'description': 'Shop furniture, appliances, kitchen essentials and home accessories.',
       'promise': 'Make yourself at home',
       'highlights': ['Furniture', 'Appliances', 'Home décor'],
-      'subcategories': ['Furniture', 'Kitchen & dining', 'Home appliances', 'Bedding', 'Home décor'],
+      'subcategories': ['Furniture', 'Home Appliances', 'Kitchen & Dining', 'Home Accessories'],
       'colors': [Color(0xFF0D9488), Color(0xFF047857)],
     },
     'fashion': {
@@ -74,7 +74,7 @@ class NativeCategoryLanding extends StatelessWidget {
       'description': 'Explore clothing, shoes, bags, traditional attire, watches and jewellery.',
       'promise': 'Style from across the community',
       'highlights': ['Clothing', 'Shoes & bags', 'Traditional wear'],
-      'subcategories': ['Clothing', 'Shoes', 'Bags', 'Traditional wear', 'Watches & jewellery'],
+      'subcategories': ['Bags', 'Clothing', 'Shoes', 'Traditional Attire', 'Watches & Jewelry'],
       'colors': [Color(0xFFDB2777), Color(0xFFE11D48)],
     },
     'beauty': {
@@ -82,7 +82,7 @@ class NativeCategoryLanding extends StatelessWidget {
       'description': 'Browse skincare, hair care, makeup, fragrances and personal-care products.',
       'promise': 'Everyday care and self-expression',
       'highlights': ['Skincare', 'Hair care', 'Fragrance'],
-      'subcategories': ['Skincare', 'Hair care', 'Makeup', 'Fragrance', 'Personal care'],
+      'subcategories': ['Skincare', 'Hair Beauty', 'Makeup', 'Fragrances'],
       'colors': [Color(0xFFC026D3), Color(0xFF7E22CE)],
     },
     'services': {
@@ -90,7 +90,7 @@ class NativeCategoryLanding extends StatelessWidget {
       'description': 'Connect with service providers and specialists for personal and business needs.',
       'promise': 'Get help from skilled people',
       'highlights': ['Business services', 'Home services', 'Professional support'],
-      'subcategories': ['Business services', 'Home services', 'Professional services', 'Legal & consulting', 'Logistics'],
+      'subcategories': ['Automotive Services', 'Building & Trades', 'Cleaning Services', 'Legal Services'],
       'colors': [Color(0xFF047857), Color(0xFF0F766E)],
     },
     'repair': {
@@ -98,7 +98,7 @@ class NativeCategoryLanding extends StatelessWidget {
       'description': 'Find building materials, plumbing supplies, electrical equipment and tools.',
       'promise': 'Build, fix and improve',
       'highlights': ['Building materials', 'Tools', 'Repair services'],
-      'subcategories': ['Building materials', 'Tools', 'Plumbing', 'Electrical', 'Repair services'],
+      'subcategories': ['Building Materials', 'Electrical Equipment', 'Plumbing & Water', 'Hand Tools'],
       'colors': [Color(0xFFEA580C), Color(0xFFD97706)],
     },
     'commercial': {
@@ -106,7 +106,7 @@ class NativeCategoryLanding extends StatelessWidget {
       'description': 'Explore commercial, industrial, catering, medical and business equipment.',
       'promise': 'Equipment for growing businesses',
       'highlights': ['Industrial', 'Catering', 'Office & medical'],
-      'subcategories': ['Industrial equipment', 'Catering', 'Office equipment', 'Medical equipment'],
+      'subcategories': ['Manufacturing Equipment', 'Restaurant & Catering', 'Medical Equipment', 'Printing Equipment'],
       'colors': [Color(0xFF334155), Color(0xFF64748B)],
     },
     'leisure': {
@@ -114,7 +114,7 @@ class NativeCategoryLanding extends StatelessWidget {
       'description': 'Discover fitness gear, sports equipment, books, games and musical instruments.',
       'promise': 'Explore your interests',
       'highlights': ['Sports & fitness', 'Books & games', 'Music'],
-      'subcategories': ['Sports & fitness', 'Books', 'Games', 'Musical instruments'],
+      'subcategories': ['Gym & Fitness', 'Sports Equipment', 'Musical Instruments', 'Books & Games'],
       'colors': [Color(0xFF059669), Color(0xFF65A30D)],
     },
     'babies': {
@@ -122,15 +122,15 @@ class NativeCategoryLanding extends StatelessWidget {
       'description': 'Shop baby essentials, children’s clothing, shoes, toys and accessories.',
       'promise': 'For growing families',
       'highlights': ['Baby essentials', 'Kids fashion', 'Toys'],
-      'subcategories': ['Baby essentials', 'Kids clothing', 'Kids shoes', 'Toys'],
+      'subcategories': ['Baby & Child Care', 'Children’s Clothing', 'Children’s Shoes', 'Prams & Strollers', 'Toys'],
       'colors': [Color(0xFFF43F5E), Color(0xFFFB923C)],
     },
-    'agriculture': {
+    'groceries': {
       'eyebrow': 'FRESH FINDS & FARM NEEDS',
       'description': 'Explore groceries, agricultural supplies, livestock and farm equipment.',
       'promise': 'Food, farming and supplies',
       'highlights': ['Groceries', 'Farm produce', 'Agricultural tools'],
-      'subcategories': ['Groceries', 'Farm produce', 'Livestock', 'Farm equipment', 'Seeds & supplies'],
+      'subcategories': ['Farm Machinery', 'Feeds, Supplements & Seeds', 'Food & Groceries', 'Livestock & Poultry'],
       'colors': [Color(0xFF65A30D), Color(0xFF047857)],
     },
     'animals': {
@@ -138,7 +138,7 @@ class NativeCategoryLanding extends StatelessWidget {
       'description': 'Find pets, animal supplies and accessories from community sellers.',
       'promise': 'Care for your animals',
       'highlights': ['Pets', 'Feed & supplies', 'Accessories'],
-      'subcategories': ['Pets', 'Feed & supplies', 'Pet accessories', 'Animal care'],
+      'subcategories': ['Birds', 'Cats & Kittens', 'Dogs & Puppies', 'Pet Accessories'],
       'colors': [Color(0xFFD97706), Color(0xFFEAB308)],
     },
   };
