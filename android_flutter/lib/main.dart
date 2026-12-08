@@ -4845,6 +4845,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   const SizedBox(height: 9),
                   action(Icons.groups_rounded, 'Admin applications', 'Review requests to join the admin team', const Color(0xFF4778D8), () { Navigator.pop(sheetContext); _showAdminApplicationsReview(); }),
                   const SizedBox(height: 9),
+                  action(Icons.tune_rounded, 'Marketplace operations', 'Seller checks, payouts, disputes, payments and revenue', const Color(0xFF0D9488), () { Navigator.pop(sheetContext); _showAdminOperationsMenu(); }),
+                  const SizedBox(height: 9),
                   action(Icons.notifications_active_rounded, 'Notifications', 'View platform and account alerts', const Color(0xFF8B5CF6), () { Navigator.pop(sheetContext); _openNotifications(); }, count: unread.toString()),
                   const SizedBox(height: 20),
                   Container(
