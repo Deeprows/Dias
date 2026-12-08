@@ -1,70 +1,73 @@
-name: Diaspora Mall - Native Flutter Android APK
+name: Dias Android APK
 
-on:
+'on':
   push:
-    branches: [ main, master, marketplace-firebase-foundation ]
+    branches:
+      - main
+      - master
+      - marketplace-firebase-foundation
     tags:
       - 'v*'
   pull_request:
-    branches: [ main, master ]
+    branches:
+      - main
+      - master
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-android:
-    name: Build Android APK
+    name: Build signed Dias Android APK
     runs-on: ubuntu-latest
-
+    timeout-minutes: 45
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22'
           cache: npm
 
-      - name: Build latest Dias web app for Android
+      - name: Build Dias web application
         run: |
           npm ci --legacy-peer-deps
           npm run build
+          test -s dist/index.html
           rm -rf android_flutter/assets/webapp
           mkdir -p android_flutter/assets/webapp
           cp -a dist/. android_flutter/assets/webapp/
-          test -s android_flutter/assets/webapp/index.html
-          grep -q 'assets/index-' android_flutter/assets/webapp/index.html
 
-      - name: Set up JDK 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
-          cache: 'gradle'
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.x'
-          channel: 'stable'
+          channel: stable
           cache: true
 
-      # Restore the Android Gradle scaffold (wrapper, launcher PNGs) without
-      # overwriting this project's own manifest, styles, icon and Kotlin files.
-      - name: Restore missing Android project scaffold
-        working-directory: ./android_flutter
+      - name: Restore Android Gradle wrapper
+        working-directory: android_flutter
         run: |
-          scaffold_dir="$(mktemp -d)"
-          flutter create --platforms=android --org com.diasporamall --project-name diaspora_mall "$scaffold_dir/diaspora_mall"
-          mkdir -p android
-          cp -a -n "$scaffold_dir/diaspora_mall/android/." android/
+          if [ ! -f android/gradlew ]; then
+            flutter create --platforms=android --org com.diasporamall --project-name diaspora_mall .
+          fi
           chmod +x android/gradlew
           sed -i 's#^distributionUrl=.*#distributionUrl=https\\://services.gradle.org/distributions/gradle-8.4-all.zip#' android/gradle/wrapper/gradle-wrapper.properties
 
-      - name: Install dependencies
-        working-directory: ./android_flutter
+      - name: Install Flutter dependencies
+        working-directory: android_flutter
         run: flutter pub get
 
-      - name: Validate required build configuration
+      - name: Validate required secrets
         env:
           DIAS_API_URL: ${{ secrets.DIAS_API_URL }}
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
@@ -76,44 +79,45 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
         run: |
-          required=(DIAS_API_URL FIREBASE_API_KEY FIREBASE_APP_ID FIREBASE_MESSAGING_SENDER_ID FIREBASE_PROJECT_ID FIREBASE_WEB_CLIENT_ID ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD)
           missing=()
-          for key in "${required[@]}"; do
+          for key in DIAS_API_URL FIREBASE_API_KEY FIREBASE_APP_ID FIREBASE_MESSAGING_SENDER_ID FIREBASE_PROJECT_ID FIREBASE_WEB_CLIENT_ID ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             if [ -z "${!key}" ]; then missing+=("$key"); fi
           done
-          if [ "${#missing[@]}" -gt 0 ]; then
-            printf 'Missing GitHub Actions secrets: %s\\n' "${missing[*]}"
+          if [ "${#missing[@]}" -ne 0 ]; then
+            echo "Missing required GitHub Actions secrets: ${missing[*]}"
             exit 1
           fi
-          echo "All required API and Firebase build settings are present."
 
-      - name: Build release APK
-        working-directory: ./android_flutter
+      - name: Configure Android release signing
+        working-directory: android_flutter
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          DIAS_API_URL: ${{ secrets.DIAS_API_URL }}
-          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
-          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
-          FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
-          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
-          FIREBASE_WEB_CLIENT_ID: ${{ secrets.FIREBASE_WEB_CLIENT_ID }}
+        shell: bash
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/dias-release.jks
-            cat > android/key.properties <<EOF
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/dias-release.jks
+          test -s android/app/dias-release.jks
+          cat > android/key.properties <<EOF
 storeFile=dias-release.jks
 storePassword=$ANDROID_KEYSTORE_PASSWORD
 keyAlias=$ANDROID_KEY_ALIAS
 keyPassword=$ANDROID_KEY_PASSWORD
 EOF
-          else
-            echo "Android release signing secrets are not configured; refusing to publish a debug-signed APK."
-            exit 1
-          fi
+
+      - name: Build release APK
+        working-directory: android_flutter
+        env:
+          DIAS_API_URL: ${{ secrets.DIAS_API_URL }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_WEB_CLIENT_ID: ${{ secrets.FIREBASE_WEB_CLIENT_ID }}
+        run: |
           flutter build apk --release \
             --dart-define=DIAS_API_URL="$DIAS_API_URL" \
             --dart-define=FIREBASE_API_KEY="$FIREBASE_API_KEY" \
@@ -122,19 +126,19 @@ EOF
             --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID" \
             --dart-define=FIREBASE_WEB_CLIENT_ID="$FIREBASE_WEB_CLIENT_ID"
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: diaspora-mall-android
-          path: ./android_flutter/build/app/outputs/flutter-apk/app-release.apk
+          path: android_flutter/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Create GitHub Release (on version tag)
+      - name: Attach APK to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: ./android_flutter/build/app/outputs/flutter-apk/app-release.apk
+          files: android_flutter/build/app/outputs/flutter-apk/app-release.apk
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
