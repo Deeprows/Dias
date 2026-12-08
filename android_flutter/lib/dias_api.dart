@@ -139,6 +139,9 @@ class DiasApi {
   static Future<Map<String, dynamic>> updateProfile(Map<String, dynamic> values) =>
       _jsonRequest('/api/profile', method: 'PATCH', body: values);
 
+  static Future<Map<String, dynamic>> fetchSellerVerification() =>
+      _jsonRequest('/api/seller/verification');
+
   static Future<Map<String, dynamic>> submitSellerVerification({
     required String legalName,
     required String phone,
