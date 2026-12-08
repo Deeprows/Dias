@@ -758,6 +758,56 @@ async function settlePayoutStatus(env, payout, status, transferData = {}) {
 async function marketplaceRoutes(request, env, url) {
   const path = url.pathname;
 
+  // Member admin applications never change a member's role. Only an existing
+  // administrator can approve an application and grant the role in D1.
+  if (path === "/api/admin/application" && request.method === "GET") {
+    const auth = await requireUser(request, env); if (auth.error) return auth.error;
+    const row = await env.DB.prepare("SELECT id,status,full_name,experience,reason,admin_note,created_at,reviewed_at FROM admin_applications WHERE user_id=? ORDER BY created_at DESC LIMIT 1").bind(auth.user.id).first();
+    return response(request, env, { application: row || null, isAdmin: auth.user.role === "admin" });
+  }
+  if (path === "/api/admin/applications" && request.method === "POST") {
+    const auth = await requireUser(request, env); if (auth.error) return auth.error;
+    if (auth.user.role === "admin") return fail("You already have administrator access.", 409);
+    if (!auth.user.email_verified) return fail("Verify your Gmail account before applying.", 403);
+    const body = await parseJson(request);
+    const fullName = String(body.fullName || auth.user.display_name || "").trim().slice(0,100);
+    const experience = String(body.experience || "").trim().slice(0,2000);
+    const reason = String(body.reason || "").trim().slice(0,3000);
+    if (fullName.length < 2 || experience.length < 20 || reason.length < 30) return fail("Please provide your full name, relevant experience and a clear reason for applying.");
+    const existing = await env.DB.prepare("SELECT id,status FROM admin_applications WHERE user_id=? ORDER BY created_at DESC LIMIT 1").bind(auth.user.id).first();
+    if (existing?.status === "pending") return fail("Your administrator application is already awaiting review.", 409);
+    if (existing?.status === "approved") return fail("Your administrator application has already been approved.", 409);
+    const id = uuid(), stamp = nowIso();
+    await env.DB.prepare("INSERT INTO admin_applications (id,user_id,full_name,experience,reason,status,created_at,updated_at) VALUES (?,?,?,?,?,'pending',?,?) ON CONFLICT(user_id) DO UPDATE SET full_name=excluded.full_name,experience=excluded.experience,reason=excluded.reason,status='pending',admin_note=NULL,reviewed_by=NULL,reviewed_at=NULL,created_at=excluded.created_at,updated_at=excluded.updated_at")
+      .bind(id,auth.user.id,fullName,experience,reason,stamp,stamp).run();
+    await notifyAdmins(env,"admin_application","New administrator application",fullName + " has applied to join the Dias admin team.",{applicationId:id,applicantId:auth.user.id});
+    await audit(env,auth.user.id,"admin.application.submitted","admin_application",id);
+    return response(request,env,{ok:true,message:"Your application has been submitted for review.",status:"pending"},201);
+  }
+  if (path === "/api/admin/applications" && request.method === "GET") {
+    const admin = await requireAdmin(request,env); if (admin.error) return admin.error;
+    const rows = await env.DB.prepare("SELECT a.id,a.user_id,a.full_name,a.experience,a.reason,a.status,a.admin_note,a.created_at,a.reviewed_at,u.email,u.phone FROM admin_applications a JOIN users u ON u.id=a.user_id ORDER BY CASE a.status WHEN 'pending' THEN 0 ELSE 1 END,a.created_at DESC LIMIT 200").all();
+    return response(request,env,{applications:rows.results});
+  }
+  const adminApplicationReview = path.match(/^\\/api\\/admin\\/applications\\/([a-f0-9-]+)\\/review$/i);
+  if (adminApplicationReview && request.method === "POST") {
+    const admin = await requireAdmin(request,env); if (admin.error) return admin.error;
+    const body = await parseJson(request), decision = String(body.status || "").toLowerCase();
+    if (!["approved","rejected"].includes(decision)) return fail("Choose approve or reject.");
+    const application = await env.DB.prepare("SELECT * FROM admin_applications WHERE id=?").bind(adminApplicationReview[1]).first();
+    if (!application) return fail("Application not found.",404);
+    if (application.status !== "pending") return fail("This application has already been reviewed.",409);
+    const note = String(body.note || "").trim().slice(0,1000), stamp = nowIso();
+    const statements = [
+      env.DB.prepare("UPDATE admin_applications SET status=?,admin_note=?,reviewed_by=?,reviewed_at=?,updated_at=? WHERE id=? AND status='pending'").bind(decision,note || null,admin.user.id,stamp,stamp,application.id)
+    ];
+    if (decision === "approved") statements.push(env.DB.prepare("UPDATE users SET role='admin',updated_at=? WHERE id=? AND disabled_at IS NULL").bind(stamp,application.user_id));
+    await env.DB.batch(statements);
+    await createNotification(env,application.user_id,"admin_application",decision === "approved" ? "Admin application approved" : "Admin application update",decision === "approved" ? "Your application was approved. Sign in with Gmail and open Admin Login to access the dashboard." : "Your application was not approved. Check the review note in your account.",{applicationId:application.id,status:decision});
+    await audit(env,admin.user.id,"admin.application."+decision,"admin_application",application.id,{applicantId:application.user_id,note});
+    return response(request,env,{ok:true,status:decision});
+  }
+
 
   if (path === "/api/payout/banks" && request.method === "GET") {
     const auth = await requireUser(request, env); if (auth.error) return auth.error;
