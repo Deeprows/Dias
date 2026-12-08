@@ -789,7 +789,7 @@ async function marketplaceRoutes(request, env, url) {
     const rows = await env.DB.prepare("SELECT a.id,a.user_id,a.full_name,a.experience,a.reason,a.status,a.admin_note,a.created_at,a.reviewed_at,u.email,u.phone FROM admin_applications a JOIN users u ON u.id=a.user_id ORDER BY CASE a.status WHEN 'pending' THEN 0 ELSE 1 END,a.created_at DESC LIMIT 200").all();
     return response(request,env,{applications:rows.results});
   }
-  const adminApplicationReview = path.match(/^\\/api\\/admin\\/applications\\/([a-f0-9-]+)\\/review$/i);
+  const adminApplicationReview = path.match(/^\/api\/admin\/applications\/([a-f0-9-]+)\/review$/i);
   if (adminApplicationReview && request.method === "POST") {
     const admin = await requireAdmin(request,env); if (admin.error) return admin.error;
     const body = await parseJson(request), decision = String(body.status || "").toLowerCase();
