@@ -1311,7 +1311,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         leading: IconButton(
           tooltip: 'Back to Home',
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(pageContextForCategory(context)).maybePop(),
+          onPressed: () => Navigator.of(context).maybePop(),
         ),
         actions: [
           IconButton(
