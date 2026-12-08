@@ -3467,6 +3467,31 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     final titleCtrl = TextEditingController();
     final priceCtrl = TextEditingController();
     final descriptionCtrl = TextEditingController();
+    final attributeCtrls = <String, TextEditingController>{
+      for (final key in [
+        'make','model','year','mileage','transmission','fuelType','bodyType',
+        'propertyType','bedrooms','bathrooms','landSize','furnishing',
+        'brand','storage','ram','screenSize','warranty','material','size',
+        'serviceType','experience','availability','deliveryType','capacity',
+        'powerSource','ageGroup','animalType','breed','quantity','unit',
+      ]) key: TextEditingController(),
+    };
+    const categoryAttributeFields = <String, List<(String, String)>>{
+      'vehicles': [('make','Make'),('model','Model'),('year','Year'),('mileage','Mileage (km)'),('transmission','Transmission'),('fuelType','Fuel type'),('bodyType','Body type')],
+      'property': [('propertyType','Property type'),('bedrooms','Bedrooms'),('bathrooms','Bathrooms'),('landSize','Land size'),('furnishing','Furnishing')],
+      'phones': [('brand','Brand'),('model','Model'),('storage','Storage'),('ram','RAM'),('warranty','Warranty')],
+      'electronics': [('brand','Brand'),('model','Model'),('warranty','Warranty'),('screenSize','Screen size'),('powerSource','Power source')],
+      'home': [('brand','Brand / maker'),('material','Material'),('size','Size'),('warranty','Warranty')],
+      'fashion': [('brand','Brand'),('size','Size'),('material','Material'),('ageGroup','Target age group')],
+      'beauty': [('brand','Brand'),('material','Product type'),('quantity','Quantity / volume'),('warranty','Expiry / shelf life')],
+      'services': [('serviceType','Service offered'),('experience','Years of experience'),('availability','Availability'),('deliveryType','Service delivery')],
+      'repair': [('serviceType','Repair specialty'),('experience','Experience'),('availability','Availability')],
+      'commercial': [('brand','Brand / manufacturer'),('model','Model'),('capacity','Capacity'),('powerSource','Power source'),('warranty','Warranty')],
+      'leisure': [('brand','Brand'),('model','Model'),('size','Size'),('material','Material')],
+      'babies': [('brand','Brand'),('ageGroup','Suitable age'),('material','Material'),('size','Size')],
+      'groceries': [('quantity','Quantity'),('unit','Unit'),('brand','Brand / producer')],
+      'animals': [('animalType','Animal type'),('breed','Breed'),('ageGroup','Age'),('quantity','Quantity')],
+    };
     final cityCtrl = TextEditingController(text: _selectedCity.replaceAll(RegExp(r'\s*🇳🇬|\s*🇬🇭|\s*🇰🇪'), '').trim());
     int step = 1;
     String category = 'vehicles', condition = 'Brand New', country = 'Nigeria';
@@ -3710,7 +3735,36 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             );
           }
 
+          Widget categorySpecificFields() {
+            final fields = categoryAttributeFields[category] ?? const <(String, String)>[];
+            if (fields.isEmpty) return const SizedBox.shrink();
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              label('Details for ${categories.firstWhere((item) => item['id'] == category, orElse: () => {'name':'this category'})['name']}'),
+              const Text('Add the details buyers normally need when comparing listings in this category.', style: TextStyle(color: muted, fontSize: 11.5, height: 1.4)),
+              const SizedBox(height: 10),
+              ...fields.map((field) => Padding(
+                padding: const EdgeInsets.only(bottom: 11),
+                child: TextField(
+                  controller: attributeCtrls[field.$1],
+                  textCapitalization: TextCapitalization.sentences,
+                  keyboardType: ['year','mileage','bedrooms','bathrooms','landSize','storage','ram','screenSize','experience','capacity','quantity'].contains(field.$1)
+                      ? TextInputType.number : TextInputType.text,
+                  decoration: fieldDecoration(field.$2),
+                ),
+              )),
+            ]);
+          }
+
+          Widget fieldDecoration(String hint) => InputDecoration(
+            hintText: hint, filled: true, fillColor: const Color(0xFFF8FAFC),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: line)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: line)),
+          );
+
           Widget stepThree() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            categorySpecificFields(),
+            const SizedBox(height: 8),
             label('Description & details'),
             TextField(controller: descriptionCtrl, minLines: 3, maxLines: 5,
               textCapitalization: TextCapitalization.sentences,
@@ -3826,6 +3880,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 countryCode: countryCodes[country] ?? 'NG',
                 city: cityCtrl.text.trim(),
                 imageUrls: List<String>.from(photos),
+                attributes: {
+                  for (final entry in attributeCtrls.entries)
+                    if (entry.value.text.trim().isNotEmpty)
+                      entry.key: entry.value.text.trim(),
+                },
               );
               await _loadMarketplace();
               if (!dialogContext.mounted) return;
