@@ -210,6 +210,11 @@ class DiasApi {
 
   static Future<Map<String, dynamic>> fetchMarketplaceConfig() => _jsonRequest('/api/marketplace/config');
 
+  static Future<Map<String, dynamic>> fetchProfessionalProfiles() => _jsonRequest('/api/professionals');
+
+  static Future<Map<String, dynamic>> createProfessionalProfile(Map<String, dynamic> values) =>
+      _jsonRequest('/api/professionals', method: 'POST', body: values);
+
   static Future<Map<String, dynamic>> fetchPaymentDetails() => _jsonRequest('/api/payment-details');
 
   static Future<Map<String, dynamic>> createPaymentRequest(Map<String, dynamic> values) =>
