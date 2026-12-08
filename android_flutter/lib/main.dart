@@ -3756,14 +3756,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           const SizedBox(height: 12),
         ],
 
-        // CloudFlare secured account
-        SecureAccountCard(
-          isLoggedIn: _isLoggedIn,
-          userName: _currentUser['name'] as String?,
-          onTap: () => _showAuthModal(),
-        ),
-        const SizedBox(height: 12),
-
         // Account details
         IdentityCard(
           profile: _profile,
