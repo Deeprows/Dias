@@ -1271,7 +1271,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => StatefulBuilder(
-          builder: (pageContext, pageSetState) =>
+          builder: (_, pageSetState) =>
               _buildDedicatedCategoryPage(categoryId, pageSetState),
         ),
       ),
@@ -1362,12 +1362,31 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(children: [
-                    _buildSkillFilterButton('all', 'All Skills'),
-                    _buildSkillFilterButton('fashion', 'Tailors & Fashion'),
-                    _buildSkillFilterButton('vehicles', 'Auto Mechanics'),
-                    _buildSkillFilterButton('electronics', 'Tech & Software'),
-                    _buildSkillFilterButton('home', 'Interior & Decor'),
-                    _buildSkillFilterButton('services', 'Construction & Trades'),
+                    for (final option in const [
+                      ('all', 'All Skills'),
+                      ('fashion', 'Tailors & Fashion'),
+                      ('vehicles', 'Auto Mechanics'),
+                      ('electronics', 'Tech & Software'),
+                      ('home', 'Interior & Decor'),
+                      ('services', 'Construction & Trades'),
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: FilterChip(
+                          selected: _skillsCategoryFilter == option.$1,
+                          label: Text(option.$2),
+                          selectedColor: const Color(0xFFFF6600),
+                          labelStyle: TextStyle(
+                            color: _skillsCategoryFilter == option.$1 ? Colors.white : Colors.black87,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          onSelected: (_) => refreshPage(() {
+                            _skillsCategoryFilter = option.$1;
+                            _skillsCurrentPage = 1;
+                          }),
+                        ),
+                      ),
                   ]),
                 ),
               ),
@@ -1377,11 +1396,17 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   people = people.where((person) => person['category'] == _skillsCategoryFilter).toList();
                 }
                 if (_selectedSubcategory.isNotEmpty) {
-                  final query = _selectedSubcategory.toLowerCase();
-                  people = people.where((person) =>
-                    (person['categoryName'] ?? person['specialty'] ?? person['category'] ?? '')
-                      .toString().toLowerCase().contains(query.split(' ').first)
-                  ).toList();
+                  const subcategoryMap = {
+                    'Tailors & Fashion': 'fashion',
+                    'Auto Mechanics & Engineers': 'vehicles',
+                    'Tech & Software': 'electronics',
+                    'Interior & Decor': 'home',
+                    'Construction & Trades': 'services',
+                  };
+                  final mapped = subcategoryMap[_selectedSubcategory];
+                  if (mapped != null) {
+                    people = people.where((person) => person['category'] == mapped).toList();
+                  }
                 }
                 if (people.isEmpty) {
                   return <Widget>[const Padding(
@@ -1682,9 +1707,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               ],
             ),
           ),
-
-          // SKILLS & PORTFOLIOS SECTION (HOMEPAGE PREVIEW: TOP 3 POSTS)
-          _buildSkillsPortfolioHomeSection(),
 
           // Section title, sort, price filter & grid/list toggle
           Padding(
