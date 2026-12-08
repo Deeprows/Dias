@@ -661,9 +661,17 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   List<Map<String, dynamic>> _applySort(List<Map<String, dynamic>> list) {
     final result = List<Map<String, dynamic>>.from(list);
     if (_sortBy == 'price_asc') {
-      result.sort((a, b) => (a['priceValue'] as num).compareTo(b['priceValue'] as num));
+      result.sort((a, b) => ((a['priceValue'] as num?) ?? 0).compareTo((b['priceValue'] as num?) ?? 0));
     } else if (_sortBy == 'price_desc') {
-      result.sort((a, b) => (b['priceValue'] as num).compareTo(a['priceValue'] as num));
+      result.sort((a, b) => ((b['priceValue'] as num?) ?? 0).compareTo((a['priceValue'] as num?) ?? 0));
+    } else if (_sortBy == 'newest') {
+      result.sort((a, b) => (b['createdAt'] ?? '').toString().compareTo((a['createdAt'] ?? '').toString()));
+    } else if (_sortBy == 'popular') {
+      result.sort((a, b) {
+        final aScore = (((a['views'] as num?)?.toInt() ?? 0) + ((a['likes'] as num?)?.toInt() ?? 0) * 3);
+        final bScore = (((b['views'] as num?)?.toInt() ?? 0) + ((b['likes'] as num?)?.toInt() ?? 0) * 3);
+        return bScore.compareTo(aScore);
+      });
     } else {
       final promoted = result.where((p) => p['isPromoted'] == true).toList();
       final others = result.where((p) => p['isPromoted'] != true).toList();
@@ -1418,6 +1426,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       onSelected: (v) => setState(() => _sortBy = v),
                       itemBuilder: (_) => [
                         PopupMenuItem(value: 'recommended', child: Text(_tr('recommended'))),
+                        const PopupMenuItem(value: 'newest', child: Text('Newest first')),
+                        const PopupMenuItem(value: 'popular', child: Text('Most popular')),
                         PopupMenuItem(value: 'price_asc', child: Text(_tr('priceLow'))),
                         PopupMenuItem(value: 'price_desc', child: Text(_tr('priceHigh'))),
                       ],
