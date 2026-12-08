@@ -3460,6 +3460,27 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             pendingCount: _products.where((p) => p['status'] == 'pending').length,
             onTap: _showAdminModal,
           ),
+          const SizedBox(height: 8),
+          ListTile(
+            tileColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            leading: const Icon(Icons.admin_panel_settings_outlined,color:kBrandOrange),
+            title: const Text('Admin Login',style:TextStyle(fontWeight:FontWeight.w800)),
+            subtitle: const Text('Open your Dias administrator workspace'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _showAdminModal,
+          ),
+          const SizedBox(height: 12),
+        ] else ...[
+          ListTile(
+            tileColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            leading: const Icon(Icons.verified_user_outlined,color:kBrandOrange),
+            title: const Text('Apply for Admin Position',style:TextStyle(fontWeight:FontWeight.w800)),
+            subtitle: const Text('Submit an application for founder review'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _showAdminApplicationModal,
+          ),
           const SizedBox(height: 12),
         ],
 
@@ -4426,6 +4447,101 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   }
 
   // ADMIN MODERATION MODAL
+  Future<void> _showAdminApplicationModal() async {
+    if (!_isLoggedIn) { _showAuthModal(); return; }
+    Map<String, dynamic>? application;
+    try {
+      final result = await DiasApi.fetchAdminApplication();
+      application = result['application'] is Map ? Map<String, dynamic>.from(result['application'] as Map) : null;
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Application status could not be loaded.')));
+      return;
+    }
+    if (!mounted) return;
+    final nameCtrl = TextEditingController(text: (_currentUser['name'] ?? '').toString());
+    final experienceCtrl = TextEditingController();
+    final reasonCtrl = TextEditingController();
+    showModalBottomSheet<void>(
+      context: context, isScrollControlled: true, useSafeArea: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheetState) {
+        final status = (application?['status'] ?? '').toString();
+        final pending = status == 'pending';
+        final approved = status == 'approved';
+        return Padding(
+          padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [const Expanded(child: Text('Dias Administrator', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),), IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close))]),
+            const Text('Administrator access is reviewed by the founder. Applying does not grant admin permissions.', style: TextStyle(color: Color(0xFF73777F),fontSize:12,height:1.4)),
+            const SizedBox(height: 14),
+            if (approved || pending) ...[
+              Container(width: double.infinity,padding: const EdgeInsets.all(14),decoration: BoxDecoration(color: approved ? const Color(0xFFEAF7EF) : const Color(0xFFFFF5E8),borderRadius: BorderRadius.circular(14)),child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
+                Text(approved ? 'APPLICATION APPROVED' : 'APPLICATION UNDER REVIEW',style: TextStyle(fontWeight: FontWeight.w900,color: approved ? Colors.green.shade800 : Colors.orange.shade900)),
+                const SizedBox(height: 6),
+                Text(approved ? 'Your account has administrator access. Sign out and sign back in with this Gmail if the Admin Login option is not yet visible.' : 'Your application has been received. You will get an in-app notification when it is reviewed.',style: const TextStyle(fontSize:12,height:1.4)),
+                if ((application?['admin_note'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top:8),child: Text('Review note: ${application?['admin_note']}',style: const TextStyle(fontSize:12))),
+              ])),
+            ] else ...[
+              TextField(controller:nameCtrl,decoration:const InputDecoration(labelText:'Full name',border:OutlineInputBorder())),
+              const SizedBox(height:10),
+              TextField(controller:experienceCtrl,minLines:3,maxLines:5,decoration:const InputDecoration(labelText:'Relevant leadership, moderation or operations experience',hintText:'Describe your experience (at least 20 characters)',border:OutlineInputBorder())),
+              const SizedBox(height:10),
+              TextField(controller:reasonCtrl,minLines:3,maxLines:5,decoration:const InputDecoration(labelText:'Why do you want to serve as a Dias administrator?',hintText:'Explain your motivation and how you will protect the community (at least 30 characters)',border:OutlineInputBorder())),
+              const SizedBox(height:14),
+              SizedBox(width:double.infinity,child:ElevatedButton.icon(onPressed:() async {
+                try {
+                  await DiasApi.submitAdminApplication(fullName:nameCtrl.text,experience:experienceCtrl.text,reason:reasonCtrl.text);
+                  final refreshed=await DiasApi.fetchAdminApplication();
+                  application=refreshed['application'] is Map ? Map<String,dynamic>.from(refreshed['application'] as Map) : {'status':'pending'};
+                  setSheetState((){});
+                } catch(error) {
+                  if(ctx.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(error is DiasApiException ? error.message : 'Application could not be submitted.')));
+                }
+              },icon:const Icon(Icons.send_rounded),label:const Text('Submit application'))),
+            ],
+          ])),
+        );
+      }),
+    ).whenComplete(() { nameCtrl.dispose(); experienceCtrl.dispose(); reasonCtrl.dispose(); });
+  }
+
+  Future<void> _showAdminApplicationsReview() async {
+    List<Map<String,dynamic>> applications=[];
+    try {
+      final result=await DiasApi.fetchAdminApplications();
+      applications=List<Map<String,dynamic>>.from(result['applications'] as List? ?? []);
+    } catch(error) {
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(error is DiasApiException ? error.message : 'Applications could not be loaded.')));
+      return;
+    }
+    if(!mounted)return;
+    showModalBottomSheet<void>(context:context,isScrollControlled:true,useSafeArea:true,builder:(ctx)=>StatefulBuilder(builder:(ctx,setSheetState){
+      final pending=applications.where((a)=>a['status']=='pending').toList();
+      return SizedBox(height:MediaQuery.of(ctx).size.height*0.78,child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[const Expanded(child:Text('Admin applications',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close))]),
+        Text('${pending.length} awaiting your decision',style:const TextStyle(color:Color(0xFF73777F),fontSize:12)),
+        const Divider(),
+        Expanded(child:pending.isEmpty?const Center(child:Text('No pending administrator applications.')):ListView.builder(itemCount:pending.length,itemBuilder:(context,index){
+          final item=pending[index];
+          return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text((item['full_name']??'Applicant').toString(),style:const TextStyle(fontWeight:FontWeight.w900)),
+            Text((item['email']??'').toString(),style:const TextStyle(color:Color(0xFF73777F),fontSize:12)),
+            const SizedBox(height:8),
+            const Text('Experience',style:TextStyle(fontWeight:FontWeight.w800,fontSize:12)),
+            Text((item['experience']??'').toString(),style:const TextStyle(fontSize:12)),
+            const SizedBox(height:8),
+            const Text('Reason for applying',style:TextStyle(fontWeight:FontWeight.w800,fontSize:12)),
+            Text((item['reason']??'').toString(),style:const TextStyle(fontSize:12)),
+            const SizedBox(height:10),
+            Wrap(spacing:8,children:[
+              ElevatedButton.icon(onPressed:() async {try{await DiasApi.reviewAdminApplication(item['id'].toString(),status:'approved');applications.removeWhere((a)=>a['id']==item['id']);setSheetState((){});await _loadNotifications();}catch(e){if(ctx.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e is DiasApiException?e.message:'Approval failed.')));}},icon:const Icon(Icons.check,size:16),label:const Text('Approve')),
+              OutlinedButton.icon(onPressed:() async {try{await DiasApi.reviewAdminApplication(item['id'].toString(),status:'rejected',note:'Not approved after review.');applications.removeWhere((a)=>a['id']==item['id']);setSheetState((){});await _loadNotifications();}catch(e){if(ctx.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e is DiasApiException?e.message:'Rejection failed.')));}},icon:const Icon(Icons.close,size:16),label:const Text('Reject')),
+            ]),
+          ])));
+        })),
+      ])));
+    }));
+  }
+
   void _showAdminModal() {
     showModalBottomSheet(
       context: context,
@@ -4444,7 +4560,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text('Admin Moderation Center', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                    Row(mainAxisSize:MainAxisSize.min,children:[
+                      IconButton(tooltip:'Review admin applications',icon:const Icon(Icons.assignment_ind_outlined,color:kBrandOrange),onPressed:_showAdminApplicationsReview),
+                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                    ]),
                   ],
                 ),
                 Text('Pending Ads Queue (${pending.length})', style: const TextStyle(color: Colors.grey, fontSize: 12)),
