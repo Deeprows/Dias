@@ -392,8 +392,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           'sellerTenure': 'Dias seller',
           'badge': row['is_promoted'] == 1 ? 'crown' : '',
           'isPromoted': row['is_promoted'] == 1 || row['is_promoted'] == true,
-          'isTrending': row['is_trending'] == 1 || row['is_trending'] == true,
-          'likes': row['likes_count'] ?? row['favorite_count'] ?? 0,
+          'likes': row['favorite_count'] ?? 0,
           'promoType': row['promotion_type'] ?? '',
           'status': (row['status'] ?? 'pending').toString(),
           'isInspected': false,
@@ -726,11 +725,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     }).toList();
     if (_selectedCategory == 'trending') {
       list.sort((a, b) {
-        final aScore = (a['isTrending'] == true ? 1000000 : 0) +
-            ((a['views'] as num?)?.toInt() ?? 0) +
+        final aScore = ((a['views'] as num?)?.toInt() ?? 0) +
             (((a['likes'] as num?)?.toInt() ?? 0) * 3);
-        final bScore = (b['isTrending'] == true ? 1000000 : 0) +
-            ((b['views'] as num?)?.toInt() ?? 0) +
+        final bScore = ((b['views'] as num?)?.toInt() ?? 0) +
             (((b['likes'] as num?)?.toInt() ?? 0) * 3);
         return bScore.compareTo(aScore);
       });
