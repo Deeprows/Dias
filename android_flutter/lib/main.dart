@@ -658,7 +658,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     {'id': 'property', 'name': 'Property', 'icon': Icons.home, 'color': Colors.amber},
     {'id': 'services', 'name': 'Legal & Services', 'icon': Icons.business_center, 'color': Colors.blueGrey},
     {'id': 'repair', 'name': 'Repair & Construction', 'icon': Icons.construction, 'color': Colors.deepOrange},
-    {'id': 'agriculture', 'name': 'Food & Agriculture', 'icon': Icons.shopping_basket, 'color': Colors.lightGreen},
+    {'id': 'groceries', 'name': 'Food, Agriculture & Groceries', 'icon': Icons.shopping_basket, 'color': Colors.lightGreen},
     {'id': 'beauty', 'name': 'Beauty & Personal Care', 'icon': Icons.spa, 'color': Colors.purple},
     {'id': 'commercial', 'name': 'Commercial Equipment', 'icon': Icons.precision_manufacturing, 'color': Colors.blueGrey},
     {'id': 'leisure', 'name': 'Sports, Leisure & Hobbies', 'icon': Icons.sports_soccer, 'color': Colors.green},
@@ -685,7 +685,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       }
 
       if (_selectedCategory != 'All' && _selectedCategory != 'trending') {
-        if (item['category'] != _selectedCategory) return false;
+        final itemCategory = (item['category'] ?? '').toString();
+        final categoryMatches = itemCategory == _selectedCategory ||
+            (_selectedCategory == 'groceries' && itemCategory == 'agriculture') ||
+            (_selectedCategory == 'agriculture' && itemCategory == 'groceries');
+        if (!categoryMatches) return false;
         if (_selectedSubcategory.isNotEmpty && item['subcategory'] != _selectedSubcategory) return false;
       } else if (_searchQuery.trim().isEmpty && item['isPromoted'] != true) {
         // Front page showcase is reserved for paid promotions;
