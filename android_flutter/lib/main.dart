@@ -1097,9 +1097,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              _buildHeaderLink('Deals & offers', () => setState(() { _currentIndex = 0; _selectedCategory = 'trending'; _isFullSkillsPageOpen = false; })),
+              _buildHeaderLink('Deals & offers', () => _openCategoryPage('trending')),
               _buildHeaderLink('Browse marketplace', () => setState(() { _currentIndex = 0; _selectedCategory = 'All'; _isFullSkillsPageOpen = false; })),
-              _buildHeaderLink('Jobs & services', () => setState(() { _currentIndex = 0; _selectedCategory = 'services'; _isFullSkillsPageOpen = false; })),
+              _buildHeaderLink('Jobs & services', () => _openCategoryPage('services')),
               _buildHeaderLink('Sell on Dias', _showPostAdModal),
               _buildHeaderLink('How to buy', () => _showInfo('How to buy', 'Browse listings, contact the seller, and agree on payment and delivery. Choose Dias Deal when you want to use the platform checkout.')),
             ],
@@ -1202,9 +1202,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         const Padding(padding: EdgeInsets.fromLTRB(18, 15, 18, 5), child: Text('DISCOVER DIAS', style: TextStyle(fontSize: 10, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: Color(0xFF858B91)))),
         Expanded(child: ListView(padding: EdgeInsets.zero, children: [
           item(Icons.storefront_outlined, 'All marketplace', () => go(context, () => setState(() { _currentIndex = 0; _selectedCategory = 'All'; _isFullSkillsPageOpen = false; }))),
-          item(Icons.local_fire_department_outlined, 'Trending', () => go(context, () => setState(() { _currentIndex = 0; _selectedCategory = 'trending'; _isFullSkillsPageOpen = false; }))),
-          item(Icons.work_outline_rounded, 'Jobs & services', () => go(context, () => setState(() { _currentIndex = 0; _selectedCategory = 'services'; _isFullSkillsPageOpen = false; }))),
-          item(Icons.workspace_premium_outlined, 'Skills & portfolios', () => go(context, () => setState(() { _currentIndex = 0; _isFullSkillsPageOpen = true; }))),
+          item(Icons.local_fire_department_outlined, 'Trending', () => go(context, () => _openCategoryPage('trending'))),
+          item(Icons.work_outline_rounded, 'Jobs & services', () => go(context, () => _openCategoryPage('services'))),
+          item(Icons.workspace_premium_outlined, 'Skills & portfolios', () => go(context, () => _openCategoryPage('skills-portfolios'))),
           item(Icons.bookmark_border_rounded, 'Saved items', () => go(context, () => setState(() => _currentIndex = 1))),
           item(Icons.chat_bubble_outline_rounded, 'Messages', () => go(context, () => setState(() => _currentIndex = 3))),
           const Divider(height: 1),
@@ -1254,11 +1254,285 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     }
   }
 
-  Widget _buildHomeTab() {
-    if (_isFullSkillsPageOpen) {
-      return _buildFullSkillsDirectoryPage();
+  Future<void> _openCategoryPage(String categoryId) async {
+    if (categoryId == 'post-ad') {
+      _showPostAdModal();
+      return;
+    }
+    setState(() {
+      _selectedCategory = categoryId;
+      _selectedSubcategory = '';
+      _specFilters.clear();
+      _priceRange = const RangeValues(0, 70000000);
+      _showPriceFilter = false;
+      _skillsCategoryFilter = 'all';
+      _skillsCurrentPage = 1;
+    });
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StatefulBuilder(
+          builder: (pageContext, pageSetState) =>
+              _buildDedicatedCategoryPage(categoryId, pageSetState),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      _selectedCategory = 'All';
+      _selectedSubcategory = '';
+      _specFilters.clear();
+      _priceRange = const RangeValues(0, 70000000);
+      _showPriceFilter = false;
+    });
+  }
+
+  Widget _buildDedicatedCategoryPage(String categoryId, StateSetter pageSetState) {
+    final category = _categories.firstWhere(
+      (c) => c['id'] == categoryId,
+      orElse: () => {'name': categoryId},
+    );
+    final title = category['name'] as String;
+    final listings = _filteredProducts;
+    final isSkills = categoryId == 'skills-portfolios';
+    final fields = _categoryFilterFields;
+
+    void refreshPage(VoidCallback change) {
+      setState(change);
+      pageSetState(() {});
     }
 
+    return Scaffold(
+      backgroundColor: kPageBackground,
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF07543F),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        title: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        leading: IconButton(
+          tooltip: 'Back to Home',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(pageContextForCategory(context)).maybePop(),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Home',
+            icon: const Icon(Icons.home_outlined),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        color: const Color(0xFFFF6600),
+        onRefresh: () async {
+          await _refreshListings();
+          pageSetState(() {});
+        },
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 28),
+          children: [
+            NativeCategoryLanding(
+              categoryId: categoryId,
+              title: title,
+              listingCount: isSkills ? _skills.length : listings.length,
+              selectedSubcategory: _selectedSubcategory,
+              onSelectSubcategory: (value) => refreshPage(() {
+                _selectedSubcategory = _selectedSubcategory == value ? '' : value;
+              }),
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
+            if (isSkills) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text('Professional directory', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                    ),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6600), foregroundColor: Colors.white),
+                      onPressed: _showAddSkillModal,
+                      icon: const Icon(Icons.add, size: 16),
+                      label: const Text('Showcase Skill'),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: [
+                    _buildSkillFilterButton('all', 'All Skills'),
+                    _buildSkillFilterButton('fashion', 'Tailors & Fashion'),
+                    _buildSkillFilterButton('vehicles', 'Auto Mechanics'),
+                    _buildSkillFilterButton('electronics', 'Tech & Software'),
+                    _buildSkillFilterButton('home', 'Interior & Decor'),
+                    _buildSkillFilterButton('services', 'Construction & Trades'),
+                  ]),
+                ),
+              ),
+              ...(() {
+                var people = _skills;
+                if (_skillsCategoryFilter != 'all') {
+                  people = people.where((person) => person['category'] == _skillsCategoryFilter).toList();
+                }
+                if (_selectedSubcategory.isNotEmpty) {
+                  final query = _selectedSubcategory.toLowerCase();
+                  people = people.where((person) =>
+                    (person['categoryName'] ?? person['specialty'] ?? person['category'] ?? '')
+                      .toString().toLowerCase().contains(query.split(' ').first)
+                  ).toList();
+                }
+                if (people.isEmpty) {
+                  return <Widget>[const Padding(
+                    padding: EdgeInsets.all(28),
+                    child: Center(child: Text('No professional profiles in this category yet.')),
+                  )];
+                }
+                return people.map((person) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: _buildSkillCard(person, isFullDirectory: true),
+                )).toList();
+              })(),
+            ] else ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${listings.length} listings',
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      initialValue: _sortBy,
+                      onSelected: (value) => refreshPage(() => _sortBy = value),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'recommended', child: Text('Recommended')),
+                        PopupMenuItem(value: 'newest', child: Text('Newest first')),
+                        PopupMenuItem(value: 'popular', child: Text('Most popular')),
+                        PopupMenuItem(value: 'price_asc', child: Text('Price: low to high')),
+                        PopupMenuItem(value: 'price_desc', child: Text('Price: high to low')),
+                      ],
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.black12)),
+                        child: Row(children: [
+                          const Icon(Icons.swap_vert, size: 16),
+                          const SizedBox(width: 4),
+                          Text(_tr('sort'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                        ]),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    IconButton.filledTonal(
+                      tooltip: 'Toggle list/grid',
+                      onPressed: () => refreshPage(() => _isListView = !_isListView),
+                      icon: Icon(_isListView ? Icons.grid_view : Icons.view_list),
+                    ),
+                  ],
+                ),
+              ),
+              if (fields.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13), border: Border.all(color: Colors.black12)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        const Expanded(child: Text('Refine by specifications', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+                        TextButton(
+                          onPressed: () => refreshPage(() => _specFilters.clear()),
+                          child: const Text('Clear'),
+                        ),
+                      ]),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: fields.entries.map((field) => SizedBox(
+                          width: (MediaQuery.of(context).size.width - 68) / 2,
+                          child: TextFormField(
+                            key: ValueKey('dedicated-${categoryId}-${field.key}'),
+                            initialValue: _specFilters[field.key] ?? '',
+                            onChanged: (value) => refreshPage(() => _specFilters[field.key] = value),
+                            decoration: InputDecoration(
+                              labelText: field.value,
+                              hintText: 'Any',
+                              isDense: true,
+                              filled: true,
+                              fillColor: const Color(0xFFFAFAF9),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(9)),
+                            ),
+                          ),
+                        )).toList(),
+                      ),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                child: OutlinedButton.icon(
+                  onPressed: () => refreshPage(() => _showPriceFilter = !_showPriceFilter),
+                  icon: const Icon(Icons.tune, size: 17),
+                  label: Text(_showPriceFilter ? 'Hide budget filter' : 'Filter by budget'),
+                ),
+              ),
+              if (_showPriceFilter)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(children: [
+                    Text('₦${(_priceRange.start / 1000000).toStringAsFixed(1)}M – ₦${(_priceRange.end / 1000000).toStringAsFixed(1)}M'),
+                    RangeSlider(
+                      values: _priceRange,
+                      min: 0,
+                      max: 70000000,
+                      divisions: 70,
+                      activeColor: const Color(0xFFFF6600),
+                      onChanged: (value) => refreshPage(() => _priceRange = value),
+                    ),
+                  ]),
+                ),
+              if (listings.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: Column(children: [
+                    Icon(Icons.search_off, size: 48, color: Colors.grey),
+                    SizedBox(height: 8),
+                    Text('No listings found in this category yet.', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ])),
+                )
+              else if (_isListView)
+                ...listings.map((item) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: _buildProductListTile(item),
+                ))
+              else
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
+                      childAspectRatio: 0.6,
+                    ),
+                    itemCount: listings.length,
+                    itemBuilder: (_, index) => _buildProductCard(listings[index]),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHomeTab() {
     final filtered = _filteredProducts;
 
     return RefreshIndicator(
@@ -1321,21 +1595,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   itemCount: _categories.length,
                   itemBuilder: (context, index) {
                     final cat = _categories[index];
-                    final isSelected = _selectedCategory == cat['id'];
-
                     return InkWell(
-                      onTap: () {
-                        if (cat['id'] == 'post-ad') {
-                          _showPostAdModal();
-                        } else if (cat['id'] == 'skills-portfolios') {
-                          setState(() => _isFullSkillsPageOpen = true);
-                        } else {
-                          setState(() {
-                            _selectedCategory = isSelected ? 'All' : cat['id'] as String;
-                          _selectedSubcategory = '';
-                          });
-                        }
-                      },
+                      onTap: () => _openCategoryPage(cat['id'] as String),
                       borderRadius: BorderRadius.circular(16),
                       child: Column(
                         children: [
@@ -1343,16 +1604,16 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             height: 54,
                             width: 54,
                             decoration: BoxDecoration(
-                              color: isSelected ? const Color(0xFFFF6600) : const Color(0xFFFFF4EB),
+                              color: const Color(0xFFFFF4EB),
                               borderRadius: BorderRadius.circular(17),
                               border: Border.all(
-                                color: isSelected ? const Color(0xFFE05A00) : const Color(0xFFF1E4D8),
-                                width: isSelected ? 2 : 1,
+                                color: const Color(0xFFF1E4D8),
+                                width: 1,
                               ),
                             ),
                             child: Icon(
                               cat['icon'] as IconData,
-                              color: isSelected ? Colors.white : cat['color'] as Color,
+                              color: cat['color'] as Color,
                               size: 26,
                             ),
                           ),
@@ -1364,8 +1625,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 10,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                              color: isSelected ? const Color(0xFFFF6600) : Colors.black87,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black87,
                             ),
                           ),
                         ],
@@ -1376,22 +1637,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               ],
             ),
           ),
-
-          if (!_isFrontPage && _selectedCategory != 'skills-portfolios')
-            NativeCategoryLanding(
-              categoryId: _selectedCategory,
-              title: (_categories.firstWhere(
-                (c) => c['id'] == _selectedCategory,
-                orElse: () => {'name': _selectedCategory},
-              )['name']) as String,
-              listingCount: filtered.length,
-              selectedSubcategory: _selectedSubcategory,
-              onSelectSubcategory: (value) => setState(() => _selectedSubcategory = value),
-              onBack: () => setState(() {
-                _selectedCategory = 'All';
-                _selectedSubcategory = '';
-              }),
-            ),
 
           // SPONSORED PARTNER BANNER (AfriCargo Logistics)
           Container(
@@ -1747,7 +1992,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 ],
               ),
               InkWell(
-                onTap: () => setState(() => _isFullSkillsPageOpen = true),
+                onTap: () => _openCategoryPage('skills-portfolios'),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
@@ -1777,7 +2022,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 // "View More" banner at the footer of 3rd post
                 if (idx == 2)
                   InkWell(
-                    onTap: () => setState(() => _isFullSkillsPageOpen = true),
+                    onTap: () => _openCategoryPage('skills-portfolios'),
                     child: Container(
                       width: double.infinity,
                       margin: const EdgeInsets.only(top: 8, bottom: 4),
