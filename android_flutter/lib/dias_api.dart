@@ -246,6 +246,27 @@ class DiasApi {
   static Future<Map<String, dynamic>> fetchAdminListings() =>
       _jsonRequest('/api/admin/listings?status=all');
 
+  static Future<Map<String, dynamic>> fetchAdminApplication() => _jsonRequest('/api/admin/application');
+
+  static Future<Map<String, dynamic>> submitAdminApplication({
+    required String fullName,
+    required String experience,
+    required String reason,
+  }) => _jsonRequest('/api/admin/applications', method: 'POST', body: {
+        'fullName': fullName,
+        'experience': experience,
+        'reason': reason,
+      });
+
+  static Future<Map<String, dynamic>> fetchAdminApplications() => _jsonRequest('/api/admin/applications');
+
+  static Future<void> reviewAdminApplication(String id, {required String status, String note = ''}) async {
+    await _jsonRequest('/api/admin/applications/${Uri.encodeComponent(id)}/review', method: 'POST', body: {
+      'status': status,
+      'note': note,
+    });
+  }
+
   static Future<Map<String, dynamic>> fetchNotifications() => _jsonRequest('/api/notifications');
 
   static Future<void> markNotificationRead(String id) async {
