@@ -883,7 +883,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             const SizedBox(width: 4),
             Expanded(child: GestureDetector(
               onTap: _showLocationPicker,
-              child: Text('Deliver to \${_selectedCity.replaceAll(' 🇳🇬', '')}  ▾', maxLines: 1, overflow: TextOverflow.ellipsis,
+              child: Text("Deliver to ${_selectedCity.replaceAll(' 🇳🇬', '')}  ▾", maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 11.5, color: Color(0xFF30343A), fontWeight: FontWeight.w600)),
             )),
             const Text('Shop by category', style: TextStyle(fontSize: 11, color: Color(0xFF666666))),
