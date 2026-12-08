@@ -3746,6 +3746,13 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             );
           }
 
+          InputDecoration fieldDecoration(String hint) => InputDecoration(
+            hintText: hint, filled: true, fillColor: const Color(0xFFF8FAFC),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: line)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: line)),
+          );
+
           Widget categorySpecificFields() {
             final fields = categoryAttributeFields[category] ?? const <(String, String)>[];
             if (fields.isEmpty) return const SizedBox.shrink();
@@ -3765,13 +3772,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               )),
             ]);
           }
-
-          Widget fieldDecoration(String hint) => InputDecoration(
-            hintText: hint, filled: true, fillColor: const Color(0xFFF8FAFC),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: line)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: line)),
-          );
 
           Widget stepThree() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             categorySpecificFields(),
