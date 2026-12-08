@@ -16,6 +16,7 @@ import 'image_upload.dart';
 import 'dias_api.dart';
 import 'profile_widgets.dart';
 import 'category_landing.dart';
+import 'sell_support_pages.dart';
 
 const Color kBrandOrange = Color(0xFFFF6600);
 const Color kBrandOrangeDark = Color(0xFFE85A00);
@@ -1056,6 +1057,32 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     );
   }
 
+  Future<void> _openSellSupportPage(String page) async {
+    List<Map<String, dynamic>> plans = [];
+    if (page == 'plans') {
+      try {
+        final config = await DiasApi.fetchMarketplaceConfig();
+        plans = List<Map<String, dynamic>>.from(config['sellerPlans'] as List? ?? [])
+            .where((plan) => plan['tier'] != 'free' && (plan['priceMonthly'] as num? ?? 0) > 0)
+            .toList();
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error is DiasApiException ? error.message : 'Seller plans could not be loaded.')),
+        );
+      }
+    }
+    if (!mounted) return;
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => SellSupportPage(
+        page: page,
+        plans: plans,
+        onSell: _showPostAdModal,
+        onChoosePlan: (plan) => _showPlanPaymentDialog(plan),
+      ),
+    ));
+  }
+
   Widget _buildDiasDrawer() {
     Widget item(IconData icon, String label, VoidCallback action, {bool emphasized = false}) => ListTile(
       dense: true,
@@ -1097,10 +1124,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           item(Icons.chat_bubble_outline_rounded, 'Messages', () => go(context, () => setState(() => _currentIndex = 3))),
           const Divider(height: 1),
           const Padding(padding: EdgeInsets.fromLTRB(18, 13, 18, 5), child: Text('SELL & SUPPORT', style: TextStyle(fontSize: 10, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: Color(0xFF858B91)))),
-          item(Icons.add_business_outlined, 'Sell on Dias', () => go(context, _showPostAdModal), emphasized: true),
-          item(Icons.shopping_bag_outlined, 'How to buy', () => go(context, () => _showInfo('How to buy', 'Browse approved listings, message the seller, and agree on payment and delivery. Verify the item and seller before paying.'))),
-          item(Icons.shield_outlined, 'Payment safety', () => go(context, _showEscrowInfo)),
-          item(Icons.card_membership_outlined, 'Seller plans', () => go(context, _showUpgradePlansModal)),
+          item(Icons.add_business_outlined, 'Sell on Dias', () => go(context, () => _openSellSupportPage('sell')), emphasized: true),
+          item(Icons.shopping_bag_outlined, 'How to buy', () => go(context, () => _openSellSupportPage('buy'))),
+          item(Icons.shield_outlined, 'Payment safety', () => go(context, () => _openSellSupportPage('safety'))),
+          item(Icons.card_membership_outlined, 'Seller plans', () => go(context, () => _openSellSupportPage('plans'))),
           if (_isAdmin) item(Icons.admin_panel_settings_outlined, 'Admin dashboard', () => go(context, _showAdminModal)),
         ])),
         const Divider(height: 1),
