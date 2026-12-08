@@ -1295,8 +1295,15 @@ async function marketplaceRoutes(request, env, url) {
     }
   }
 
+  if(path==="/api/seller/verification" && request.method==="GET"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const submission=await env.DB.prepare("SELECT id,status,legal_name,phone,country_code,address,profession,id_type,admin_note,created_at,reviewed_at FROM seller_verification_submissions WHERE user_id=? ORDER BY created_at DESC LIMIT 1")
+      .bind(auth.user.id).first();
+    return response(request,env,{status:auth.user.seller_verification_status||"not_submitted",submission:submission||null});
+  }
   if(path==="/api/seller/verification" && request.method==="POST"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    if(["pending_review","approved"].includes(String(auth.user.seller_verification_status||"")))return fail("Your seller verification is already submitted. Check its status in your account.",409);
     const body=await parseJson(request);
     const fields=["legalName","phone","address","profession","idType","idNumber","documentKey"];
     if(fields.some(k=>!String(body[k]||"").trim()))return fail("Complete all seller verification fields and upload your identity document.");
