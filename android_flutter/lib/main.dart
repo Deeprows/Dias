@@ -2125,6 +2125,44 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     );
   }
 
+  Future<void> _submitProfessionalProfile({
+    required String name,
+    required String profession,
+    required String category,
+    required String bio,
+    required String phone,
+    required String linkedin,
+  }) async {
+    try {
+      await DiasApi.createProfessionalProfile({
+        'name': name,
+        'profession': profession,
+        'categoryId': category,
+        'bio': bio,
+        'phone': phone,
+        'whatsapp': phone.replaceAll(RegExp(r'\\D'), ''),
+        'linkedinUrl': linkedin,
+        'countryCode': 'NG',
+        'city': _selectedCity.replaceAll(' 🇳🇬', ''),
+        'yearsExperience': 'Not specified',
+        'projects': <Map<String, dynamic>>[],
+      });
+      await _loadProfessionalProfiles();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your professional profile has been submitted for Dias review.')),
+      );
+    } on DiasApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not submit your profile. Please try again.')),
+      );
+    }
+  }
+
   // ADD NEW SKILL FORM MODAL
   void _showAddSkillModal() {
     final nameCtrl = TextEditingController();
@@ -2193,29 +2231,21 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     };
                     final assigned = badgeMap[cat] ?? {'badge': 'Verified Professional', 'level': 'Senior Specialist (Level 4)'};
 
-                    setState(() {
-                      _skills.insert(0, {
-                        'id': 'skill-${DateTime.now().millisecondsSinceEpoch}',
-                        'name': nameCtrl.text.trim(),
-                        'profession': profCtrl.text.trim(),
-                        'category': cat,
-                        'experience': '5+ Years Experience',
-                        'rating': 5.0,
-                        'jobs': 1,
-                        'skillBadge': assigned['badge']!,
-                        'skillLevel': assigned['level']!,
-                        'location': _selectedCity,
-                        'bio': bioCtrl.text.trim().isEmpty ? 'Diaspora artisan providing verified professional services.' : bioCtrl.text.trim(),
-                        'phone': phoneCtrl.text.trim().isEmpty ? '+234 803 000 0000' : phoneCtrl.text.trim(),
-                        'whatsapp': phoneCtrl.text.trim().replaceAll(RegExp(r'\D'), ''),
-                        'linkedin': linkedinCtrl.text.trim().isNotEmpty ? linkedinCtrl.text.trim() : null,
-                        'avatar': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-                        'portfolio': ['https://images.unsplash.com/photo-1520031441872-265e4ff70366?w=600'],
-                        'isVerified': true,
-                      });
-                    });
-
+                    if (!_isLoggedIn) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Please sign in before creating a professional profile.')),
+                      );
+                      return;
+                    }
                     Navigator.pop(ctx);
+                    _submitProfessionalProfile(
+                      name: nameCtrl.text.trim(),
+                      profession: profCtrl.text.trim(),
+                      category: cat,
+                      bio: bioCtrl.text.trim(),
+                      phone: phoneCtrl.text.trim(),
+                      linkedin: linkedinCtrl.text.trim(),
+                    );
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('✓ Your professional skill & portfolio have been published!')),
                     );
