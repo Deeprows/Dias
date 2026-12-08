@@ -4534,6 +4534,186 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     }));
   }
 
+  Future<void> _showAdminOperationsMenu() async {
+    showModalBottomSheet<void>(
+      context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
+      builder: (menuContext) => Container(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+        decoration: const BoxDecoration(color: Color(0xFFF5F7FA), borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
+        child: SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [const Expanded(child: Text('Marketplace operations', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))), IconButton(onPressed: () => Navigator.pop(menuContext), icon: const Icon(Icons.close_rounded))]),
+          const SizedBox(height: 6),
+          _adminOperationTile(menuContext, Icons.verified_user_rounded, 'Seller verification', 'Review identity and seller applications', 'verifications', const Color(0xFF4778D8)),
+          _adminOperationTile(menuContext, Icons.account_balance_rounded, 'Bank payment requests', 'Confirm or reject manual transfers', 'payments', const Color(0xFF0D9488)),
+          _adminOperationTile(menuContext, Icons.account_balance_wallet_rounded, 'Seller payouts', 'Review and process Paystack transfers', 'payouts', const Color(0xFFE85D04)),
+          _adminOperationTile(menuContext, Icons.gavel_rounded, 'Order disputes', 'Review buyer and seller cases', 'disputes', const Color(0xFFB45309)),
+          _adminOperationTile(menuContext, Icons.trending_up_rounded, 'Revenue & transactions', 'Inspect confirmed marketplace transactions', 'revenue', const Color(0xFF7C3AED)),
+        ])),
+      ),
+    );
+  }
+
+  Widget _adminOperationTile(BuildContext menuContext, IconData icon, String title, String subtitle, String kind, Color tint) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: ListTile(
+        tileColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15), side: const BorderSide(color: Color(0xFFE7EBF1))),
+        leading: Container(width: 40, height: 40, decoration: BoxDecoration(color: tint.withOpacity(.10), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: tint)),
+        title: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+        subtitle: Text(subtitle, style: const TextStyle(fontSize: 10)),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () { Navigator.pop(menuContext); _showAdminRecordsSheet(kind); },
+      ),
+    );
+  }
+
+  Future<void> _showAdminRecordsSheet(String kind) async {
+    late Future<Map<String, dynamic>> future;
+    late String title;
+    late String listKey;
+    if (kind == 'verifications') { future = DiasApi.fetchAdminSellerVerifications(); title = 'Seller verification'; listKey = 'submissions'; }
+    else if (kind == 'payments') { future = DiasApi.fetchAdminPaymentRequests(); title = 'Bank payment requests'; listKey = 'requests'; }
+    else if (kind == 'payouts') { future = DiasApi.fetchAdminPayouts(); title = 'Seller payouts'; listKey = 'payouts'; }
+    else if (kind == 'disputes') { future = DiasApi.fetchAdminDisputes(); title = 'Order disputes'; listKey = 'disputes'; }
+    else { future = DiasApi.fetchAdminTransactions(); title = 'Revenue & transactions'; listKey = 'transactions'; }
+
+    showModalBottomSheet<void>(
+      context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        height: MediaQuery.of(sheetContext).size.height * .88,
+        decoration: const BoxDecoration(color: Color(0xFFF5F7FA), borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
+        child: SafeArea(child: Column(children: [
+          Padding(padding: const EdgeInsets.fromLTRB(16, 12, 12, 10), child: Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF172033))),
+              const SizedBox(height: 3),
+              const Text('Secure Dias administrator workspace', style: TextStyle(fontSize: 10, color: Color(0xFF7B8493))),
+            ])),
+            IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close_rounded)),
+          ])),
+          Expanded(child: FutureBuilder<Map<String, dynamic>>(
+            future: future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+              if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(snapshot.error.toString(), textAlign: TextAlign.center)));
+              final records = List<Map<String, dynamic>>.from(snapshot.data?[listKey] as List? ?? const []);
+              if (records.isEmpty) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.inbox_rounded, size: 42, color: Color(0xFF9AA3B2)),
+                const SizedBox(height: 10),
+                Text('No ' + title.toLowerCase() + ' found', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF475467))),
+              ]));
+              return ListView.separated(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 22), itemCount: records.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 9),
+                itemBuilder: (_, index) {
+                  final row = records[index];
+                  final status = (row['status'] ?? (kind == 'revenue' ? 'confirmed' : 'pending')).toString();
+                  final amount = ((row['amount_minor'] as num? ?? 0) / 100).toStringAsFixed(2);
+                  late String primary;
+                  late String secondary;
+                  if (kind == 'verifications') { primary = (row['fullName'] ?? row['legal_name'] ?? 'Seller application').toString(); secondary = (row['email'] ?? '').toString() + ' · ' + (row['profession'] ?? '').toString() + ' · ' + (row['country_code'] ?? '').toString(); }
+                  else if (kind == 'payments') { primary = (row['package_name'] ?? row['purpose'] ?? 'Payment request').toString(); secondary = (row['email'] ?? '').toString() + ' · ₦' + amount; }
+                  else if (kind == 'payouts') { primary = (row['seller_name'] ?? row['seller_email'] ?? 'Seller payout').toString(); secondary = (row['bank_name'] ?? '').toString() + ' · ' + (row['masked_account_number'] ?? '').toString() + ' · ₦' + amount; }
+                  else if (kind == 'disputes') { primary = 'Order ' + (row['order_id'] ?? '').toString(); secondary = (row['reason'] ?? '').toString() + ' · Buyer: ' + (row['buyer_email'] ?? '').toString(); }
+                  else { primary = (row['description'] ?? row['purpose'] ?? 'Marketplace transaction').toString(); secondary = (row['email'] ?? '').toString() + ' · ' + (row['confirmed_at'] ?? '').toString() + ' · ₦' + amount; }
+                  final isPending = status == 'pending' || status == 'pending_review';
+                  return Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE7EBF1))),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Expanded(child: Text(primary, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF202938)))),
+                        Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5), decoration: BoxDecoration(color: isPending ? const Color(0xFFFFF1E8) : const Color(0xFFEAF8F1), borderRadius: BorderRadius.circular(20)), child: Text(status.replaceAll('_', ' ').toUpperCase(), style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, color: isPending ? const Color(0xFFE85D04) : const Color(0xFF159B72)))),
+                      ]),
+                      const SizedBox(height: 5),
+                      Text(secondary, style: const TextStyle(fontSize: 10, height: 1.4, color: Color(0xFF7B8493))),
+                      if (kind == 'disputes') Padding(padding: const EdgeInsets.only(top: 8), child: Text((row['details'] ?? '').toString(), maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xFF475467)))),
+                      if (kind == 'verifications' && row['hasDocument'] == true) const Padding(padding: EdgeInsets.only(top: 7), child: Text('Identity document attached. Open web admin to inspect the protected document.', style: TextStyle(fontSize: 9, color: Color(0xFF4778D8)))),
+                      if (isPending && kind != 'revenue') ...[
+                        const SizedBox(height: 11),
+                        Wrap(spacing: 8, runSpacing: 7, children: [
+                          if (kind == 'verifications') _adminActionButton('Approve seller', const Color(0xFF159B72), () => _runAdminRecordAction(kind, row, 'approved', sheetContext)),
+                          if (kind == 'verifications') _adminActionButton('Reject', const Color(0xFFCE3F45), () => _runAdminRecordAction(kind, row, 'rejected', sheetContext)),
+                          if (kind == 'payments') _adminActionButton('Confirm payment', const Color(0xFF159B72), () => _runAdminRecordAction(kind, row, 'approved', sheetContext)),
+                          if (kind == 'payments') _adminActionButton('Reject', const Color(0xFFCE3F45), () => _runAdminRecordAction(kind, row, 'rejected', sheetContext)),
+                          if (kind == 'payouts') _adminActionButton('Send payout', const Color(0xFF159B72), () => _runAdminRecordAction(kind, row, 'approve', sheetContext)),
+                          if (kind == 'payouts') _adminActionButton('Reject payout', const Color(0xFFCE3F45), () => _runAdminRecordAction(kind, row, 'reject', sheetContext)),
+                          if (kind == 'disputes') _adminActionButton('Start review', const Color(0xFF4778D8), () => _runAdminRecordAction(kind, row, 'reviewing', sheetContext)),
+                          if (kind == 'disputes') _adminActionButton('Resolve for buyer', const Color(0xFF159B72), () => _runAdminRecordAction(kind, row, 'resolved_buyer', sheetContext)),
+                          if (kind == 'disputes') _adminActionButton('Resolve for seller', const Color(0xFFCE3F45), () => _runAdminRecordAction(kind, row, 'resolved_seller', sheetContext)),
+                        ]),
+                      ],
+                      if (kind == 'payouts' && status == 'otp') Padding(padding: const EdgeInsets.only(top: 10), child: _adminActionButton('Enter transfer OTP', const Color(0xFF4778D8), () => _runAdminRecordAction(kind, row, 'finalize', sheetContext))),
+                    ]),
+                  );
+                },
+              );
+            },
+          )),
+        ])),
+      ),
+    );
+  }
+
+  Widget _adminActionButton(String label, Color color, VoidCallback onPressed) => OutlinedButton(
+    onPressed: onPressed,
+    style: OutlinedButton.styleFrom(foregroundColor: color, side: BorderSide(color: color.withOpacity(.35)), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+    child: Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+  );
+
+  Future<void> _runAdminRecordAction(String kind, Map<String, dynamic> row, String action, BuildContext sheetContext) async {
+    final id = (row['id'] ?? '').toString();
+    try {
+      if (kind == 'verifications') {
+        await DiasApi.reviewAdminSellerVerification(id, status: action, adminNote: action == 'rejected' ? 'Please review the information and resubmit.' : '');
+      } else if (kind == 'payments') {
+        final approved = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+          title: Text(action == 'approved' ? 'Confirm payment?' : 'Reject payment?'),
+          content: Text(action == 'approved' ? 'Confirm ' + (row['package_name'] ?? 'this package').toString() + ' for ' + (row['email'] ?? 'this member').toString() + '? The package will be activated.' : 'Reject this bank transfer request?'),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')), ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Continue'))],
+        ));
+        if (approved != true) return;
+        await DiasApi.reviewAdminPaymentRequest(id, status: action, adminNote: action == 'rejected' ? 'Payment could not be verified.' : '', planId: (row['package_id'] ?? '').toString(), planName: (row['package_name'] ?? '').toString());
+      } else if (kind == 'payouts') {
+        if (action == 'finalize') {
+          final controller = TextEditingController();
+          final otp = await showDialog<String>(context: context, builder: (dialogContext) => AlertDialog(
+            title: const Text('Paystack transfer OTP'),
+            content: TextField(controller: controller, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Enter OTP', hintText: '4–8 digits')),
+            actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')), ElevatedButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Finalize'))],
+          ));
+          controller.dispose();
+          if (otp == null || otp.isEmpty) return;
+          await DiasApi.reviewAdminPayout(id, 'finalize', otp: otp);
+        } else {
+          final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+            title: Text(action == 'approve' ? 'Send seller payout?' : 'Reject payout request?'),
+            content: Text(action == 'approve' ? 'This initiates a real Paystack transfer of ₦' + ((row['amount_minor'] as num? ?? 0) / 100).toStringAsFixed(2) + '. Verify the bank beneficiary before continuing.' : 'Reject this payout and return the reserved balance to the seller?'),
+            actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')), ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Confirm'))],
+          ));
+          if (confirmed != true) return;
+          await DiasApi.reviewAdminPayout(id, action, note: action == 'reject' ? 'Rejected after admin review.' : '');
+        }
+      } else if (kind == 'disputes') {
+        final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+          title: Text(action == 'reviewing' ? 'Start dispute review?' : 'Resolve dispute?'),
+          content: Text(action == 'resolved_buyer' ? 'Resolve for the buyer. This can initiate a refund.' : action == 'resolved_seller' ? 'Resolve for the seller and complete the order.' : 'Mark this case as under review by Dias Support?'),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')), ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Continue'))],
+        ));
+        if (confirmed != true) return;
+        await DiasApi.reviewAdminDispute(id, status: action, adminNote: 'Reviewed by Dias Support.', resolutionNote: 'Decision recorded by Dias Support.');
+      }
+      if (!mounted) return;
+      Navigator.pop(sheetContext);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Admin action completed.')));
+      _showAdminRecordsSheet(kind);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'The admin action could not be completed.')));
+    }
+  }
+
   void _showAdminModal() {
     showModalBottomSheet<void>(
       context: context,
