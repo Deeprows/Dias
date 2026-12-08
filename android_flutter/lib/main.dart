@@ -730,7 +730,18 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         final title = (item['title'] as String).toLowerCase();
         final desc = (item['description'] as String).toLowerCase();
         final seller = (item['seller'] as String).toLowerCase();
-        if (!title.contains(q) && !desc.contains(q) && !seller.contains(q)) return false;
+        final category = (item['category'] ?? '').toString().toLowerCase();
+        final subcategory = (item['subcategory'] ?? '').toString().toLowerCase();
+        final rawSpecs = item['specs'];
+        final specText = rawSpecs is Map
+            ? rawSpecs.entries.map((entry) => '${entry.key} ${entry.value}').join(' ').toLowerCase()
+            : '';
+        if (!title.contains(q) &&
+            !desc.contains(q) &&
+            !seller.contains(q) &&
+            !category.contains(q) &&
+            !subcategory.contains(q) &&
+            !specText.contains(q)) return false;
       }
 
       if (_selectedCategory != 'All' && _selectedCategory != 'trending') {
