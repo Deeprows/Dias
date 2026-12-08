@@ -222,6 +222,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     super.initState();
     _loadPrefs();
     _restoreDiasSession();
+    _loadProfessionalProfiles();
     _notificationTimer = Timer.periodic(const Duration(seconds: 20), (_) => _loadNotifications());
     _conversationTimer = Timer.periodic(const Duration(seconds: 6), (_) => _loadConversations());
   }
@@ -271,6 +272,61 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       if (mounted) await _loadMarketplace();
     } catch (_) {
       if (mounted) await _loadMarketplace();
+    }
+  }
+
+  Future<void> _loadProfessionalProfiles() async {
+    try {
+      final result = await DiasApi.fetchProfessionalProfiles();
+      final rows = List<Map<String, dynamic>>.from(result['profiles'] as List? ?? []);
+      final profiles = rows.map((row) {
+        final countryCode = (row['countryCode'] ?? 'NG').toString().toUpperCase();
+        final country = countryCode == 'NG' ? 'Nigeria' : countryCode == 'GB' ? 'United Kingdom' : countryCode == 'US' ? 'United States' : countryCode;
+        final rating = (row['rating'] as num?)?.toDouble() ?? 0;
+        final jobs = (row['completedJobs'] as num?)?.toInt() ?? 0;
+        final verified = row['isVerified'] == true;
+        final profession = (row['profession'] ?? 'Professional').toString();
+        final category = (row['categoryId'] ?? 'services').toString();
+        final badge = verified
+            ? (rating >= 4.9 && jobs >= 30 ? 'Top Rated Specialist' : 'Verified Professional')
+            : 'Profile Submitted';
+        final level = verified
+            ? (rating >= 4.9 && jobs >= 30 ? 'Master Specialist (Level 5)' : 'Skilled Professional (Level 3)')
+            : 'Verification pending';
+        final projects = List<Map<String, dynamic>>.from((row['projects'] as List? ?? []).whereType<Map>());
+        final portfolioImages = List<String>.from((row['portfolioImages'] as List? ?? []).map((v) => v.toString()));
+        return <String, dynamic>{
+          'id': (row['id'] ?? '').toString(),
+          'userId': (row['userId'] ?? '').toString(),
+          'name': (row['name'] ?? 'Dias Professional').toString(),
+          'profession': profession,
+          'category': category,
+          'bio': (row['bio'] ?? '').toString(),
+          'avatar': (row['avatar'] ?? '').toString(),
+          'location': [row['city'], country].where((v) => v != null && v.toString().isNotEmpty).join(', '),
+          'experience': (row['yearsExperience'] ?? '').toString(),
+          'rating': rating,
+          'jobs': jobs,
+          'isVerified': verified,
+          'skillBadge': badge,
+          'skillLevel': level,
+          'phone': (row['phone'] ?? '').toString(),
+          'whatsapp': (row['whatsapp'] ?? '').toString(),
+          'linkedinUrl': (row['linkedinUrl'] ?? '').toString(),
+          'portfolioImages': portfolioImages,
+          'projects': projects,
+          'status': (row['status'] ?? 'pending_review').toString(),
+          'countryCode': countryCode,
+        };
+      }).where((profile) => (profile['id'] as String).isNotEmpty).toList();
+      if (!mounted) return;
+      setState(() {
+        _skills
+          ..clear()
+          ..addAll(profiles);
+      });
+    } catch (_) {
+      // Keep the directory usable when the API is temporarily unavailable.
     }
   }
 
