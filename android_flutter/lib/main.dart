@@ -18,6 +18,7 @@ import 'dias_api.dart';
 import 'profile_widgets.dart';
 import 'category_landing.dart';
 import 'sell_support_pages.dart';
+import 'admin_pdf_preview.dart';
 
 const Color kBrandOrange = Color(0xFFFF6600);
 const Color kBrandOrangeDark = Color(0xFFE85A00);
@@ -4929,13 +4930,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 final response = snapshot.data!;
                 final type = response.headers['content-type'] ?? '';
                 if (type.startsWith('image/')) return InteractiveViewer(child: Image.memory(response.bodyBytes, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Center(child: Text('This image could not be displayed.'))));
-                return Padding(padding: const EdgeInsets.all(22), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  const Icon(Icons.description_outlined, size: 48, color: Color(0xFF64748B)),
-                  const SizedBox(height: 12),
-                  Text('The protected file was retrieved securely, but this file type (' + type + ') cannot be previewed in this screen.', textAlign: TextAlign.center),
-                  const SizedBox(height: 8),
-                  const Text('Image identity documents can be previewed here. PDF preview still needs a dedicated viewer.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Color(0xFF7B8493))),
-                ]));
+                if (type == 'application/pdf' || type.toLowerCase().contains('pdf')) return AdminPdfPreview(bytes: response.bodyBytes);
+                return Padding(padding: const EdgeInsets.all(22), child: Text('The protected file was retrieved securely, but this file type (' + type + ') is not supported for preview.', textAlign: TextAlign.center));
               },
             )),
           ]),
