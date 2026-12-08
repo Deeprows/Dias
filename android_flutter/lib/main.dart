@@ -4543,99 +4543,238 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   }
 
   void _showAdminModal() {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => DefaultTabController(
+        length: 3,
+        child: StatefulBuilder(builder: (sheetContext, refresh) {
           final pending = _products.where((p) => p['status'] == 'pending').toList();
+          final live = _products.where((p) => p['status'] == 'approved' || p['status'] == 'active').length;
+          final unread = _notifications.where((n) => !n.read).length;
 
-          return Container(
-            height: 500,
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Admin Moderation Center', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    Row(mainAxisSize:MainAxisSize.min,children:[
-                      IconButton(tooltip:'Review admin applications',icon:const Icon(Icons.assignment_ind_outlined,color:kBrandOrange),onPressed:_showAdminApplicationsReview),
-                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
-                    ]),
-                  ],
-                ),
-                Text('Pending Ads Queue (${pending.length})', style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                const Divider(),
-                if (pending.isEmpty)
-                  const Expanded(
-                    child: Center(
-                      child: Text('No pending ads waiting for moderation.'),
-                    ),
-                  )
-                else
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: pending.length,
-                      itemBuilder: (c, i) {
-                        final item = pending[i];
-                        return Card(
-                          margin: const EdgeInsets.symmetric(vertical: 6),
-                          child: Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(item['title'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                Text('${item['price']} · Seller: ${item['seller']}', style: const TextStyle(color: Color(0xFFFF6600), fontSize: 11, fontWeight: FontWeight.bold)),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    ElevatedButton.icon(
-                                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6600)),
-                                      onPressed: () async {
-                                        try {
-                                          await DiasApi.reviewListing((item['id'] ?? '').toString(), status: 'approved');
-                                          await _loadMarketplace();
-                                          if (ctx.mounted) setSheetState(() {});
-                                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Listing approved and published.')));
-                                        } catch (error) {
-                                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Listing approval failed.')));
-                                        }
-                                      },
-                                      icon: const Icon(Icons.check, size: 16, color: Colors.white),
-                                      label: const Text('Approve', style: TextStyle(color: Colors.white, fontSize: 11)),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    OutlinedButton.icon(
-                                      style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-                                      onPressed: () async {
-                                        try {
-                                          await DiasApi.reviewListing((item['id'] ?? '').toString(), status: 'rejected', reason: 'Rejected by admin after review.');
-                                          await _loadMarketplace();
-                                          if (ctx.mounted) setSheetState(() {});
-                                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Listing rejected.')));
-                                        } catch (error) {
-                                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Listing rejection failed.')));
-                                        }
-                                      },
-                                      icon: const Icon(Icons.close, size: 16),
-                                      label: const Text('Reject', style: TextStyle(fontSize: 11)),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-              ],
+          Widget metric(String label, String value, IconData icon, Color tint) => Expanded(
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFE7EBF1))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(width: 34, height: 34, decoration: BoxDecoration(color: tint.withOpacity(.11), borderRadius: BorderRadius.circular(11)), child: Icon(icon, color: tint, size: 18)),
+                const SizedBox(height: 10),
+                Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF172033))),
+                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Color(0xFF7B8493))),
+              ]),
             ),
           );
-        },
+
+          Widget heading(String title, String subtitle) => Padding(
+            padding: const EdgeInsets.fromLTRB(2, 8, 2, 13),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF172033))),
+              const SizedBox(height: 3),
+              Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF7B8493))),
+            ]),
+          );
+
+          Widget action(IconData icon, String title, String subtitle, Color tint, VoidCallback onTap, {String? count}) => Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE7EBF1))),
+                child: Row(children: [
+                  Container(width: 42, height: 42, decoration: BoxDecoration(color: tint.withOpacity(.10), borderRadius: BorderRadius.circular(13)), child: Icon(icon, color: tint)),
+                  const SizedBox(width: 11),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF202938))),
+                    const SizedBox(height: 3),
+                    Text(subtitle, style: const TextStyle(fontSize: 10, color: Color(0xFF7B8493))),
+                  ])),
+                  if (count != null) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5), decoration: BoxDecoration(color: const Color(0xFFFFF1E8), borderRadius: BorderRadius.circular(20)), child: Text(count, style: const TextStyle(color: Color(0xFFE85D04), fontSize: 10, fontWeight: FontWeight.w900))),
+                  const Icon(Icons.chevron_right_rounded, color: Color(0xFF9AA3B2)),
+                ]),
+              ),
+            ),
+          );
+
+          return Container(
+            height: MediaQuery.of(sheetContext).size.height * .96,
+            decoration: const BoxDecoration(color: Color(0xFFF5F7FA), borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+            child: SafeArea(top: false, child: Column(children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 18, 12, 16),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF111827), Color(0xFF26364D)]),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                ),
+                child: Column(children: [
+                  Row(children: [
+                    Container(width: 46, height: 46, decoration: BoxDecoration(color: const Color(0x2AFF6600), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0x66FF6600))), child: const Icon(Icons.admin_panel_settings_rounded, color: Color(0xFFFF914D), size: 25)),
+                    const SizedBox(width: 12),
+                    const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('DIAS CONTROL CENTRE', style: TextStyle(color: Color(0xFFFFA15C), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+                      SizedBox(height: 4),
+                      Text('Admin dashboard', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+                      SizedBox(height: 3),
+                      Text('Marketplace operations & platform oversight', style: TextStyle(color: Color(0xFFB8C1CF), fontSize: 10)),
+                    ])),
+                    IconButton(onPressed: () async { await _loadMarketplace(); if (sheetContext.mounted) refresh(() {}); }, icon: const Icon(Icons.refresh_rounded, color: Colors.white), tooltip: 'Refresh'),
+                    IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close_rounded, color: Colors.white), tooltip: 'Close'),
+                  ]),
+                  const SizedBox(height: 13),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(color: Colors.white.withOpacity(.08), borderRadius: BorderRadius.circular(13), border: Border.all(color: Colors.white.withOpacity(.10))),
+                    child: Row(children: [
+                      const Icon(Icons.verified_user_rounded, color: Color(0xFF54D6A0), size: 16),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text((_currentUser['name'] ?? 'Dias Administrator').toString(), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800))),
+                      const Text('FOUNDER ADMIN', style: TextStyle(color: Color(0xFFFFB27D), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                    ]),
+                  ),
+                ]),
+              ),
+              Container(color: Colors.white, child: const TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                labelColor: Color(0xFFE85D04),
+                unselectedLabelColor: Color(0xFF7B8493),
+                indicatorColor: Color(0xFFFF6600),
+                indicatorWeight: 3,
+                labelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+                tabs: [
+                  Tab(icon: Icon(Icons.space_dashboard_rounded, size: 17), text: 'Overview'),
+                  Tab(icon: Icon(Icons.fact_check_rounded, size: 17), text: 'Moderation'),
+                  Tab(icon: Icon(Icons.groups_rounded, size: 17), text: 'Admin team'),
+                ],
+              )),
+              Expanded(child: TabBarView(children: [
+                ListView(padding: const EdgeInsets.fromLTRB(15, 16, 15, 25), children: [
+                  heading('Platform at a glance', 'A live snapshot of marketplace activity.'),
+                  Row(children: [
+                    metric('PENDING REVIEW', pending.length.toString(), Icons.pending_actions_rounded, const Color(0xFFE85D04)),
+                    const SizedBox(width: 9),
+                    metric('LIVE LISTINGS', live.toString(), Icons.storefront_rounded, const Color(0xFF159B72)),
+                    const SizedBox(width: 9),
+                    metric('TOTAL LISTINGS', _products.length.toString(), Icons.inventory_2_rounded, const Color(0xFF4778D8)),
+                  ]),
+                  const SizedBox(height: 9),
+                  Row(children: [
+                    metric('UNREAD ALERTS', unread.toString(), Icons.notifications_active_rounded, const Color(0xFF8B5CF6)),
+                    const SizedBox(width: 9),
+                    metric('ADMIN ACCESS', 'ACTIVE', Icons.shield_rounded, const Color(0xFF159B72)),
+                  ]),
+                  const SizedBox(height: 20),
+                  heading('Quick actions', 'Your most important admin tasks in one place.'),
+                  action(Icons.fact_check_rounded, 'Review marketplace listings', 'Approve or reject new submissions', const Color(0xFFE85D04), () => DefaultTabController.of(sheetContext).animateTo(1), count: pending.length.toString()),
+                  const SizedBox(height: 9),
+                  action(Icons.groups_rounded, 'Admin applications', 'Review requests to join the admin team', const Color(0xFF4778D8), () { Navigator.pop(sheetContext); _showAdminApplicationsReview(); }),
+                  const SizedBox(height: 9),
+                  action(Icons.notifications_active_rounded, 'Notifications', 'View platform and account alerts', const Color(0xFF8B5CF6), () { Navigator.pop(sheetContext); _openNotifications(); }, count: unread.toString()),
+                  const SizedBox(height: 20),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: const Color(0xFFFFF4EC), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFFFE0CC))),
+                    child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Icon(Icons.lightbulb_outline_rounded, color: Color(0xFFE85D04), size: 20),
+                      SizedBox(width: 10),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Founder control', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF873B0C))),
+                        SizedBox(height: 4),
+                        Text('Admin permissions are verified by the Dias API. A member receives admin access only after an authorised administrator approves the application.', style: TextStyle(fontSize: 10, height: 1.4, color: Color(0xFF8C5839))),
+                      ])),
+                    ]),
+                  ),
+                ]),
+                ListView(padding: const EdgeInsets.fromLTRB(15, 16, 15, 25), children: [
+                  heading('Listing moderation', 'Review new marketplace submissions before publication.'),
+                  if (pending.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 18),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFE7EBF1))),
+                      child: const Column(children: [
+                        Icon(Icons.task_alt_rounded, size: 42, color: Color(0xFF159B72)),
+                        SizedBox(height: 10),
+                        Text('You’re all caught up', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF202938))),
+                        SizedBox(height: 4),
+                        Text('There are no listings waiting for review.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Color(0xFF7B8493))),
+                      ]),
+                    )
+                  else ...pending.map((item) => Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFE7EBF1))),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text((item['title'] ?? 'Untitled listing').toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF202938))),
+                      const SizedBox(height: 5),
+                      Text((item['price'] ?? '').toString() + ' · Seller: ' + (item['seller'] ?? 'Unknown').toString(), style: const TextStyle(fontSize: 10, color: Color(0xFF7B8493))),
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        Expanded(child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF159B72), foregroundColor: Colors.white, elevation: 0, padding: const EdgeInsets.symmetric(vertical: 11), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11))),
+                          onPressed: () async {
+                            try {
+                              await DiasApi.reviewListing((item['id'] ?? '').toString(), status: 'approved');
+                              await _loadMarketplace();
+                              if (sheetContext.mounted) refresh(() {});
+                              if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Listing approved and published.')));
+                            } catch (error) {
+                              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Listing approval failed.')));
+                            }
+                          },
+                          icon: const Icon(Icons.check_rounded, size: 16), label: const Text('Approve', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                        )),
+                        const SizedBox(width: 9),
+                        Expanded(child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFCE3F45), side: const BorderSide(color: Color(0xFFF0C9CC)), padding: const EdgeInsets.symmetric(vertical: 11), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11))),
+                          onPressed: () async {
+                            try {
+                              await DiasApi.reviewListing((item['id'] ?? '').toString(), status: 'rejected', reason: 'Rejected by admin after review.');
+                              await _loadMarketplace();
+                              if (sheetContext.mounted) refresh(() {});
+                              if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Listing rejected.')));
+                            } catch (error) {
+                              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is DiasApiException ? error.message : 'Listing rejection failed.')));
+                            }
+                          },
+                          icon: const Icon(Icons.close_rounded, size: 16), label: const Text('Reject', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                        )),
+                      ]),
+                    ]),
+                  )),
+                ]),
+                ListView(padding: const EdgeInsets.fromLTRB(15, 16, 15, 25), children: [
+                  heading('Administrator team', 'Keep platform access controlled and accountable.'),
+                  Container(
+                    padding: const EdgeInsets.all(15),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFE7EBF1))),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFEAF8F1), borderRadius: BorderRadius.circular(13)), child: const Icon(Icons.verified_user_rounded, color: Color(0xFF159B72))),
+                        const SizedBox(width: 11),
+                        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Founder administrator', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF202938))),
+                          SizedBox(height: 3),
+                          Text('Primary platform authority', style: TextStyle(fontSize: 10, color: Color(0xFF7B8493))),
+                        ])),
+                        const Text('ACTIVE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Color(0xFF159B72))),
+                      ]),
+                      const SizedBox(height: 10),
+                      Text((_currentUser['email'] ?? '').toString(), style: const TextStyle(fontSize: 11, color: Color(0xFF657083))),
+                    ]),
+                  ),
+                  const SizedBox(height: 10),
+                  action(Icons.assignment_ind_rounded, 'Review admin applications', 'Approve or reject member applications', const Color(0xFF4778D8), () { Navigator.pop(sheetContext); _showAdminApplicationsReview(); }),
+                  const SizedBox(height: 12),
+                  Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: const Color(0xFFF0F4FA), borderRadius: BorderRadius.circular(15)), child: const Text('Security: a pending application never grants admin privileges. The server changes a member’s role only after an authorised administrator approves the request.', style: TextStyle(fontSize: 10, height: 1.4, color: Color(0xFF5C6879)))),
+                ]),
+              ])),
+            ])),
+          );
+        }),
       ),
     );
   }
