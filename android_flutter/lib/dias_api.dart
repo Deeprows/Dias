@@ -320,6 +320,23 @@ class DiasApi {
       _jsonRequest('/api/admin/marketplace/config', method: 'PUT', body: values);
 
   static Future<Map<String, dynamic>> fetchAdminMarketplaceConfig() => _jsonRequest('/api/marketplace/config');
+  static Future<void> saveAdminAdCampaigns(List<Map<String, dynamic>> campaigns) async {
+    await _jsonRequest('/api/admin/ad-campaigns', method: 'PUT', body: {'campaigns': campaigns});
+  }
+
+  static Future<http.Response> fetchAdminSellerVerificationDocument(String id) async {
+    final request = http.Request('GET', _uri('/api/admin/seller-verifications/${Uri.encodeComponent(id)}/document'));
+    request.headers.addAll(await _headers(json: false));
+    final streamed = await request.send().timeout(const Duration(seconds: 30));
+    final response = await http.Response.fromStream(streamed);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      Map<String, dynamic> data = {};
+      try { final decoded = jsonDecode(response.body); if (decoded is Map<String, dynamic>) data = decoded; } catch (_) {}
+      throw DiasApiException(data['error'] is String ? data['error'] as String : 'The protected document could not be loaded (${response.statusCode}).', response.statusCode);
+    }
+    return response;
+  }
+
 
   static Future<Map<String, dynamic>> fetchNotifications() => _jsonRequest('/api/notifications');
 
