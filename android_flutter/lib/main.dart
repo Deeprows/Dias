@@ -4853,10 +4853,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       TextFormField(initialValue: (fees['buyerFeePercent'] ?? 0).toString(), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Buyer fee percentage (0–20)'), onChanged: (v) => fees['buyerFeePercent'] = num.tryParse(v) ?? 0),
                       TextFormField(initialValue: ((num.tryParse((fees['buyerFeeFixedMinor'] ?? 0).toString()) ?? 0) / 100).toStringAsFixed(2), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Fixed buyer fee (₦, max 10,000)'), onChanged: (v) => fees['buyerFeeFixedMinor'] = ((num.tryParse(v) ?? 0) * 100).round()),
                       const SizedBox(height: 10),
-                      save('Dias Deal fees', () async => DiasApi.updateAdminMarketplaceConfig({'diasDealFees': {
-                        'buyerFeePercent': num.tryParse((fees['buyerFeePercent'] ?? 0).toString()) ?? 0,
-                        'buyerFeeFixedMinor': (num.tryParse((fees['buyerFeeFixedMinor'] ?? 0).toString()) ?? 0).round(),
-                      }})),
+                      save('Dias Deal fees', () async {
+                        await DiasApi.updateAdminMarketplaceConfig({'diasDealFees': {
+                          'buyerFeePercent': num.tryParse((fees['buyerFeePercent'] ?? 0).toString()) ?? 0,
+                          'buyerFeeFixedMinor': (num.tryParse((fees['buyerFeeFixedMinor'] ?? 0).toString()) ?? 0).round(),
+                        }});
+                      }),
                     ]),
                   ),
                   heading('Advertising campaigns', 'Manage sponsored banners, placements and schedules'),
