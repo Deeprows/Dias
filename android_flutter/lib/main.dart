@@ -688,6 +688,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   Widget _buildScaffold(BuildContext context) {
     final toast = _pushToast;
     return Scaffold(
+      drawer: _buildDiasDrawer(),
       resizeToAvoidBottomInset: true,
       body: ColoredBox(
         color: kBrandOrange,
@@ -803,253 +804,145 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   Widget _buildTopBar() {
     final isHome = _currentIndex == 0;
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(18)),
-        border: const Border(bottom: BorderSide(color: Color(0xFFECE7E0))),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.045), blurRadius: 16, offset: const Offset(0, 5)),
-        ],
-      ),
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Logo, tagline, Sign In, notification bell
-          Row(
-            children: [
+    return Material(
+      color: Colors.white,
+      elevation: 2,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          height: 58,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: const BoxDecoration(gradient: LinearGradient(
+            colors: [Color(0xFF172B3A), Color(0xFF243F50)],
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+          )),
+          child: Row(children: [
+            Builder(builder: (menuContext) => IconButton(
+              tooltip: 'Open menu', visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 38, height: 42),
+              onPressed: () => Scaffold.of(menuContext).openDrawer(),
+              icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 27),
+            )),
+            const SizedBox(width: 7),
+            Expanded(child: Row(children: [
               Container(
-                width: 34,
-                height: 34,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF0E5),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: const Icon(Icons.storefront_rounded, color: Color(0xFFFF6600), size: 23),
+                width: 31, height: 31, alignment: Alignment.center,
+                decoration: BoxDecoration(color: const Color(0xFFFF8A32), borderRadius: BorderRadius.circular(9)),
+                child: const Text('D', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, height: 1)),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Flexible(
-                          child: Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(text: 'DIASPORA ', style: TextStyle(color: Color(0xFF17191F))),
-                                TextSpan(text: 'MALL', style: TextStyle(color: Color(0xFFFF6600))),
-                              ],
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, letterSpacing: 0.3),
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF0E5),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: const Text('MARKETPLACE',
-                              style: TextStyle(color: Color(0xFFB84B00), fontSize: 7.2, fontWeight: FontWeight.w800)),
-                        ),
-                      ],
-                    ),
-                    const Text(
-                      'Shop African. Sell globally. Trade with trust.',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Color(0xFF77736D), fontSize: 9.5, fontWeight: FontWeight.w500),
-                    ),
-                  ],
+              const SizedBox(width: 7),
+              const Text('Dias', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: -0.8, height: 1)),
+            ])),
+            if (!_isLoggedIn)
+              TextButton(
+                onPressed: () => _showAuthModal(),
+                style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                child: const Text('Sign in', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+              )
+            else
+              TextButton(
+                onPressed: () => setState(() => _currentIndex = 4),
+                style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 82),
+                  child: Text((_currentUser['name'] as String).split(' ').first, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                 ),
               ),
-              const SizedBox(width: 6),
-              GestureDetector(
-                onTap: () => _showAuthModal(),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF0E5),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _isLoggedIn ? Icons.verified : Icons.person_outline,
-                        color: const Color(0xFFB84B00),
-                        size: 15,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        _isLoggedIn ? (_currentUser['name'] as String).split(' ').first : 'Sign In',
-                        style: const TextStyle(color: Color(0xFFB84B00), fontSize: 11.5, fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (!_isLoggedIn) ...[
-                const SizedBox(width: 5),
-                GestureDetector(
-                  onTap: () => _showAuthModal(initialRegister: true),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF17191F),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Text(
-                      'Register',
-                      style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(width: 6),
-              GestureDetector(
-                onTap: _openNotifications,
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF4F1EC),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Badge(
-                    isLabelVisible: _unreadCount > 0,
-                    label: Text('$_unreadCount'),
-                    backgroundColor: Colors.red,
-                    child: const Icon(Icons.notifications_none, color: Color(0xFF33363D), size: 21),
-                  ),
-                ),
-              ),
-              if (_isAdmin) ...[
-                const SizedBox(width: 6),
-                GestureDetector(
-                  onTap: _showAdminModal,
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF4F1EC),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.admin_panel_settings, color: Color(0xFFB84B00), size: 20),
-                  ),
-                ),
-              ],
-            ],
-          ),
-
-          if (isHome) ...[
-          const SizedBox(height: 8),
-
-          // Location & Search row
-          Row(
-            children: [
-              GestureDetector(
-                onTap: _showLocationPicker,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF7F5F1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE8E2D9)),
-                  ),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 104),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            _selectedCity,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black87),
-                          ),
-                        ),
-                        const Icon(Icons.arrow_drop_down, size: 18),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Container(
-                  height: 38,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          onChanged: (v) => setState(() => _searchQuery = v),
-                          decoration: InputDecoration(
-                            hintText: _tr('search'),
-                            hintStyle: const TextStyle(fontSize: 12, color: Colors.grey),
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
-                          ),
-                        ),
-                      ),
-                      if (_searchQuery.isNotEmpty)
-                        GestureDetector(
-                          onTap: () => setState(() => _searchQuery = ''),
-                          child: const Icon(Icons.close, color: Colors.grey, size: 18),
-                        )
-                      else ...[
-                        const Icon(Icons.mic_none, color: Colors.black87, size: 19),
-                        const SizedBox(width: 6),
-                        const Icon(Icons.search, color: Colors.grey, size: 20),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 8),
-
-          // Quick action chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const ClampingScrollPhysics(),
-            child: Row(
-              children: [
-                _buildQuickChip('🔍 ${_tr('niche')}', () => setState(() { _selectedCategory = 'trending'; _isFullSkillsPageOpen = false; _currentIndex = 0; })),
-                const SizedBox(width: 6),
-                _buildQuickChip('💸 ${_tr('howToSell')}', _showPostAdModal),
-                const SizedBox(width: 6),
-                _buildQuickChip('💻 ${_tr('applyJob')}', () => setState(() { _selectedCategory = 'services'; _isFullSkillsPageOpen = false; _currentIndex = 0; })),
-                const SizedBox(width: 6),
-                _buildQuickChip('🛒 ${_tr('howToBuy')}', () => _showInfo('How to buy', 'Browse approved listings, message the seller on Dias or use the seller contact details, then agree on payment and delivery directly. Verify the item and seller before paying.')),
-                const SizedBox(width: 6),
-                _buildQuickChip('🌟 ${_tr('skills')}', () => setState(() { _isFullSkillsPageOpen = true; _currentIndex = 0; })),
-                const SizedBox(width: 6),
-                _buildQuickChip('🛡️ Payment safety', _showEscrowInfo),
-                const SizedBox(width: 6),
-                _buildQuickChip('💼 ${_tr('plans')}', _showUpgradePlansModal),
-              ],
+            const SizedBox(width: 2),
+            IconButton(
+              tooltip: 'Notifications', visualDensity: VisualDensity.compact,
+              onPressed: _openNotifications,
+              icon: Badge(isLabelVisible: _unreadCount > 0, label: Text('$_unreadCount'), backgroundColor: const Color(0xFFFF6B35),
+                child: const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 24)),
             ),
+            if (_isAdmin) IconButton(tooltip: 'Admin', visualDensity: VisualDensity.compact, onPressed: _showAdminModal, icon: const Icon(Icons.admin_panel_settings_outlined, color: Colors.white)),
+          ]),
+        ),
+        Container(
+          color: const Color(0xFF243F50),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          child: Container(
+            height: 43,
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(9), border: Border.all(color: const Color(0xFFFFA45E), width: 1.2)),
+            child: Row(children: [
+              Expanded(child: TextField(
+                onChanged: (value) => setState(() => _searchQuery = value),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(hintText: _tr('search'), hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF777777)), border: InputBorder.none, contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11), isDense: true),
+              )),
+              Container(width: 45, height: 43, decoration: const BoxDecoration(color: Color(0xFFFFA45E), borderRadius: BorderRadius.horizontal(right: Radius.circular(8))),
+                child: const Icon(Icons.search_rounded, color: Color(0xFF253B49), size: 23)),
+            ]),
           ),
-          ],
-        ],
-      ),
+        ),
+        if (isHome) Container(
+          color: const Color(0xFFF7F5F1),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(children: [
+            const Icon(Icons.location_on_outlined, size: 16, color: Color(0xFF555555)),
+            const SizedBox(width: 4),
+            Expanded(child: GestureDetector(
+              onTap: _showLocationPicker,
+              child: Text('Deliver to \${_selectedCity.replaceAll(' 🇳🇬', '')}  ▾', maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11.5, color: Color(0xFF30343A), fontWeight: FontWeight.w600)),
+            )),
+            const Text('Shop by category', style: TextStyle(fontSize: 11, color: Color(0xFF666666))),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _buildDiasDrawer() {
+    Widget item(IconData icon, String label, VoidCallback action, {bool emphasized = false}) => ListTile(
+      dense: true,
+      leading: Icon(icon, color: emphasized ? kBrandOrange : const Color(0xFF48545D), size: 21),
+      title: Text(label, style: TextStyle(fontSize: 14, fontWeight: emphasized ? FontWeight.w800 : FontWeight.w600, color: const Color(0xFF202830))),
+      onTap: action,
+    );
+    void go(BuildContext drawerContext, VoidCallback action) { Navigator.pop(drawerContext); action(); }
+
+    return Drawer(
+      width: 300, backgroundColor: Colors.white,
+      child: SafeArea(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(20, 22, 16, 20),
+          decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF172B3A), Color(0xFF29495A)])),
+          child: Row(children: [
+            Container(width: 42, height: 42, alignment: Alignment.center,
+              decoration: BoxDecoration(color: const Color(0xFFFF8A32), borderRadius: BorderRadius.circular(12)),
+              child: const Text('D', style: TextStyle(color: Colors.white, fontSize: 29, fontWeight: FontWeight.w900))),
+            const SizedBox(width: 11),
+            const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Dias', style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900)),
+              Text('Shop African. Sell globally.', style: TextStyle(color: Colors.white70, fontSize: 11)),
+            ]),
+          ]),
+        ),
+        if (!_isLoggedIn)
+          item(Icons.login_rounded, 'Sign in to your account', () => go(context, _showAuthModal), emphasized: true)
+        else
+          item(Icons.account_circle_outlined, 'My profile', () => go(context, () => setState(() => _currentIndex = 4)), emphasized: true),
+        const Divider(height: 1),
+        const Padding(padding: EdgeInsets.fromLTRB(18, 15, 18, 5), child: Text('DISCOVER DIAS', style: TextStyle(fontSize: 10, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: Color(0xFF858B91)))),
+        Expanded(child: ListView(padding: EdgeInsets.zero, children: [
+          item(Icons.storefront_outlined, 'All marketplace', () => go(context, () => setState(() { _currentIndex = 0; _selectedCategory = 'All'; _isFullSkillsPageOpen = false; }))),
+          item(Icons.local_fire_department_outlined, 'Trending', () => go(context, () => setState(() { _currentIndex = 0; _selectedCategory = 'trending'; _isFullSkillsPageOpen = false; }))),
+          item(Icons.work_outline_rounded, 'Jobs & services', () => go(context, () => setState(() { _currentIndex = 0; _selectedCategory = 'services'; _isFullSkillsPageOpen = false; }))),
+          item(Icons.workspace_premium_outlined, 'Skills & portfolios', () => go(context, () => setState(() { _currentIndex = 0; _isFullSkillsPageOpen = true; }))),
+          item(Icons.bookmark_border_rounded, 'Saved items', () => go(context, () => setState(() => _currentIndex = 1))),
+          item(Icons.chat_bubble_outline_rounded, 'Messages', () => go(context, () => setState(() => _currentIndex = 3))),
+          const Divider(height: 1),
+          const Padding(padding: EdgeInsets.fromLTRB(18, 13, 18, 5), child: Text('SELL & SUPPORT', style: TextStyle(fontSize: 10, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: Color(0xFF858B91)))),
+          item(Icons.add_business_outlined, 'Sell on Dias', () => go(context, _showPostAdModal), emphasized: true),
+          item(Icons.shopping_bag_outlined, 'How to buy', () => go(context, () => _showInfo('How to buy', 'Browse approved listings, message the seller, and agree on payment and delivery. Verify the item and seller before paying.'))),
+          item(Icons.shield_outlined, 'Payment safety', () => go(context, _showEscrowInfo)),
+          item(Icons.card_membership_outlined, 'Seller plans', () => go(context, _showUpgradePlansModal)),
+          if (_isAdmin) item(Icons.admin_panel_settings_outlined, 'Admin dashboard', () => go(context, _showAdminModal)),
+        ])),
+        const Divider(height: 1),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12), child: Text('Dias marketplace', style: TextStyle(color: Colors.grey.shade600, fontSize: 11))),
+      ])),
     );
   }
 
