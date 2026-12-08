@@ -127,7 +127,7 @@ class SellSupportPage extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(name, style: const TextStyle(color: _ink, fontSize: 17, fontWeight: FontWeight.w900)),
             const SizedBox(height: 5),
-            Text('$currency\${price.toStringAsFixed(0)} / month', style: const TextStyle(color: _orange, fontSize: 21, fontWeight: FontWeight.w900)),
+            Text('$currency${price.toStringAsFixed(0)} / month', style: const TextStyle(color: _orange, fontSize: 21, fontWeight: FontWeight.w900)),
             const Divider(height: 22),
             _benefit('$limit active listings'),
             _benefit('$boosts monthly listing boosts'),
