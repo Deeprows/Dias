@@ -60,6 +60,7 @@ typedef DiasporaAuthCallback = void Function(DiasporaAuthResult result);
 Future<void> showDiasporaAuthDialog(
   BuildContext context, {
   bool initialRegister = false,
+  bool initialProfile = false,
   required DiasporaAuthCallback onAuthenticated,
   Future<String?> Function()? onPickIdDocument,
 }) {
@@ -68,6 +69,7 @@ Future<void> showDiasporaAuthDialog(
       fullscreenDialog: true,
       builder: (_) => _AuthFlow(
         initialRegister: initialRegister,
+        initialProfile: initialProfile,
         onAuthenticated: onAuthenticated,
         onPickIdDocument: onPickIdDocument,
       ),
@@ -113,11 +115,13 @@ const List<String> _idTypes = [
 class _AuthFlow extends StatefulWidget {
   const _AuthFlow({
     required this.initialRegister,
+    required this.initialProfile,
     required this.onAuthenticated,
     this.onPickIdDocument,
   });
 
   final bool initialRegister;
+  final bool initialProfile;
   final DiasporaAuthCallback onAuthenticated;
   final Future<String?> Function()? onPickIdDocument;
 
@@ -155,8 +159,58 @@ class _AuthFlowState extends State<_AuthFlow> {
   String? _profilePhotoPath;
   String? _profilePhotoUrl;
   Map<String, dynamic>? _googleDiasUser;
+  String _verificationStatus = 'not_submitted';
+  String _reviewNote = '';
   bool _agreePrivacy = false;
   bool _agreeTerms = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialProfile) {
+      _stage = _Stage.profile;
+      _loadExistingAccount();
+    }
+  }
+
+  Future<void> _loadExistingAccount() async {
+    setState(() => _busy = true);
+    try {
+      final me = Map<String, dynamic>.from((await DiasApi.me())['user'] as Map);
+      final verification = await DiasApi.fetchSellerVerification();
+      final submission = verification['submission'] is Map
+          ? Map<String, dynamic>.from(verification['submission'] as Map)
+          : <String, dynamic>{};
+      final status = (verification['status'] ?? me['sellerVerificationStatus'] ?? 'not_submitted').toString();
+      if (!mounted) return;
+      setState(() {
+        _googleDiasUser = me;
+        _email.text = (me['email'] ?? '').toString();
+        _pName.text = (submission['legal_name'] ?? me['displayName'] ?? '').toString();
+        _pPhone.text = (submission['phone'] ?? me['phone'] ?? '').toString();
+        _pAddress.text = (submission['address'] ?? me['address'] ?? '').toString();
+        _pBio.text = (me['bio'] ?? '').toString();
+        _country = (submission['country_code'] ?? me['countryCode'] ?? 'NG').toString();
+        final savedProfession = (submission['profession'] ?? me['profession'] ?? '').toString();
+        if (_professions.any((p) => p.value == savedProfession)) _profession = savedProfession;
+        final savedIdType = (submission['id_type'] ?? '').toString();
+        if (_idTypes.contains(savedIdType)) _idType = savedIdType;
+        _profilePhotoUrl = (me['photoURL'] ?? '').toString();
+        _verificationStatus = status;
+        _reviewNote = (submission['admin_note'] ?? '').toString();
+        _stage = status == 'pending_review' || status == 'approved'
+            ? _Stage.review
+            : _Stage.profile;
+      });
+    } catch (error) {
+      if (mounted) setState(() {
+        _stage = _Stage.profile;
+        _errors = {'profile': error is DiasApiException ? error.message : 'Your Dias profile could not be loaded. Please try again.'};
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -272,8 +326,9 @@ class _AuthFlowState extends State<_AuthFlow> {
       _pPhone.text = (user['phone'] ?? '').toString();
       if (!mounted) return;
       final verificationStatus = (user['sellerVerificationStatus'] ?? 'not_submitted').toString();
-      final profileCompleted = user['profileCompleted'] == true;
-      if (profileCompleted || verificationStatus == 'approved' || verificationStatus == 'pending_review') {
+      _verificationStatus = verificationStatus;
+      // Completing basic account details must not hide the seller verification form.
+      if (verificationStatus == 'approved' || verificationStatus == 'pending_review') {
         widget.onAuthenticated(DiasporaAuthResult(
           uid: (user['uid'] ?? user['id'] ?? '').toString(),
           name: (user['displayName'] ?? '').toString(),
@@ -323,10 +378,14 @@ class _AuthFlowState extends State<_AuthFlow> {
   Future<void> _submitProfile() async {
     FocusScope.of(context).unfocus();
     final errs = <String, String>{};
+    if (_verificationStatus == 'approved' || _verificationStatus == 'pending_review') {
+      setState(() => _errors = {'profile': 'Your application is already submitted. Check its status from your Dias account.'});
+      return;
+    }
     if (_pName.text.trim().length < 2) errs['pName'] = 'Enter your legal full name.';
     if (_pPhone.text.trim().length < 7) errs['pPhone'] = 'Enter a valid phone number.';
     if (_pAddress.text.trim().isEmpty) errs['pAddress'] = 'Enter your physical address.';
-    if (_profilePhotoPath == null) errs['pPhoto'] = 'Choose a profile photo to upload.';
+    if (_profilePhotoPath == null && (_profilePhotoUrl ?? '').isEmpty) errs['pPhoto'] = 'Choose a profile photo to upload.';
     if (_docPath == null) errs['doc'] = 'Please attach your identity document.';
     if (_pIdNumber.text.trim().isEmpty) errs['pId'] = 'Enter your ID number.';
     if (!(_agreePrivacy && _agreeTerms)) errs['agree'] = 'Please agree to the Terms of Use and Privacy Policy.';
@@ -337,7 +396,9 @@ class _AuthFlowState extends State<_AuthFlow> {
 
     setState(() { _errors = {}; _busy = true; });
     try {
-      final photoUrl = await ImageUploader.upload(XFile(_profilePhotoPath!), purpose: 'profile');
+      final photoUrl = _profilePhotoPath != null
+          ? await ImageUploader.upload(XFile(_profilePhotoPath!), purpose: 'profile')
+          : _profilePhotoUrl!;
       final document = await DiasApi.uploadPrivateFile(
         filePath: _docPath!,
         fileName: _docName ?? 'identity-document',
@@ -370,6 +431,8 @@ class _AuthFlowState extends State<_AuthFlow> {
         country: _country,
         profession: _profession,
       ));
+      _verificationStatus = 'pending_review';
+      _reviewNote = '';
       _setStage(_Stage.review);
     } catch (error) {
       if (mounted) setState(() => _errors = {'profile': error is DiasApiException ? error.message : 'Your seller verification could not be submitted.'});
@@ -730,7 +793,7 @@ class _AuthFlowState extends State<_AuthFlow> {
         OutlinedButton.icon(
           onPressed: _busy ? null : _pickProfilePhoto,
           icon: Icon(_profilePhotoPath == null ? Icons.add_a_photo_outlined : Icons.check_circle_outline),
-          label: Text(_profilePhotoPath == null ? 'Choose profile photo *' : 'Profile photo selected'),
+          label: Text(_profilePhotoPath != null ? 'Profile photo selected' : ((_profilePhotoUrl ?? '').isNotEmpty ? 'Change profile photo' : 'Choose profile photo *')),
           style: OutlinedButton.styleFrom(
             foregroundColor: _orangeDeep,
             padding: const EdgeInsets.symmetric(vertical: 14),
@@ -897,6 +960,8 @@ class _AuthFlowState extends State<_AuthFlow> {
 
   Widget _buildReviewBody() {
     final name = _pName.text.trim().isEmpty ? 'there' : _pName.text.trim();
+    final approved = _verificationStatus == 'approved';
+    final rejected = _verificationStatus == 'rejected';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -916,25 +981,43 @@ class _AuthFlowState extends State<_AuthFlow> {
           ),
         ),
         const SizedBox(height: 24),
-        const Text(
-          'Account Under Review',
+        Text(
+          approved ? 'Seller Profile Approved' : rejected ? 'Verification Needs Attention' : 'Account Under Review',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: _ink),
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: _ink),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: approved ? const Color(0xFFE8F7EE) : rejected ? const Color(0xFFFFEEEE) : const Color(0xFFFFF3E8),
+            borderRadius: BorderRadius.circular(30),
+          ),
+          child: Text(
+            approved ? 'APPROVED' : rejected ? 'REJECTED' : 'PENDING REVIEW',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11,
+              color: approved ? const Color(0xFF15803D) : rejected ? _danger : _orangeDeep),
+          ),
         ),
         const SizedBox(height: 14),
-        Text.rich(
-          TextSpan(
-            children: [
-              const TextSpan(text: 'Thank you, '),
-              TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w800, color: _ink)),
-              const TextSpan(
-                text: '. Your identification documents and profile details have been submitted securely to the Diaspora Mall moderation team.',
-              ),
-            ],
-          ),
+        Text(
+          approved
+              ? 'Congratulations, $name. Your seller profile has been approved. You can now access seller features.'
+              : rejected
+                  ? 'Your seller verification needs an update. Review the note below, correct your details and submit again.'
+                  : 'Thank you, $name. Your identification documents and profile details have been submitted securely to the Diaspora Mall moderation team.',
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 16, height: 1.5, color: _muted),
         ),
+        if (_reviewNote.trim().isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: const Color(0xFFFFF3E8), borderRadius: BorderRadius.circular(14)),
+            child: Text('Dias review note: $_reviewNote', style: const TextStyle(color: _body, fontSize: 13)),
+          ),
+        ],
         const SizedBox(height: 22),
         Container(
           width: double.infinity,
@@ -956,11 +1039,18 @@ class _AuthFlowState extends State<_AuthFlow> {
           ),
         ),
         const SizedBox(height: 26),
-        _PrimaryButton(
-          label: 'Return to Dashboard',
-          expand: false,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        if (rejected)
+          _PrimaryButton(
+            label: 'Update Details & Resubmit',
+            expand: false,
+            onPressed: () => _setStage(_Stage.profile),
+          )
+        else
+          _PrimaryButton(
+            label: 'Return to Dashboard',
+            expand: false,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
         const SizedBox(height: 8),
       ],
     );
