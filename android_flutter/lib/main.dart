@@ -4679,13 +4679,15 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           final purpose = (row['purpose'] ?? '').toString();
           if (purpose == 'listing_promotion') {
             final packages = List<Map<String, dynamic>>.from(config['promotionPackages'] as List? ?? const []);
-            final package = packages.where((item) => item['id'].toString() == (row['package_id'] ?? '').toString()).firstOrNull;
-            if (package == null) throw DiasApiException('The matching promotion package is missing. Update the package in the web admin before approving this payment.');
+            final matches = packages.where((item) => item['id'].toString() == (row['package_id'] ?? '').toString()).toList();
+            if (matches.isEmpty) throw DiasApiException('The matching promotion package is missing. Update the package in the web admin before approving this payment.');
+            final package = matches.first;
             await DiasApi.reviewAdminPaymentRequest(id, status: action, planName: (row['package_name'] ?? '').toString(), durationDays: (package['durationDays'] as num? ?? 7).toInt());
           } else {
             final plans = List<Map<String, dynamic>>.from(config['sellerPlans'] as List? ?? const []);
-            final plan = plans.where((item) => item['id'].toString() == (row['package_id'] ?? '').toString()).firstOrNull;
-            if (plan == null) throw DiasApiException('The matching seller plan is missing. Update the plan in the web admin before approving this payment.');
+            final matches = plans.where((item) => item['id'].toString() == (row['package_id'] ?? '').toString()).toList();
+            if (matches.isEmpty) throw DiasApiException('The matching seller plan is missing. Update the plan in the web admin before approving this payment.');
+            final plan = matches.first;
             await DiasApi.reviewAdminPaymentRequest(id, status: action, planId: (plan['id'] ?? '').toString(), planName: (plan['name'] ?? row['package_name'] ?? '').toString(), listingLimit: (plan['listingLimit'] as num? ?? 5).toInt(), boostsRemaining: (plan['monthlyBoosts'] as num? ?? 0).toInt());
           }
         } else {
