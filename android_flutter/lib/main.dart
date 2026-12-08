@@ -153,6 +153,50 @@ class DiasporaMallApp extends StatelessWidget {
   }
 }
 
+class _SellerVerificationCard extends StatelessWidget {
+  const _SellerVerificationCard({required this.status, required this.profileImage, required this.onTap});
+  final String status;
+  final String profileImage;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final approved = status == 'approved';
+    final pending = status == 'pending_review';
+    final rejected = status == 'rejected';
+    final label = approved ? 'Approved' : pending ? 'Pending review' : rejected ? 'Rejected – update required' : 'Not submitted';
+    final description = approved
+        ? 'Your seller profile is approved. Your profile photo is saved.'
+        : pending
+            ? 'Your documents are with the Dias review team. Return here to track progress.'
+            : rejected
+                ? 'Your application needs attention. Update your details and submit it again.'
+                : 'Complete your details, add a profile photo and submit your ID when ready.';
+    final color = approved ? const Color(0xFF15803D) : rejected ? Colors.red.shade700 : const Color(0xFFFF6600);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFECE7E0))),
+      child: Row(children: [
+        CircleAvatar(radius: 25,
+          backgroundColor: const Color(0xFFFFF1E6),
+          backgroundImage: profileImage.startsWith('http') ? NetworkImage(profileImage) : null,
+          child: profileImage.startsWith('http') ? null : const Icon(Icons.verified_user_outlined, color: Color(0xFFFF6600))),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Seller profile & verification', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+          const SizedBox(height: 4),
+          Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 11)),
+          const SizedBox(height: 3),
+          Text(description, style: const TextStyle(color: Color(0xFF73777F), fontSize: 10.5, height: 1.35)),
+        ])),
+        IconButton(tooltip: 'Open seller verification', onPressed: onTap,
+          icon: const Icon(Icons.chevron_right, color: Color(0xFFFF6600))),
+      ]),
+    );
+  }
+}
+
 class MainHomeScreen extends StatefulWidget {
   const MainHomeScreen({super.key});
 
@@ -3682,6 +3726,15 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         LanguageSettingsCard(currentLang: _lang, onChanged: _setLanguage),
         const SizedBox(height: 12),
 
+        if (_isLoggedIn) ...[
+          _SellerVerificationCard(
+            status: verificationStatus,
+            profileImage: (_currentUser['profileImage'] ?? '').toString(),
+            onTap: _showSellerVerificationModal,
+          ),
+          const SizedBox(height: 12),
+        ],
+
         // CloudFlare secured account
         SecureAccountCard(
           isLoggedIn: _isLoggedIn,
@@ -3765,6 +3818,22 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   }
 
   // SIGN IN AND REGISTRATION (see auth_screens.dart)
+  void _showSellerVerificationModal() {
+    showDiasporaAuthDialog(
+      context,
+      initialProfile: true,
+      onPickIdDocument: () async {
+        final picked = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+          allowMultiple: false,
+        );
+        return picked?.files.single.path;
+      },
+      onAuthenticated: (_) => unawaited(_restoreDiasSession()),
+    );
+  }
+
   void _showAuthModal({bool initialRegister = false}) {
     showDiasporaAuthDialog(
       context,
