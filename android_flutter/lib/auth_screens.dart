@@ -195,7 +195,9 @@ class _AuthFlowState extends State<_AuthFlow> {
         if (_professions.any((p) => p.value == savedProfession)) _profession = savedProfession;
         final savedIdType = (submission['id_type'] ?? '').toString();
         if (_idTypes.contains(savedIdType)) _idType = savedIdType;
-        _profilePhotoUrl = (me['photoURL'] ?? '').toString();
+        // A Google avatar URL is not a Dias-hosted verification photo.
+        // Ask the member to choose a photo that can be uploaded to Dias storage.
+        _profilePhotoUrl = '';
         _verificationStatus = status;
         _reviewNote = (submission['admin_note'] ?? '').toString();
         _stage = status == 'pending_review' || status == 'approved'
@@ -700,6 +702,15 @@ class _AuthFlowState extends State<_AuthFlow> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_verificationStatus == 'rejected' && _reviewNote.trim().isNotEmpty) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(color: const Color(0xFFFFEEEE), borderRadius: BorderRadius.circular(14)),
+            child: Text('Dias review note: $_reviewNote', style: const TextStyle(color: _danger, fontSize: 13)),
+          ),
+          const SizedBox(height: 14),
+        ],
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
