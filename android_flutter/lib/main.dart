@@ -4,6 +4,7 @@ import 'dart:io' show File;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -4548,6 +4549,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           _adminOperationTile(menuContext, Icons.account_balance_wallet_rounded, 'Seller payouts', 'Review and process Paystack transfers', 'payouts', const Color(0xFFE85D04)),
           _adminOperationTile(menuContext, Icons.gavel_rounded, 'Order disputes', 'Review buyer and seller cases', 'disputes', const Color(0xFFB45309)),
           _adminOperationTile(menuContext, Icons.trending_up_rounded, 'Revenue & transactions', 'Inspect confirmed marketplace transactions', 'revenue', const Color(0xFF7C3AED)),
+          _adminOperationTile(menuContext, Icons.settings_suggest_rounded, 'Plans, fees & advertising', 'Edit seller plans, promotions, Dias Deal fees and campaigns', 'settings', const Color(0xFF0F766E)),
         ])),
       ),
     );
@@ -4569,6 +4571,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   }
 
   Future<void> _showAdminRecordsSheet(String kind) async {
+    if (kind == 'settings') { _showAdminMarketplaceSettings(); return; }
     late Future<Map<String, dynamic>> future;
     late String title;
     late String listKey;
@@ -4629,7 +4632,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       const SizedBox(height: 5),
                       Text(secondary, style: const TextStyle(fontSize: 10, height: 1.4, color: Color(0xFF7B8493))),
                       if (kind == 'disputes') Padding(padding: const EdgeInsets.only(top: 8), child: Text((row['details'] ?? '').toString(), maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xFF475467)))),
-                      if (kind == 'verifications' && row['hasDocument'] == true) const Padding(padding: EdgeInsets.only(top: 7), child: Text('Identity document attached. Open web admin to inspect the protected document.', style: TextStyle(fontSize: 9, color: Color(0xFF4778D8)))),
+                      if (kind == 'verifications' && row['hasDocument'] == true) Padding(padding: const EdgeInsets.only(top: 8), child: _adminActionButton('View protected ID document', const Color(0xFF4778D8), () => _showAdminVerificationDocument(id, primary))),
                       if ((isPending || (kind == 'disputes' && status == 'reviewing')) && kind != 'revenue') ...[
                         const SizedBox(height: 11),
                         Wrap(spacing: 8, runSpacing: 7, children: [
