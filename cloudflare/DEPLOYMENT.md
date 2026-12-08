@@ -70,15 +70,30 @@ Firebase Firestore and Firebase Storage are not marketplace data stores. Listing
 
 ## 4. Bootstrap the first administrator safely
 
-First register the intended administrator account through the app and complete email verification. Then run this one-time statement against the production D1 database, replacing the placeholder with the exact email address of that account:
+The founder's first administrator account is `deeprows@gmail.com`. This is a one-time server-side role change, not a public registration option. The account must already exist from successful Google sign-in and have a verified Gmail identity. In the Cloudflare dashboard, open **Workers & Pages → D1 → diaspora-mall → Console** and run:
 
 ```sql
 UPDATE users
 SET role = 'admin', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-WHERE email = lower('YOUR_VERIFIED_ADMIN_EMAIL')
+WHERE email = lower('deeprows@gmail.com')
   AND email_verified = 1
   AND disabled_at IS NULL;
 ```
+
+Then verify the result:
+
+```sql
+SELECT email, role, email_verified, disabled_at
+FROM users
+WHERE email = lower('deeprows@gmail.com');
+```
+
+The result must show `role = admin`, `email_verified = 1`, and `disabled_at` as NULL. If no row is returned, sign into Dias once with that Gmail account first. Never grant admin access from a client-side profile field or public registration form.
+
+## 5. Administrator applications
+
+Apply migration `0010_admin_applications.sql` to the production D1 database before deploying the updated Worker. Members sign in with their verified Gmail account, submit their experience and reason for applying from **Profile → Apply for Admin Position**, and remain ordinary members while the application is pending. Existing administrators receive an in-app notification. Only an existing administrator can approve or reject an application; approval updates the member's role in D1 and sends the applicant an in-app notification. Administrators use the same Gmail sign-in and open **Profile → Admin Login**. No separate admin password is created.
+
 
 Verify the change:
 
@@ -90,7 +105,7 @@ WHERE email = lower('YOUR_VERIFIED_ADMIN_EMAIL');
 
 The API checks the role stored in D1 on every administrator request. Never grant admin access from a client-side profile field or public registration form.
 
-## 5. Verify the live services
+## 6. Verify the live services
 
 After deploying, check:
 
