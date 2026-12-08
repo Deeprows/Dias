@@ -368,9 +368,16 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           } catch (_) {}
         }
         final rawSpecs = attributes['specs'];
-        final specs = rawSpecs is Map
-            ? Map<String, dynamic>.from(rawSpecs)
-            : attributes;
+        final specs = <String, dynamic>{
+          for (final entry in attributes.entries)
+            if (entry.key != 'specs' &&
+                entry.value != null &&
+                entry.value is! Map &&
+                entry.value is! List &&
+                entry.value.toString().trim().isNotEmpty)
+              entry.key: entry.value,
+          if (rawSpecs is Map) ...Map<String, dynamic>.from(rawSpecs),
+        };
         byId[id] = {
           'id': id,
           'title': (row['title'] ?? '').toString(),
@@ -4898,6 +4905,22 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     );
   }
 
+  Widget _detailMetaChip(IconData icon, String label) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF3F5F4),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 12, color: Colors.blueGrey),
+        const SizedBox(width: 5),
+        Text(label, style: const TextStyle(fontSize: 10, color: Colors.blueGrey, fontWeight: FontWeight.w600)),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
@@ -4947,7 +4970,19 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                 ),
                 const SizedBox(height: 6),
                 Text(item['title'] as String, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 6,
+                  children: [
+                    _detailMetaChip(Icons.sell_outlined, (item['condition'] ?? 'Condition not specified').toString()),
+                    if ((item['category'] ?? '').toString().isNotEmpty)
+                      _detailMetaChip(Icons.category_outlined, (item['subcategory'] ?? item['category']).toString()),
+                    _detailMetaChip(Icons.visibility_outlined, '${item['views'] ?? 0} views'),
+                    _detailMetaChip(Icons.favorite_border, '${item['likes'] ?? 0} saved'),
+                  ],
+                ),
+                const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -5074,9 +5109,18 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                 const SizedBox(height: 6),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const CircleAvatar(backgroundColor: Color(0xFFFF6600), child: Icon(Icons.store, color: Colors.white)),
-                  title: Text(item['seller'] as String? ?? 'Verified Seller', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  leading: CircleAvatar(
+                    backgroundColor: const Color(0xFFFF6600),
+                    backgroundImage: (item['sellerPhoto'] as String? ?? '').isNotEmpty
+                        ? NetworkImage(item['sellerPhoto'] as String)
+                        : null,
+                    child: (item['sellerPhoto'] as String? ?? '').isEmpty
+                        ? const Icon(Icons.store, color: Colors.white)
+                        : null,
+                  ),
+                  title: Text(item['seller'] as String? ?? 'Dias Seller', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                   subtitle: Text(item['sellerVerified'] == true ? 'Dias verified seller' : 'Dias marketplace seller', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                  trailing: const Icon(Icons.chevron_right, color: Colors.grey),
                 ),
 
                 const SizedBox(height: 16),
