@@ -23,7 +23,7 @@ dependencies:
 
 dependency_overrides:
   # pdfx 2.10 uses Matrix4 double-precision helpers added after vector_math 2.1.4.
-  vector_math: ^2.2.0
+  vector_math: 2.2.0
   # Newer releases need Kotlin 2.1 / AGP 8.5, which Flutter 3.24 does not use.
   shared_preferences_android: 2.3.3
 
