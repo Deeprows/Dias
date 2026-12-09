@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'dias_api.dart';
 
 class ProductDiscussionSection extends StatefulWidget {
@@ -89,6 +90,7 @@ class _ProductDiscussionSectionState extends State<ProductDiscussionSection> {
         const Text('Ask the seller for more details or request a fresh video before deciding to buy.',
           style: TextStyle(fontSize: 11, color: Colors.black54, height: 1.4)),
         const SizedBox(height: 12),
+        if (!_canReply || _replyTo != null) ...[
         if (!_canReply) Wrap(spacing: 8, children: [
           ChoiceChip(label: const Text('Ask a question'), selected: _mode == 'comment',
             onSelected: (_) => setState(() { _mode = 'comment'; _replyTo = null; })),
@@ -122,6 +124,9 @@ class _ProductDiscussionSectionState extends State<ProductDiscussionSection> {
           icon: _sending ? const SizedBox(width: 16,height: 16,child: CircularProgressIndicator(strokeWidth: 2,color: Colors.white)) : const Icon(Icons.send,size:16),
           label: Text(_replyTo != null ? 'Send seller reply' : _mode == 'video_request' ? 'Request video' : 'Post question'),
           style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF6600)))),
+        ],
+        if (_canReply && _replyTo == null) const Text('Select “Reply to buyer” on a question below to respond with details or a video link.',
+          style: TextStyle(fontSize: 11, color: Colors.black54)),
         const Divider(height: 26),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           const Text('Community discussion', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
@@ -232,7 +237,7 @@ class _InlineProductVideoState extends State<InlineProductVideo> {
         onPressed: () async {
           final uri = Uri.tryParse(widget.url);
           if (uri != null && uri.scheme == 'https') {
-            await DiasApi.openExternalVideo(uri);
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
           }
         },
         icon: const Icon(Icons.play_circle_outline, size: 17),
