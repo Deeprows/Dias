@@ -1868,6 +1868,47 @@ async function marketplaceRoutes(request, env, url) {
     return response(request,env,{listings,orders,revenueMinor:Number(revenue?.total||0),topListings:top.results});
   }
 
+  const listingDiscussion=path.match(/^\\/api\\/listings\\/([a-f0-9-]+)\\/discussion$/i);
+  if(listingDiscussion && request.method==="GET"){
+    const listing=await env.DB.prepare("SELECT id,owner_id,status FROM listings WHERE id=?").bind(listingDiscussion[1]).first();
+    if(!listing || !["approved","sold"].includes(listing.status))return fail("This listing is not available for discussion.",404);
+    const rows=await env.DB.prepare("SELECT d.id,d.parent_id,d.message,d.message_type,d.video_url,d.created_at,u.display_name AS author_name,u.role AS author_role FROM listing_discussion d JOIN users u ON u.id=d.author_id WHERE d.listing_id=? AND d.status='visible' ORDER BY d.created_at ASC LIMIT 300").bind(listing.id).all();
+    const viewer=await currentUser(request,env);
+    return response(request,env,{comments:rows.results,canReply:!!viewer && viewer.id===listing.owner_id});
+  }
+  if(listingDiscussion && request.method==="POST"){
+    const auth=await requireUser(request,env);if(auth.error)return auth.error;
+    const body=await parseJson(request);
+    const message=String(body.message||"").trim().slice(0,2000);
+    const type=String(body.type||"comment");
+    const videoUrl=String(body.videoUrl||"").trim();
+    const parentId=String(body.parentId||"").trim();
+    if(!message || !["comment","video_request","seller_reply"].includes(type))return fail("Write a message before posting.");
+    if(type==="seller_reply" && !parentId)return fail("Choose the buyer comment you are replying to.");
+    if(videoUrl){
+      let parsed;try{parsed=new URL(videoUrl);}catch(_){return fail("Enter a valid video link.");}
+      if(parsed.protocol!=="https:" || !parsed.hostname || videoUrl.length>1000)return fail("Video links must use HTTPS and be under 1,000 characters.");
+    }
+    const listing=await env.DB.prepare("SELECT id,owner_id,title,status FROM listings WHERE id=?").bind(listingDiscussion[1]).first();
+    if(!listing || !["approved","sold"].includes(listing.status))return fail("This listing is not available for discussion.",404);
+    if(listing.owner_id===auth.user.id && type!=="seller_reply")return fail("Sellers should reply to buyer questions rather than post buyer comments.",403);
+    if(type==="seller_reply"){
+      if(auth.user.id!==listing.owner_id)return fail("Only this listing's seller can reply here.",403);
+      const parent=await env.DB.prepare("SELECT id,author_id FROM listing_discussion WHERE id=? AND listing_id=? AND parent_id IS NULL AND status='visible'").bind(parentId,listing.id).first();
+      if(!parent || parent.author_id===listing.owner_id)return fail("The buyer question could not be found.",404);
+    }else if(parentId)return fail("Only seller replies can be attached to a discussion.");
+    const id=uuid(),stamp=nowIso();
+    await env.DB.prepare("INSERT INTO listing_discussion (id,listing_id,author_id,parent_id,message,message_type,video_url,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)")
+      .bind(id,listing.id,auth.user.id,parentId||null,message,type,videoUrl,stamp,stamp).run();
+    if(auth.user.id===listing.owner_id){
+      const parent=await env.DB.prepare("SELECT author_id FROM listing_discussion WHERE id=?").bind(parentId).first();
+      if(parent)await createNotification(env,parent.author_id,"listing_discussion","Seller replied to your product question",String(listing.title),{listingId:listing.id,commentId:id});
+    }else{
+      await createNotification(env,listing.owner_id,"listing_discussion",type==="video_request"?"Buyer requested a product video":"New question about your listing",message.slice(0,160),{listingId:listing.id,commentId:id});
+    }
+    return response(request,env,{ok:true,id},201);
+  }
+
   const listingReviews=path.match(/^\/api\/listings\/([a-f0-9-]+)\/reviews$/i);
   if(listingReviews && request.method==="GET"){
     const rows=await env.DB.prepare("SELECT r.id,r.rating,r.comment,r.created_at,u.display_name AS reviewer_name FROM reviews r JOIN users u ON u.id=r.reviewer_id WHERE r.listing_id=? ORDER BY r.created_at DESC LIMIT 100").bind(listingReviews[1]).all();
