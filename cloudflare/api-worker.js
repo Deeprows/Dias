@@ -1386,7 +1386,7 @@ async function marketplaceRoutes(request, env, url) {
 
   if(path==="/api/seller/verification" && request.method==="GET"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
-    const submission=await env.DB.prepare("SELECT id,status,legal_name,phone,country_code,address,profession,id_type,admin_note,created_at,reviewed_at FROM seller_verification_submissions WHERE user_id=? ORDER BY created_at DESC LIMIT 1")
+    const submission=await env.DB.prepare("SELECT id,status,legal_name,phone,country_code,address,city,region,postal_code,location_lat,location_lng,location_accuracy_m,location_captured_at,location_verification_status,profession,id_type,admin_note,created_at,reviewed_at FROM seller_verification_submissions WHERE user_id=? ORDER BY created_at DESC LIMIT 1")
       .bind(auth.user.id).first();
     return response(request,env,{status:auth.user.seller_verification_status||"not_submitted",submission:submission||null});
   }
