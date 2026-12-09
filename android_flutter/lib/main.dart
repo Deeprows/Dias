@@ -4084,7 +4084,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Verify your email before posting a listing.')));
       return;
     }
-    if (_currentUser['role'] != 'seller' && _currentUser['role'] != 'admin') {
+    if (_currentUser['role'] != 'admin' && (_currentUser['role'] != 'seller' || _currentUser['sellerVerificationStatus'] != 'approved')) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seller verification must be approved before you can post listings.')));
       return;
     }
