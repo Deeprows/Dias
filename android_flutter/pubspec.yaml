@@ -19,6 +19,7 @@ dependencies:
   google_sign_in: ^6.2.1
   file_picker: ^8.1.2
   url_launcher: ^6.3.1
+  speech_to_text: 7.0.0
   # Keep on the Flutter 3.24-compatible release; 2.10.0 uses newer TextureRegistry callbacks.
   pdfx: 2.6.0
 
