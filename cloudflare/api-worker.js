@@ -454,6 +454,14 @@ async function listingsRoute(request, env, url) {
     const title = String(body.title || "").trim();
     const category = String(body.category || "").trim();
     const description = String(body.description || "").trim();
+    const videoUrl = String(body.videoUrl || "").trim();
+    if (videoUrl) {
+      if (videoUrl.length > 2048) return fail("Video link is too long.");
+      try {
+        const parsedVideoUrl = new URL(videoUrl);
+        if (parsedVideoUrl.protocol !== "https:" || !parsedVideoUrl.hostname) return fail("Use a valid HTTPS video link.");
+      } catch (_) { return fail("Enter a valid HTTPS video link."); }
+    }
     const price = Number(body.priceMinor ?? body.price);
     if (title.length < 5 || title.length > 120) return fail("Listing title must be between 5 and 120 characters.");
     if (!category || category.length > 60) return fail("Choose a valid listing category.");
@@ -469,8 +477,8 @@ async function listingsRoute(request, env, url) {
     const base=String(env.PUBLIC_MEDIA_BASE_URL||"").replace(/\/$/,"");
     if(!base)return fail("Listing image delivery is not configured. Please contact support.",503);
     const listingStatements=[
-      env.DB.prepare("INSERT INTO listings (id,owner_id,title,description,category,condition,price_minor,currency,negotiable,country_code,city,location_text,attributes_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
-        .bind(id,auth.user.id,title,description,category,String(body.condition||"used"),price,String(body.currency||"NGN"),body.negotiable?1:0,String(body.countryCode||auth.user.country_code||"NG").toUpperCase(),String(body.city||""),String(body.location||""),JSON.stringify(body.attributes||{}))
+      env.DB.prepare("INSERT INTO listings (id,owner_id,title,description,category,condition,price_minor,currency,negotiable,country_code,city,location_text,attributes_json,video_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(id,auth.user.id,title,description,category,String(body.condition||"used"),price,String(body.currency||"NGN"),body.negotiable?1:0,String(body.countryCode||auth.user.country_code||"NG").toUpperCase(),String(body.city||""),String(body.location||""),JSON.stringify(body.attributes||{}),videoUrl)
     ];
     for (let i=0;i<images.length;i++) {
       const key=images[i];
