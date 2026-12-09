@@ -529,6 +529,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           'id': id,
           'title': (row['title'] ?? '').toString(),
           'description': (row['description'] ?? '').toString(),
+          'videoUrl': (row['video_url'] ?? '').toString(),
           'price': currency == 'NGN' ? '₦ ${priceValue.toStringAsFixed(0)}' : '${currency} ${priceValue.toStringAsFixed(2)}',
           'priceValue': priceValue,
           'negotiable': row['negotiable'] == 1 || row['negotiable'] == true,
@@ -4089,6 +4090,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     final titleCtrl = TextEditingController();
     final priceCtrl = TextEditingController();
     final descriptionCtrl = TextEditingController();
+    final videoUrlCtrl = TextEditingController();
     final attributeCtrls = <String, TextEditingController>{
       for (final key in [
         'make','model','year','mileage','transmission','fuelType','bodyType',
@@ -4391,6 +4393,15 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             TextField(controller: descriptionCtrl, minLines: 3, maxLines: 5,
               textCapitalization: TextCapitalization.sentences,
               decoration: field('Describe the product, specifications and condition...')),
+            const SizedBox(height: 18),
+            label('Product video link (optional)'),
+            TextField(controller: videoUrlCtrl, keyboardType: TextInputType.url,
+              autocorrect: false, enableSuggestions: false,
+              decoration: field('Paste YouTube, Filemoon or other video link',
+                prefix: const Icon(Icons.video_library_outlined, color: muted))),
+            const SizedBox(height: 6),
+            const Text('Upload your video to YouTube, Filemoon or another video-hosting website, then paste its share link here. Buyers can open the video from your listing. Dias does not upload or host this video.',
+              style: TextStyle(color: muted, fontSize: 11, height: 1.4)),
             const SizedBox(height: 20),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               label('Product images *'),
@@ -4478,6 +4489,14 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               notify('Complete the required details and add at least one product photo.');
               return;
             }
+            final videoLink = videoUrlCtrl.text.trim();
+            if (videoLink.isNotEmpty) {
+              final parsedVideoLink = Uri.tryParse(videoLink);
+              if (parsedVideoLink == null || parsedVideoLink.scheme != 'https' || !parsedVideoLink.hasAuthority || parsedVideoLink.host.isEmpty) {
+                notify('Enter a valid secure video link beginning with https://');
+                return;
+              }
+            }
             if (pending.isNotEmpty) {
               notify('Wait for your photos to finish uploading, or remove any that failed.');
               return;
@@ -4502,6 +4521,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 countryCode: countryCodes[country] ?? 'NG',
                 city: cityCtrl.text.trim(),
                 imageUrls: List<String>.from(photos),
+                videoUrl: videoLink,
                 attributes: {
                   for (final entry in attributeCtrls.entries)
                     if (entry.value.text.trim().isNotEmpty)
@@ -4609,7 +4629,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         },
       ),
     ).whenComplete(() {
-      titleCtrl.dispose(); priceCtrl.dispose(); descriptionCtrl.dispose(); cityCtrl.dispose();
+      titleCtrl.dispose(); priceCtrl.dispose(); descriptionCtrl.dispose(); videoUrlCtrl.dispose(); cityCtrl.dispose();
     });
   }
 
@@ -6511,6 +6531,23 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                     ),
                   ),
                 ),
+                if ((item['videoUrl'] ?? '').toString().trim().isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final uri = Uri.tryParse((item['videoUrl'] ?? '').toString());
+                      if (uri == null || uri.scheme != 'https' || !uri.hasAuthority) {
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This video link is invalid.')));
+                        return;
+                      }
+                      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+                      if (!opened && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The video link could not be opened on this device.')));
+                    },
+                    icon: const Icon(Icons.play_circle_outline_rounded),
+                    label: const Text('Watch product video'),
+                    style: OutlinedButton.styleFrom(foregroundColor: kBrandOrange, side: const BorderSide(color: kBrandOrange), padding: const EdgeInsets.symmetric(vertical: 12)),
+                  )),
+                ],
                 const SizedBox(height: 16),
                 const Divider(),
 
