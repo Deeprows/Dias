@@ -1395,6 +1395,8 @@ async function marketplaceRoutes(request, env, url) {
     if(["pending_review","approved"].includes(String(auth.user.seller_verification_status||"")))return fail("Your seller verification is already submitted. Check its status in your account.",409);
     const body=await parseJson(request);
     const fields=["legalName","phone","address","city","region","postalCode","profession","idType","idNumber","documentKey","locationCapturedAt"];
+    const idNumberMatchStatus=String(body.idNumberMatchStatus||"");
+    if(!["matched","manual_review"].includes(idNumberMatchStatus))return fail("Match your ID number to the uploaded document, or request manual review if the image cannot be read.");
     const latitude=Number(body.locationLatitude),longitude=Number(body.locationLongitude),accuracy=Number(body.locationAccuracyM);
     if(!Number.isFinite(latitude)||latitude < -90||latitude > 90||!Number.isFinite(longitude)||longitude < -180||longitude > 180)return fail("Capture a valid GPS location before submitting your verification.");
     if(!Number.isFinite(accuracy)||accuracy < 0||accuracy > 150)return fail("GPS accuracy is insufficient. Capture your location again in a clearer area.");
@@ -1417,8 +1419,8 @@ async function marketplaceRoutes(request, env, url) {
       photoUrl=photo;
     }
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO seller_verification_submissions (id,user_id,legal_name,phone,country_code,address,city,region,postal_code,location_lat,location_lng,location_accuracy_m,location_captured_at,location_verification_status,profession,id_type,id_number,document_r2_key,document_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'pending_review',?,?,?,?,?)")
-        .bind(id,auth.user.id,String(body.legalName),String(body.phone),String(body.countryCode||"NG"),String(body.address),String(body.city),String(body.region),String(body.postalCode),latitude,longitude,accuracy,new Date(capturedAt).toISOString(),String(body.profession),String(body.idType),String(body.idNumber),key,""),
+      env.DB.prepare("INSERT INTO seller_verification_submissions (id,user_id,legal_name,phone,country_code,address,city,region,postal_code,location_lat,location_lng,location_accuracy_m,location_captured_at,location_verification_status,profession,id_type,id_number,id_number_match_status,document_r2_key,document_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'pending_review',?,?,?,?,?,?)")
+        .bind(id,auth.user.id,String(body.legalName),String(body.phone),String(body.countryCode||"NG"),String(body.address),String(body.city),String(body.region),String(body.postalCode),latitude,longitude,accuracy,new Date(capturedAt).toISOString(),String(body.profession),String(body.idType),String(body.idNumber),idNumberMatchStatus,key,""),
       env.DB.prepare("UPDATE users SET display_name=?,phone=?,country_code=?,city=?,address=?,profession=?,bio=?,photo_url=COALESCE(?,photo_url),profile_completed=1,seller_verification_status='pending_review',updated_at=? WHERE id=?")
         .bind(String(body.legalName),String(body.phone),String(body.countryCode||"NG"),String(body.city),String(body.address),String(body.profession),String(body.bio||""),photoUrl,nowIso(),auth.user.id)
     ]);
