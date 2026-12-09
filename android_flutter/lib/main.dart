@@ -19,6 +19,7 @@ import 'profile_widgets.dart';
 import 'category_landing.dart';
 import 'sell_support_pages.dart';
 import 'admin_pdf_preview.dart';
+import 'sponsored_partner_page.dart';
 
 const Color kBrandOrange = Color(0xFFFF6600);
 const Color kBrandOrangeDark = Color(0xFFE85A00);
@@ -217,6 +218,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   final Map<String, String> _specFilters = {};
   final Set<String> _savedProductIds = {};
   bool _isAdmin = false;
+  List<Map<String, dynamic>> _sponsoredPartners = [];
 
   // Authentication State
   bool _isLoggedIn = false;
@@ -269,6 +271,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   @override
   void initState() {
     super.initState();
+    _loadSponsoredPartners();
     _loadPrefs();
     _restoreDiasSession();
     _loadProfessionalProfiles();
@@ -282,6 +285,25 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     _notificationTimer?.cancel();
     _conversationTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _loadSponsoredPartners() async {
+    try {
+      final raw = await rootBundle.loadString('assets/data/sponsored_partners.json');
+      final decoded = jsonDecode(raw);
+      final rows = decoded is List ? decoded : (decoded is Map ? decoded['partners'] as List? ?? [] : []);
+      final partners = rows.whereType<Map>().map((row) => Map<String, dynamic>.from(row))
+          .where((row) => row['status'] == 'active').toList();
+      if (mounted) setState(() => _sponsoredPartners = partners);
+    } catch (error) {
+      debugPrint('Sponsored partner data could not be loaded: $error');
+    }
+  }
+
+  void _openSponsoredPartner(Map<String, dynamic> partner) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => SponsoredPartnerPage(partner: partner),
+    ));
   }
 
   Future<void> _restoreDiasSession() async {
@@ -1755,50 +1777,47 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             ),
           ),
 
-          // SPONSORED PARTNER BANNER (AfriCargo Logistics)
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+          // SPONSORED PARTNERS — content is maintained in assets/data/sponsored_partners.json
+          for (final partner in _sponsoredPartners)
+            InkWell(
+              onTap: () => _openSponsoredPartner(partner),
               borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.amber.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text('SPONSORED PARTNER', style: TextStyle(color: Colors.amber, fontSize: 8.5, fontWeight: FontWeight.bold)),
-                      ),
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(.08), blurRadius: 9, offset: const Offset(0, 3))],
+                ),
+                child: Row(children: [
+                  Container(
+                    width: 42, height: 42,
+                    decoration: BoxDecoration(color: Colors.white.withOpacity(.10), borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.handshake_outlined, color: Colors.amber, size: 23),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(color: Colors.amber.withOpacity(.18), borderRadius: BorderRadius.circular(6)),
+                      child: const Text('SPONSORED PARTNER', style: TextStyle(color: Colors.amber, fontSize: 8.5, fontWeight: FontWeight.bold)),
+                    ),
+                    const SizedBox(height: 6),
+                    Text((partner['title'] ?? partner['partnerName'] ?? 'Sponsored partner').toString(),
+                      maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                    if ((partner['tagline'] ?? '').toString().isNotEmpty) ...[
                       const SizedBox(height: 4),
-                      const Text('AfriCargo Direct — Express Cargo to UK, US & Canada', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 4),
-                      const Text('Verified diaspora partner · Real-time container tracking', style: TextStyle(color: Colors.white70, fontSize: 10)),
+                      Text(partner['tagline'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white70, fontSize: 10)),
                     ],
-                  ),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFF6600),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                  ),
-                  onPressed: () {
-                    _showInfo('AfriCargo Logistics', 'AfriCargo Direct provides verified weekly air cargo and ocean shipping for Diaspora Mall buyers across London, Atlanta, Lagos, and Accra.');
-                  },
-                  child: const Text('Learn More'),
-                ),
-              ],
+                  ])),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white70, size: 15),
+                ]),
+              ),
             ),
-          ),
 
           // Section title, sort, price filter & grid/list toggle
           Padding(
