@@ -22,6 +22,7 @@ import 'sell_support_pages.dart';
 import 'admin_pdf_preview.dart';
 import 'sponsored_partner_page.dart';
 import 'dias_policy_pages.dart';
+import 'product_discussion.dart';
 
 const Color kBrandOrange = Color(0xFFFF6600);
 const Color kBrandOrangeDark = Color(0xFFE85A00);
@@ -6658,6 +6659,11 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                     ],
                   ),
                 )),
+
+                const SizedBox(height: 18),
+                ProductDiscussionSection(
+                  listingId: (item['id'] ?? '').toString(),
+                ),
 
                 const SizedBox(height: 10),
                 Center(
