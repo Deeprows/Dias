@@ -628,9 +628,55 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           isSaved: _savedProductIds.contains(id),
           onToggleSave: () => _toggleBookmark(id),
           onMessageSeller: () => _startConversation(item),
+          onViewSeller: () => _openSellerStorefront((item['sellerUid'] ?? '').toString()),
         ),
       ),
     );
+  }
+
+  Future<void> _openSellerStorefront(String sellerId) async {
+    if (sellerId.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seller profile is not available for this listing yet.')));
+      return;
+    }
+    try {
+      final data = await DiasApi.fetchSellerStorefront(sellerId);
+      if (!mounted) return;
+      final seller = Map<String, dynamic>.from(data['seller'] as Map? ?? {});
+      final rawListings = data['listings'] as List? ?? [];
+      final listings = rawListings.map((row) {
+        final value = Map<String, dynamic>.from(row as Map);
+        final sellerData = Map<String, dynamic>.from(value['seller'] as Map? ?? {});
+        final images = List<String>.from(value['images'] as List? ?? []);
+        final minor = (value['price_minor'] ?? value['price'] ?? 0) as num;
+        final currency = (value['currency'] ?? 'NGN').toString();
+        final amount = minor / 100;
+        return <String, dynamic>{
+          ...value,
+          'id': (value['id'] ?? '').toString(),
+          'title': (value['title'] ?? 'Marketplace listing').toString(),
+          'description': (value['description'] ?? '').toString(),
+          'price': currency == 'NGN' ? '₦ ${amount.toStringAsFixed(0)}' : '$currency ${amount.toStringAsFixed(2)}',
+          'seller': (sellerData['storeName'] ?? seller['name'] ?? 'Dias Seller').toString(),
+          'sellerUid': sellerId,
+          'sellerPhoto': (sellerData['logo'] ?? seller['photo'] ?? '').toString(),
+          'sellerVerified': seller['verified'] == true,
+          'phone': '',
+          'imageUrl': images.isNotEmpty ? images.first : '',
+          'images': images,
+          'isPromoted': value['is_promoted'] == 1 || value['is_promoted'] == true,
+          'mine': false,
+        };
+      }).toList();
+      if (!mounted) return;
+      Navigator.push(context, MaterialPageRoute(builder: (_) => SellerStorefrontView(
+        seller: seller, listings: listings, onOpenProduct: _openProduct,
+      )));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(error is DiasApiException ? error.message : 'Seller storefront could not be loaded.'),
+      ));
+    }
   }
 
   Future<void> _startConversation(Map<String, dynamic> item) async {
@@ -2796,6 +2842,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               isSaved: isSaved,
               onToggleSave: () => _toggleBookmark(item['id'] as String),
               onMessageSeller: () => _startConversation(item),
+              onViewSeller: () => _openSellerStorefront((item['sellerUid'] ?? '').toString()),
             ),
           ),
         );
@@ -5505,11 +5552,102 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   }
 }
 
+class SellerStorefrontView extends StatelessWidget {
+  final Map<String, dynamic> seller;
+  final List<Map<String, dynamic>> listings;
+  final ValueChanged<Map<String, dynamic>> onOpenProduct;
+
+  const SellerStorefrontView({super.key, required this.seller, required this.listings, required this.onOpenProduct});
+
+  @override
+  Widget build(BuildContext context) {
+    final name = (seller['name'] ?? 'Dias Seller').toString();
+    final photo = (seller['photo'] ?? '').toString();
+    final bio = (seller['bio'] ?? '').toString().trim();
+    final profession = (seller['profession'] ?? '').toString().trim();
+    final country = (seller['countryCode'] ?? '').toString().trim();
+    final verified = seller['verified'] == true;
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F5F1),
+      appBar: AppBar(title: const Text('Seller storefront', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+        backgroundColor: Colors.white, foregroundColor: const Color(0xFF20242B), elevation: 0),
+      body: CustomScrollView(slivers: [
+        SliverToBoxAdapter(child: Container(
+          margin: const EdgeInsets.fromLTRB(14, 14, 14, 12), padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFECE7E0))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              CircleAvatar(radius: 36, backgroundColor: const Color(0xFFFFE8D9),
+                backgroundImage: photo.startsWith('http') ? NetworkImage(photo) : null,
+                child: photo.startsWith('http') ? null : const Icon(Icons.storefront, color: Color(0xFFFF6600), size: 30)),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF20242B))),
+                const SizedBox(height: 5),
+                Row(children: [
+                  if (verified) const Icon(Icons.verified, color: Color(0xFF159B72), size: 16),
+                  if (verified) const SizedBox(width: 4),
+                  Flexible(child: Text(verified ? 'Verified Dias seller' : 'Dias marketplace seller',
+                    style: TextStyle(fontSize: 11, color: verified ? const Color(0xFF159B72) : Colors.grey, fontWeight: FontWeight.w700))),
+                ]),
+                if (profession.isNotEmpty || country.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text([profession, country].where((v) => v.isNotEmpty).join(' · '), style: const TextStyle(fontSize: 11, color: Color(0xFF73777F))),
+                ],
+              ])),
+            ]),
+            if (bio.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(bio, style: const TextStyle(fontSize: 13, height: 1.45, color: Color(0xFF454A52))),
+            ],
+            const SizedBox(height: 14), Container(height: 1, color: const Color(0xFFECE7E0)), const SizedBox(height: 12),
+            Row(children: [
+              const Icon(Icons.storefront_outlined, color: Color(0xFFFF6600), size: 18), const SizedBox(width: 7),
+              Text('${listings.length} products available', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF303640))),
+            ]),
+          ]),
+        )),
+        SliverPadding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
+          sliver: listings.isEmpty
+            ? const SliverToBoxAdapter(child: Center(child: Padding(padding: EdgeInsets.all(35),
+                child: Text('This seller has no approved products yet.', style: TextStyle(color: Colors.grey, fontSize: 13)))))
+            : SliverGrid(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: .68),
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final item = listings[index];
+                  final image = (item['imageUrl'] ?? '').toString();
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(16), onTap: () => onOpenProduct(item),
+                    child: Container(
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFECE7E0))),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(child: image.isEmpty
+                          ? const ColoredBox(color: Color(0xFFF1EEE9), child: Center(child: Icon(Icons.image_outlined, color: Colors.grey, size: 34)))
+                          : appImage(image, width: double.infinity, fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFF1EEE9), child: Center(child: Icon(Icons.image_outlined, color: Colors.grey, size: 34))))),
+                        Padding(padding: const EdgeInsets.fromLTRB(10, 9, 10, 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text((item['title'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF20242B))),
+                          const SizedBox(height: 5),
+                          Text((item['price'] ?? '').toString(), maxLines: 1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFFFF6600))),
+                        ])),
+                      ]),
+                    ),
+                  );
+                }, childCount: listings.length),
+              )),
+      ]),
+    );
+  }
+}
+
 class ProductDetailView extends StatefulWidget {
   final Map<String, dynamic> item;
   final bool isSaved;
   final VoidCallback onToggleSave;
   final VoidCallback onMessageSeller;
+  final VoidCallback onViewSeller;
 
   const ProductDetailView({
     super.key,
@@ -5517,6 +5655,7 @@ class ProductDetailView extends StatefulWidget {
     required this.isSaved,
     required this.onToggleSave,
     required this.onMessageSeller,
+    required this.onViewSeller,
   });
 
   @override
@@ -6312,7 +6451,8 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                   ),
                   title: Text(item['seller'] as String? ?? 'Dias Seller', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                   subtitle: Text(item['sellerVerified'] == true ? 'Dias verified seller' : 'Dias marketplace seller', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                  trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+                  trailing: const Icon(Icons.storefront_outlined, color: Color(0xFFFF6600)),
+                  onTap: widget.onViewSeller,
                 ),
 
                 const SizedBox(height: 16),
