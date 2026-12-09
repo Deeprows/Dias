@@ -21,6 +21,7 @@ import 'category_landing.dart';
 import 'sell_support_pages.dart';
 import 'admin_pdf_preview.dart';
 import 'sponsored_partner_page.dart';
+import 'dias_policy_pages.dart';
 
 const Color kBrandOrange = Color(0xFFFF6600);
 const Color kBrandOrangeDark = Color(0xFFE85A00);
@@ -3957,22 +3958,49 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
               ),
               const Divider(height: 1),
               ListTile(
-                title: Text(_tr('trustPolicy'), style: const TextStyle(fontSize: 13, color: Color(0xFFC2410C), fontWeight: FontWeight.bold)),
-                trailing: const Text('🛡️'),
-                onTap: () => _showInfo('Seller verification', 'Seller verification applications and identity documents are reviewed by the Dias admin team. Dias does not currently provide physical hub inspections or escrow payments.'),
+                leading: const Icon(Icons.verified_user_outlined, color: Color(0xFFFF6600)),
+                title: const Text('Trust & Inspection Policy', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                subtitle: const Text('Verification, listing reviews and transaction limits', style: TextStyle(fontSize: 10)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DiasPolicyPage(kind: DiasPolicyKind.trust))),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.rule_outlined, color: Color(0xFFFF6600)),
+                title: const Text('Marketplace Rules & Community Standards', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                subtitle: const Text('Do’s and don’ts for buyers and sellers', style: TextStyle(fontSize: 10)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DiasPolicyPage(kind: DiasPolicyKind.community))),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.gavel_outlined, color: Color(0xFFFF6600)),
+                title: const Text('Terms of Use', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                subtitle: const Text('Your rights and responsibilities on Dias', style: TextStyle(fontSize: 10)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DiasPolicyPage(kind: DiasPolicyKind.terms))),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined, color: Color(0xFFFF6600)),
+                title: const Text('Privacy & Data Protection', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                subtitle: const Text('How account and verification information is handled', style: TextStyle(fontSize: 10)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DiasPolicyPage(kind: DiasPolicyKind.privacy))),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.security_outlined, color: Color(0xFFFF6600)),
+                title: const Text('Security & Safe Trading', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                subtitle: const Text('Protect your account and avoid marketplace scams', style: TextStyle(fontSize: 10)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DiasPolicyPage(kind: DiasPolicyKind.safety))),
               ),
             ],
           ),
         ),
         const SizedBox(height: 12),
-        ListTile(
-          tileColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          leading: const Icon(Icons.policy, color: Color(0xFFFF6600)),
-          title: const Text('Terms of Service & Privacy Policy', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: _showLegalSheet,
-        ),
+
       ],
     );
   }
