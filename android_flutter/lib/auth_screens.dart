@@ -103,6 +103,7 @@ const List<List<String>> _countries = [
   ['KE', '🇰🇪', 'All Kenya'],
   ['GB', '🇬🇧', 'United Kingdom'],
   ['US', '🇺🇸', 'United States'],
+  ['EG', '🇪🇬', 'Egypt'],
 ];
 
 const List<String> _idTypes = [
