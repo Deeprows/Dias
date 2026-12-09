@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import 'auth_screens.dart';
 import 'home_widgets.dart';
@@ -211,6 +212,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   int _currentIndex = 0;
   String _selectedCity = 'Lagos 🇳🇬';
   String _searchQuery = '';
+  final TextEditingController _homeSearchController = TextEditingController();
+  final stt.SpeechToText _speech = stt.SpeechToText();
+  bool _voiceSearchListening = false;
+  bool _speechInitialized = false;
   String _selectedCategory = 'All';
   String _selectedSubcategory = '';
   RangeValues _priceRange = const RangeValues(0, 70000000);
@@ -284,7 +289,79 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     _toastTimer?.cancel();
     _notificationTimer?.cancel();
     _conversationTimer?.cancel();
+    _homeSearchController.dispose();
+    if (_voiceSearchListening) _speech.stop();
     super.dispose();
+  }
+
+  Future<void> _startVoiceSearch() async {
+    if (_voiceSearchListening) {
+      await _speech.stop();
+      if (mounted) setState(() => _voiceSearchListening = false);
+      return;
+    }
+    try {
+      if (!_speechInitialized) {
+        _speechInitialized = await _speech.initialize(
+          onStatus: (status) {
+            if (!mounted) return;
+            if (status == 'done' || status == 'notListening') {
+              setState(() => _voiceSearchListening = false);
+            }
+          },
+          onError: (error) {
+            if (!mounted) return;
+            setState(() => _voiceSearchListening = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(error.errorMsg.isNotEmpty
+                  ? 'Voice search: ${error.errorMsg}'
+                  : 'Voice search could not hear you. Please try again.')),
+            );
+          },
+        );
+      }
+      if (!_speechInitialized) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Speech recognition is unavailable on this device.')),
+        );
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _voiceSearchListening = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Listening… Say the product you want to find.'), duration: Duration(seconds: 2)),
+      );
+      await _speech.listen(
+        listenFor: const Duration(seconds: 20),
+        pauseFor: const Duration(seconds: 3),
+        localeId: 'en_US',
+        onResult: (result) {
+          final words = result.recognizedWords.trim();
+          if (words.isEmpty || !mounted) return;
+          setState(() {
+            _homeSearchController.value = TextEditingValue(
+              text: words,
+              selection: TextSelection.collapsed(offset: words.length),
+            );
+            _searchQuery = words;
+            _selectedCategory = 'All';
+          });
+          if (result.finalResult) {
+            _speech.stop();
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Showing products matching "$words".')),
+            );
+          }
+        },
+      );
+    } catch (error) {
+      if (mounted) {
+        setState(() => _voiceSearchListening = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not start voice search. Check microphone permission and try again.')),
+        );
+      }
+    }
   }
 
   Future<void> _loadSponsoredPartners() async {
@@ -1178,6 +1255,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(11), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 4, offset: const Offset(0, 1))]),
             child: Row(children: [
               Expanded(child: TextField(
+                controller: _homeSearchController,
                 onChanged: (value) => setState(() => _searchQuery = value),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
@@ -1189,10 +1267,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 ),
               )),
               IconButton(
-                tooltip: 'Voice search',
+                tooltip: _voiceSearchListening ? 'Stop voice search' : 'Search by voice',
                 visualDensity: VisualDensity.compact,
-                onPressed: () => _showInfo('Voice search', 'Use the search field to find products, services and sellers on Dias.'),
-                icon: const Icon(Icons.mic_none_rounded, color: Color(0xFF64716B), size: 21),
+                onPressed: _startVoiceSearch,
+                icon: Icon(_voiceSearchListening ? Icons.mic_rounded : Icons.mic_none_rounded,
+                  color: _voiceSearchListening ? const Color(0xFFFF6600) : const Color(0xFF64716B), size: 21),
               ),
               Container(
                 width: 52,
