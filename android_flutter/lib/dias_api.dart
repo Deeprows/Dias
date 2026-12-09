@@ -213,6 +213,9 @@ class DiasApi {
   static Future<Map<String, dynamic>> fetchListings({bool mine = false}) =>
       _jsonRequest('/api/listings?limit=100${mine ? '&mine=1' : ''}');
 
+  static Future<Map<String, dynamic>> fetchSellerStorefront(String sellerId) =>
+      _jsonRequest('/api/sellers/${Uri.encodeComponent(sellerId)}/storefront');
+
   static Future<Map<String, dynamic>> fetchMarketplaceConfig() => _jsonRequest('/api/marketplace/config');
 
   static Future<Map<String, dynamic>> fetchProfessionalProfiles() => _jsonRequest('/api/professionals');
