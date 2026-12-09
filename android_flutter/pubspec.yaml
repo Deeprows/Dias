@@ -30,6 +30,8 @@ dependency_overrides:
   vector_math: 2.2.0
   # Newer releases need Kotlin 2.1 / AGP 8.5, which Flutter 3.24 does not use.
   shared_preferences_android: 2.3.3
+  # Flutter 3.24.5 compatibility: geolocator_android 4.6.2 expects a newer Gradle integration.
+  geolocator_android: 4.6.1
 
 dev_dependencies:
   flutter_test:
