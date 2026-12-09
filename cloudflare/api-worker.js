@@ -372,6 +372,37 @@ async function uploadRoute(request, env, kind) {
     : { key, url: `${base}/${key}`, contentType: type }, 201);
 }
 async function listingsRoute(request, env, url) {
+  const storefrontMatch = url.pathname.match(/^\/api\/sellers\/([a-f0-9-]+)\/storefront$/i);
+  if (storefrontMatch && request.method === "GET") {
+    const sellerId = storefrontMatch[1];
+    const seller = await env.DB.prepare("SELECT id,display_name,photo_url,bio,country_code,profession,seller_verification_status,role FROM users WHERE id=? AND disabled_at IS NULL")
+      .bind(sellerId).first();
+    if (!seller) return fail("This seller profile could not be found.",404);
+    const rows = await env.DB.prepare("SELECT l.*,u.display_name AS seller_name,u.photo_url AS seller_photo,u.seller_verification_status FROM listings l JOIN users u ON u.id=l.owner_id WHERE l.owner_id=? AND l.status='approved' ORDER BY l.is_promoted DESC,l.created_at DESC LIMIT 100")
+      .bind(sellerId).all();
+    const ids = rows.results.map(row => row.id);
+    let imageRows = [], favoriteRows = [];
+    if (ids.length) {
+      const placeholders = ids.map(() => "?").join(",");
+      imageRows = (await env.DB.prepare(`SELECT listing_id,public_url,sort_order FROM listing_images WHERE listing_id IN (${placeholders}) ORDER BY sort_order`).bind(...ids).all()).results;
+      favoriteRows = (await env.DB.prepare(`SELECT listing_id,COUNT(*) AS total FROM favorites WHERE listing_id IN (${placeholders}) GROUP BY listing_id`).bind(...ids).all()).results;
+    }
+    const imagesByListing = new Map(), favoritesByListing = new Map();
+    for (const image of imageRows) imagesByListing.set(image.listing_id,[...(imagesByListing.get(image.listing_id)||[]),image.public_url]);
+    for (const favorite of favoriteRows) favoritesByListing.set(favorite.listing_id,Number(favorite.total||0));
+    return response(request,env,{
+      seller: {
+        id:seller.id,name:seller.display_name||"Dias Seller",photo:seller.photo_url||"",
+        bio:seller.bio||"",countryCode:seller.country_code||"",profession:seller.profession||"",
+        verified:seller.seller_verification_status==="approved",role:seller.role||"buyer",
+        listingCount:rows.results.length
+      },
+      listings:rows.results.map(row=>({
+        ...row,images:imagesByListing.get(row.id)||[],favorite_count:favoritesByListing.get(row.id)||0,
+        price:row.price_minor,seller:{id:row.owner_id,storeName:row.seller_name,logo:row.seller_photo}
+      }))
+    });
+  }
   if (url.pathname === "/api/listings" && request.method === "GET") {
     const user = await currentUser(request, env);
     const category = url.searchParams.get("category");
