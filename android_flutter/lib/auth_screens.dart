@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:geolocator/geolocator.dart';
 
 import 'dias_api.dart';
 import 'image_upload.dart';
@@ -150,6 +151,13 @@ class _AuthFlowState extends State<_AuthFlow> {
   final _pBio = TextEditingController();
   final _pPhone = TextEditingController();
   final _pAddress = TextEditingController();
+  final _pCity = TextEditingController();
+  final _pRegion = TextEditingController();
+  final _pPostalCode = TextEditingController();
+  double? _gpsLatitude;
+  double? _gpsLongitude;
+  double? _gpsAccuracy;
+  DateTime? _gpsCapturedAt;
   final _pIdNumber = TextEditingController();
   String _profession = _professions.first.value;
   String _country = 'NG';
@@ -189,6 +197,17 @@ class _AuthFlowState extends State<_AuthFlow> {
         _pName.text = (submission['legal_name'] ?? me['displayName'] ?? '').toString();
         _pPhone.text = (submission['phone'] ?? me['phone'] ?? '').toString();
         _pAddress.text = (submission['address'] ?? me['address'] ?? '').toString();
+        _pCity.text = (submission['city'] ?? me['city'] ?? '').toString();
+        _pRegion.text = (submission['region'] ?? '').toString();
+        _pPostalCode.text = (submission['postal_code'] ?? '').toString();
+        final savedLat = submission['location_lat'];
+        final savedLng = submission['location_lng'];
+        if (savedLat is num && savedLng is num) {
+          _gpsLatitude = savedLat.toDouble();
+          _gpsLongitude = savedLng.toDouble();
+          _gpsAccuracy = (submission['location_accuracy_m'] as num?)?.toDouble();
+          _gpsCapturedAt = DateTime.tryParse((submission['location_captured_at'] ?? '').toString());
+        }
         _pBio.text = (me['bio'] ?? '').toString();
         _country = (submission['country_code'] ?? me['countryCode'] ?? 'NG').toString();
         final savedProfession = (submission['profession'] ?? me['profession'] ?? '').toString();
@@ -217,7 +236,7 @@ class _AuthFlowState extends State<_AuthFlow> {
   @override
   void dispose() {
     _scroll.dispose();
-    for (final c in [_name, _phone, _email, _pass, _pName, _pBio, _pPhone, _pAddress, _pIdNumber]) {
+    for (final c in [_name, _phone, _email, _pass, _pName, _pBio, _pPhone, _pAddress, _pCity, _pRegion, _pPostalCode, _pIdNumber]) {
       c.dispose();
     }
     super.dispose();
@@ -355,6 +374,32 @@ class _AuthFlowState extends State<_AuthFlow> {
     }
   }
 
+  Future<void> _captureResidenceLocation() async {
+    FocusScope.of(context).unfocus();
+    setState(() { _busy = true; _errors.remove('gps'); });
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) throw Exception('Turn on your phone location service and try again.');
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        throw Exception('Location permission is required to verify your residential address. Enable it in Android settings.');
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 25)),
+      );
+      if (position.accuracy > 150) throw Exception('GPS accuracy is too low (${position.accuracy.toStringAsFixed(0)}m). Move near a window or outdoors and capture again.');
+      if (!mounted) return;
+      setState(() {
+        _gpsLatitude = position.latitude; _gpsLongitude = position.longitude;
+        _gpsAccuracy = position.accuracy; _gpsCapturedAt = position.timestamp;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _errors['gps'] = error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _pickDocument() async {
     FocusScope.of(context).unfocus();
     final picked = await widget.onPickIdDocument?.call();
@@ -387,6 +432,10 @@ class _AuthFlowState extends State<_AuthFlow> {
     if (_pName.text.trim().length < 2) errs['pName'] = 'Enter your legal full name.';
     if (_pPhone.text.trim().length < 7) errs['pPhone'] = 'Enter a valid phone number.';
     if (_pAddress.text.trim().isEmpty) errs['pAddress'] = 'Enter your physical address.';
+    if (_pCity.text.trim().isEmpty) errs['pCity'] = 'Enter your city or town.';
+    if (_pRegion.text.trim().isEmpty) errs['pRegion'] = 'Enter your state, province or region.';
+    if (_pPostalCode.text.trim().isEmpty) errs['pPostal'] = 'Enter the postal or ZIP code for this address.';
+    if (_gpsLatitude == null || _gpsLongitude == null || _gpsAccuracy == null || _gpsAccuracy! > 150) errs['gps'] = 'Capture your current GPS location to continue.';
     if (_profilePhotoPath == null && (_profilePhotoUrl ?? '').isEmpty) errs['pPhoto'] = 'Choose a profile photo to upload.';
     if (_docPath == null) errs['doc'] = 'Please attach your identity document.';
     if (_pIdNumber.text.trim().isEmpty) errs['pId'] = 'Enter your ID number.';
@@ -410,6 +459,13 @@ class _AuthFlowState extends State<_AuthFlow> {
         legalName: _pName.text.trim(),
         phone: _pPhone.text.trim(),
         address: _pAddress.text.trim(),
+        city: _pCity.text.trim(),
+        region: _pRegion.text.trim(),
+        postalCode: _pPostalCode.text.trim(),
+        locationLatitude: _gpsLatitude!,
+        locationLongitude: _gpsLongitude!,
+        locationAccuracyM: _gpsAccuracy!,
+        locationCapturedAt: (_gpsCapturedAt ?? DateTime.now()).toUtc().toIso8601String(),
         profession: _profession,
         countryCode: _country,
         idType: _idType,
@@ -798,12 +854,33 @@ class _AuthFlowState extends State<_AuthFlow> {
         ),
         const SizedBox(height: 16),
         _field(
-          label: 'Physical Address (Secured & Hidden to Public) *',
+          label: 'Street / Building Address (Private) *',
           controller: _pAddress,
           hint: 'e.g. 14 Admiralty Way, Lekki Phase 1',
           icon: Icons.location_on_outlined,
           errorKey: 'pAddress',
           capitalization: TextCapitalization.words,
+        ),
+        const SizedBox(height: 12),
+        _pair(
+          (wide) => _field(label: 'City / Town *', controller: _pCity, hint: 'e.g. Cairo', icon: Icons.location_city_outlined, errorKey: 'pCity', compact: wide, tallLabel: wide, capitalization: TextCapitalization.words),
+          (wide) => _field(label: 'State / Province / Region *', controller: _pRegion, hint: 'e.g. Cairo Governorate', icon: Icons.map_outlined, errorKey: 'pRegion', compact: wide, tallLabel: wide, capitalization: TextCapitalization.words),
+        ),
+        const SizedBox(height: 12),
+        _field(label: 'Postal / ZIP Code *', controller: _pPostalCode, hint: 'Enter the postal code for this address', icon: Icons.markunread_mailbox_outlined, errorKey: 'pPostal'),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: const Color(0xFFF4F8FF), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFD9E5F5))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Confirm your current location *', style: TextStyle(fontWeight: FontWeight.w800, color: _ink)),
+            const SizedBox(height: 5),
+            const Text('Allow GPS once so Dias can compare your current position with the address you entered. Your coordinates are private and visible only to authorised verification staff. GPS proximity is a signal for review, not proof of residence.', style: TextStyle(color: _muted, fontSize: 11.5, height: 1.4)),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(onPressed: _busy ? null : _captureResidenceLocation, icon: const Icon(Icons.my_location), label: Text(_gpsLatitude == null ? 'Capture current GPS location' : 'Capture location again')),
+            if (_gpsLatitude != null) Text('Location captured · accuracy ${_gpsAccuracy?.toStringAsFixed(0) ?? '?'} metres', style: const TextStyle(color: Color(0xFF15803D), fontWeight: FontWeight.w700, fontSize: 12)),
+            if (_errors['gps'] != null) _errorText(_errors['gps']!),
+          ]),
         ),
         const SizedBox(height: 16),
         OutlinedButton.icon(
@@ -859,7 +936,7 @@ class _AuthFlowState extends State<_AuthFlow> {
             _errors.remove('agree');
           }),
           lead: 'Privacy Policy & Data Security',
-          text: 'I understand my personal data and documents are encrypted with SSL and stored securely for transparent transactions only.',
+          text: 'I consent to Dias collecting and securely storing my address, postal code and one-time GPS coordinates for identity and residence verification. Access is restricted to authorised reviewers and used for marketplace safety.',
         ),
         _agreeRow(
           value: _agreeTerms,
