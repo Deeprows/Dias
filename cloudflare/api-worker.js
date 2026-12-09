@@ -1868,7 +1868,7 @@ async function marketplaceRoutes(request, env, url) {
     return response(request,env,{listings,orders,revenueMinor:Number(revenue?.total||0),topListings:top.results});
   }
 
-  const listingDiscussion=path.match(/^\\/api\\/listings\\/([a-f0-9-]+)\\/discussion$/i);
+  const listingDiscussion=path.match(/^\/api\/listings\/([a-f0-9-]+)\/discussion$/i);
   if(listingDiscussion && request.method==="GET"){
     const listing=await env.DB.prepare("SELECT id,owner_id,status FROM listings WHERE id=?").bind(listingDiscussion[1]).first();
     if(!listing || !["approved","sold"].includes(listing.status))return fail("This listing is not available for discussion.",404);
