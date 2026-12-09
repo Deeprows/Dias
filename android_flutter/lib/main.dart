@@ -4827,6 +4827,13 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       const SizedBox(height: 5),
                       Text(secondary, style: const TextStyle(fontSize: 10, height: 1.4, color: Color(0xFF7B8493))),
                       if (kind == 'disputes') Padding(padding: const EdgeInsets.only(top: 8), child: Text((row['details'] ?? '').toString(), maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xFF475467)))),
+                      if (kind == 'verifications') Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          'Residence: ${row['address'] ?? ''}, ${row['city'] ?? ''}, ${row['region'] ?? ''}, ${row['postal_code'] ?? ''} · GPS: ${row['location_lat'] ?? 'not captured'}, ${row['location_lng'] ?? ''} · Accuracy: ${row['location_accuracy_m'] ?? '—'}m',
+                          style: const TextStyle(fontSize: 10, height: 1.45, color: Color(0xFF475467)),
+                        ),
+                      ),
                       if (kind == 'verifications' && row['hasDocument'] == true) Padding(padding: const EdgeInsets.only(top: 8), child: _adminActionButton('View protected ID document', const Color(0xFF4778D8), () => _showAdminVerificationDocument((row['id'] ?? '').toString(), primary))),
                       if ((isPending || (kind == 'disputes' && status == 'reviewing')) && kind != 'revenue') ...[
                         const SizedBox(height: 11),
