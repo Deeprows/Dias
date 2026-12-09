@@ -358,6 +358,18 @@ class DiasApi {
     return (result['listingIds'] as List? ?? []).map((value) => value.toString()).toList();
   }
 
+  static Future<Map<String, dynamic>> fetchListingDiscussion(String listingId) =>
+      _jsonRequest('/api/listings/${Uri.encodeComponent(listingId)}/discussion');
+
+  static Future<void> postListingDiscussion(String listingId, String message, {String type = 'comment', String videoUrl = '', String parentId = ''}) async {
+    await _jsonRequest('/api/listings/${Uri.encodeComponent(listingId)}/discussion', method: 'POST', body: {
+      'message': message,
+      'type': type,
+      'videoUrl': videoUrl,
+      if (parentId.isNotEmpty) 'parentId': parentId,
+    });
+  }
+
   static Future<List<Map<String, dynamic>>> fetchListingReviews(String listingId) async {
     final result = await _jsonRequest('/api/listings/${Uri.encodeComponent(listingId)}/reviews');
     return List<Map<String, dynamic>>.from(result['reviews'] as List? ?? []);
