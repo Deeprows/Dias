@@ -1,0 +1,27 @@
+[
+  {
+    "id": "africargo-direct",
+    "status": "active",
+    "partnerName": "AfriCargo Logistics",
+    "title": "AfriCargo Direct — Express Cargo to UK, US & Canada",
+    "tagline": "Verified diaspora partner · Real-time container tracking",
+    "summary": "Reliable cargo services connecting diaspora communities with family and businesses across borders.",
+    "description": "AfriCargo Direct provides air cargo and ocean shipping services for people and businesses sending goods between the United Kingdom, United States, Canada and African destinations. Diaspora Mall members can contact the partner directly to ask about routes, shipment requirements, rates and delivery timelines.",
+    "services": [
+      "Air cargo and express shipping",
+      "Ocean freight and container shipping",
+      "Shipment tracking and delivery updates",
+      "Support for personal and business shipments"
+    ],
+    "coverage": [
+      "United Kingdom",
+      "United States",
+      "Canada",
+      "Nigeria",
+      "Ghana"
+    ],
+    "websiteUrl": "",
+    "contactUrl": "",
+    "callToAction": "View partner details"
+  }
+]
