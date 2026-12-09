@@ -437,7 +437,12 @@ class _AuthFlowState extends State<_AuthFlow> {
       _reviewNote = '';
       _setStage(_Stage.review);
     } catch (error) {
-      if (mounted) setState(() => _errors = {'profile': error is DiasApiException ? error.message : 'Your seller verification could not be submitted.'});
+      final message = error is DiasApiException
+          ? error.message
+          : error is ImageUploadException
+              ? error.message
+              : error.toString().replaceFirst('Exception: ', '').replaceFirst('ImageUploadException: ', '');
+      if (mounted) setState(() => _errors = {'profile': message.isEmpty ? 'Your seller verification could not be submitted. Please retry.' : message});
     } finally {
       if (mounted) setState(() => _busy = false);
     }
