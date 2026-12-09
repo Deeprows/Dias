@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:geolocator/geolocator.dart';
 
 import 'dias_api.dart';
@@ -165,6 +166,8 @@ class _AuthFlowState extends State<_AuthFlow> {
   String _idType = _idTypes.first;
   String? _docName;
   String? _docPath;
+  String _idMatchStatus = 'not_scanned';
+  String _idScanMessage = 'Upload your ID image to check its number automatically.';
   String? _profilePhotoPath;
   String? _profilePhotoUrl;
   Map<String, dynamic>? _googleDiasUser;
@@ -176,6 +179,7 @@ class _AuthFlowState extends State<_AuthFlow> {
   @override
   void initState() {
     super.initState();
+    _pIdNumber.addListener(_resetIdScanIfChanged);
     if (widget.initialProfile) {
       _stage = _Stage.profile;
       _loadExistingAccount();
@@ -234,8 +238,47 @@ class _AuthFlowState extends State<_AuthFlow> {
     }
   }
 
+  void _resetIdScanIfChanged() {
+    if (_idMatchStatus == 'not_scanned') return;
+    if (mounted) setState(() {
+      _idMatchStatus = 'not_scanned';
+      _idScanMessage = 'ID number changed. Scan the document again.';
+    });
+  }
+
+  String _normaliseIdText(String value) => value.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+
+  Future<void> _scanIdDocument(String path) async {
+    final expected = _normaliseIdText(_pIdNumber.text);
+    if (expected.isEmpty) {
+      setState(() { _idMatchStatus = 'unreadable'; _idScanMessage = 'Enter the ID number first, then upload the document.'; });
+      return;
+    }
+    setState(() { _idMatchStatus = 'scanning'; _idScanMessage = 'Scanning document securely on this device…'; });
+    TextRecognizer? recognizer;
+    try {
+      recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+      final image = InputImage.fromFilePath(path);
+      final result = await recognizer.processImage(image);
+      final extracted = _normaliseIdText(result.text);
+      if (!mounted) return;
+      if (extracted.contains(expected)) {
+        setState(() { _idMatchStatus = 'matched'; _idScanMessage = 'Document number matches the number you entered.'; });
+      } else if (result.text.trim().isEmpty) {
+        setState(() { _idMatchStatus = 'unreadable'; _idScanMessage = 'No readable text was found. Try a clearer, well-lit image.'; });
+      } else {
+        setState(() { _idMatchStatus = 'mismatch'; _idScanMessage = 'The number detected does not match. Check the number or upload the correct document.'; });
+      }
+    } catch (_) {
+      if (mounted) setState(() { _idMatchStatus = 'unreadable'; _idScanMessage = 'Dias could not read this file. Upload a clear image or request manual review.'; });
+    } finally {
+      await recognizer?.close();
+    }
+  }
+
   @override
   void dispose() {
+    _pIdNumber.removeListener(_resetIdScanIfChanged);
     _scroll.dispose();
     for (final c in [_name, _phone, _email, _pass, _pName, _pBio, _pPhone, _pAddress, _pCity, _pRegion, _pPostalCode, _pIdNumber]) {
       c.dispose();
@@ -408,8 +451,11 @@ class _AuthFlowState extends State<_AuthFlow> {
     setState(() {
       _docPath = picked;
       _docName = picked.split(Platform.pathSeparator).last;
+      _idMatchStatus = 'not_scanned';
+      _idScanMessage = 'Scanning document…';
       _errors.remove('doc');
     });
+    await _scanIdDocument(picked);
   }
 
   Future<void> _pickProfilePhoto() async {
@@ -440,6 +486,7 @@ class _AuthFlowState extends State<_AuthFlow> {
     if (_profilePhotoPath == null && (_profilePhotoUrl ?? '').isEmpty) errs['pPhoto'] = 'Choose a profile photo to upload.';
     if (_docPath == null) errs['doc'] = 'Please attach your identity document.';
     if (_pIdNumber.text.trim().isEmpty) errs['pId'] = 'Enter your ID number.';
+    if (_idMatchStatus != 'matched' && _idMatchStatus != 'manual_review') errs['docMatch'] = 'Your document number must match, or request manual review if the image cannot be read.';
     if (!(_agreePrivacy && _agreeTerms)) errs['agree'] = 'Please agree to the Terms of Use and Privacy Policy.';
     if (errs.isNotEmpty) {
       setState(() => _errors = errs);
@@ -471,6 +518,7 @@ class _AuthFlowState extends State<_AuthFlow> {
         countryCode: _country,
         idType: _idType,
         idNumber: _pIdNumber.text.trim(),
+        idNumberMatchStatus: _idMatchStatus,
         documentKey: (document['key'] ?? '').toString(),
         profileImage: photoUrl,
         bio: _pBio.text.trim(),
@@ -907,7 +955,11 @@ class _AuthFlowState extends State<_AuthFlow> {
                   for (final t in _idTypes)
                     DropdownMenuItem<String>(value: t, child: Text(t, overflow: TextOverflow.ellipsis)),
                 ],
-                onChanged: (v) => setState(() => _idType = v ?? _idType),
+                onChanged: (v) => setState(() {
+                  _idType = v ?? _idType;
+                  _idMatchStatus = 'not_scanned';
+                  _idScanMessage = 'Identification type changed. Scan the document again.';
+                }),
               ),
             ],
           ),
@@ -925,6 +977,21 @@ class _AuthFlowState extends State<_AuthFlow> {
         _label('Upload Government-Issued ID Document *'),
         const Text('Your ID document and number are private. Only authorised Dias administrators can review them; they are never displayed on public profiles.', style: TextStyle(color: _muted, fontSize: 11, height: 1.4)),
         _uploadTile(),
+        const SizedBox(height: 8),
+        _idScanStatus(),
+        if (_idMatchStatus == 'unreadable')
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() {
+                _idMatchStatus = 'manual_review';
+                _idScanMessage = 'Manual review requested. A Dias administrator must compare the document and number.';
+              }),
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+              label: const Text('Request manual administrator review'),
+            ),
+          ),
+        if (_errors['docMatch'] != null) _errorText(_errors['docMatch']!),
         if (_errors['doc'] != null) _errorText(_errors['doc']!),
         if (_errors['profile'] != null) _errorText(_errors['profile']!),
         const SizedBox(height: 16),
@@ -958,6 +1025,23 @@ class _AuthFlowState extends State<_AuthFlow> {
         const SizedBox(height: 8),
       ],
     );
+  }
+
+  Widget _idScanStatus() {
+    final color = _idMatchStatus == 'matched' ? const Color(0xFF15803D)
+        : _idMatchStatus == 'mismatch' ? _danger
+        : _idMatchStatus == 'manual_review' ? _orangeDeep
+        : _muted;
+    final icon = _idMatchStatus == 'matched' ? Icons.verified_rounded
+        : _idMatchStatus == 'mismatch' ? Icons.error_outline_rounded
+        : _idMatchStatus == 'scanning' ? Icons.document_scanner_outlined
+        : _idMatchStatus == 'manual_review' ? Icons.admin_panel_settings_outlined
+        : Icons.info_outline_rounded;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, size: 18, color: color),
+      const SizedBox(width: 8),
+      Expanded(child: Text(_idScanMessage, style: TextStyle(color: color, fontSize: 12, height: 1.35, fontWeight: FontWeight.w600))),
+    ]);
   }
 
   Widget _uploadTile() {
