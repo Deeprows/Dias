@@ -444,7 +444,7 @@ async function listingsRoute(request, env, url) {
     if (auth.error) return auth.error;
     if (!auth.user.profile_completed) return fail("Complete your Dias profile and identity submission before posting a listing.", 403);
     if (!auth.user.email_verified) return fail("Verify your email before posting a listing.", 403);
-    if (auth.user.role !== "seller" && auth.user.role !== "admin") return fail("Complete seller verification and wait for approval before posting listings.", 403);
+    if (auth.user.role !== "admin" && (auth.user.role !== "seller" || auth.user.seller_verification_status !== "approved")) return fail("Seller verification must be approved before you can post listings.", 403);
     const subscription = await env.DB.prepare("SELECT listing_limit,status,expires_at FROM seller_subscriptions WHERE user_id=?").bind(auth.user.id).first();
     const listingLimit = subscription && subscription.status === "active" && (!subscription.expires_at || subscription.expires_at > nowIso())
       ? Number(subscription.listing_limit || 5) : 5;
@@ -1644,7 +1644,7 @@ async function marketplaceRoutes(request, env, url) {
   }
   if(path==="/api/cart" && request.method==="POST"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
-    if(!auth.user.profile_completed)return fail("Complete your Dias profile before adding items to your cart.",403);
+
     const body=await parseJson(request), listingId=String(body.listingId||"");
     const listing=await env.DB.prepare("SELECT id,owner_id,status FROM listings WHERE id=?").bind(listingId).first();
     if(!listing||listing.status!=="approved")return fail("This listing is no longer available.",404);
@@ -1671,7 +1671,7 @@ async function marketplaceRoutes(request, env, url) {
   }
   if(path==="/api/checkout/paystack" && request.method==="POST"){
     const auth=await requireUser(request,env);if(auth.error)return auth.error;
-    if(!auth.user.profile_completed)return fail("Complete your Dias profile before checkout.",403);
+
     if(!auth.user.email_verified)return fail("Verify your email before checkout.",403);
     if(!env.PAYSTACK_SECRET_KEY)return fail("Secure card and bank checkout is being configured. Please try again later.",503);
     if(!env.APP_ORIGIN)return fail("The marketplace return URL is not configured.",503);
