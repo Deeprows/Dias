@@ -2,6 +2,7 @@ name = "diaspora-mall-api"
 main = "api-worker.js"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
+keep_vars = true
 
 [[d1_databases]]
 binding = "DB"
@@ -21,11 +22,12 @@ bucket_name = "dias-private-files"
 name = "EMAIL"
 
 [vars]
+# Firebase project ID used by the Worker to verify Google sign-in.
+FIREBASE_PROJECT_ID = "deeprows-4d37c"
 # Set these in Cloudflare Worker settings after creating the Pages project/domain.
 APP_ORIGIN = ""
 ALLOWED_ORIGINS = ""
 PUBLIC_MEDIA_BASE_URL = ""
-FIREBASE_PROJECT_ID = ""
 MAIL_FROM = ""
 # Seller disbursements stay disabled until Paystack transfer capability is approved and tested.
 PAYSTACK_TRANSFER_ENABLED = "false"
