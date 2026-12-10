@@ -290,11 +290,68 @@ class _AuthFlowState extends State<_AuthFlow> {
   Future<void> _scanIdDocument(String path) async {
     final expected = _normaliseIdText(_pIdNumber.text);
     if (expected.isEmpty) {
-      setState(() { _idMatchStatus = 'unreadable'; _idScanMessage = 'Enter the ID number first, then upload the document.'; });
+      setState(() {
+        _idMatchStatus = 'unreadable';
+        _idScanMessage = 'Enter the ID number first, then upload the document.';
+      });
       return;
     }
-    if (_idType == _idTypes[0] && !RegExp(r'^\d{11}
+    if (_idType == _idTypes[0] &&
+        (expected.length != 11 || expected.codeUnits.any((unit) => unit < 48 || unit > 57))) {
+      setState(() {
+        _idMatchStatus = 'mismatch';
+        _idScanMessage = 'A Nigerian NIN must contain exactly 11 digits. Check the number you entered.';
+      });
+      return;
+    }
 
+    setState(() {
+      _idMatchStatus = 'scanning';
+      _idScanMessage = 'Scanning document securely on this device…';
+    });
+    TextRecognizer? recognizer;
+    try {
+      recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+      final image = InputImage.fromFilePath(path);
+      final result = await recognizer.processImage(image);
+      if (!mounted) return;
+      if (result.text.trim().isEmpty) {
+        setState(() {
+          _idMatchStatus = 'unreadable';
+          _idScanMessage = 'No readable text was found. Try a clearer, well-lit image.';
+        });
+        return;
+      }
+
+      final numberMatches = _idOcrCandidates(result).contains(expected);
+      final typeMatches = _idDocumentTypeIsVisible(result.text);
+      if (numberMatches && typeMatches) {
+        setState(() {
+          _idMatchStatus = 'matched';
+          _idScanMessage = 'The number matches the selected ' + _idType.toLowerCase() + ' document.';
+        });
+      } else if (numberMatches && !typeMatches) {
+        setState(() {
+          _idMatchStatus = 'mismatch';
+          _idScanMessage = 'The number appears in the image, but the document does not appear to be the selected ID type. Check your selection or upload the correct document.';
+        });
+      } else {
+        setState(() {
+          _idMatchStatus = 'mismatch';
+          _idScanMessage = 'The exact ID number was not found on this document. Check the number or upload the correct document.';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _idMatchStatus = 'unreadable';
+          _idScanMessage = 'Dias could not read this file. Upload a clear image or request manual review.';
+        });
+      }
+    } finally {
+      await recognizer?.close();
+    }
+  }
   @override
   void dispose() {
     _pIdNumber.removeListener(_resetIdScanIfChanged);
